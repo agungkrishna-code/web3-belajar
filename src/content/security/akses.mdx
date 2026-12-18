@@ -1,0 +1,112 @@
+---
+order: 7
+title: "Access control"
+group: "Tujuh vektor wajib"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 05<span class="chapter-type">VEKTOR WAJIB</span></p>
+  <h2>Fungsi yang tidak dijaga adalah fungsi publik.</h2>
+  <p class="chapter-lead">Access control bukan hanya soal siapa yang boleh memanggil. Ia soal siapa yang memegang kekuatan untuk mengubah aturan, memindahkan dana, dan mengganti kode. Kesalahan di sini sering menghasilkan kerugian terbesar karena penyerang tidak perlu menemukan bug matematika. Ia hanya perlu menemukan pintu yang tidak dikunci.</p>
+  <ul class="goals">
+    <li>Memetakan fungsi ke peran yang tepat.</li>
+    <li>Mengenali modifier yang hilang, initializer terbuka, dan role admin yang terlalu luas.</li>
+    <li>Menerapkan prinsip hak minimum dan pemisahan kewenangan.</li>
+    <li>Menguji access control dengan panggilan dari alamat yang salah.</li>
+  </ul>
+</header>
+
+### Pola yang tersedia
+
+<div class="table-wrap">
+  <table>
+    <caption>Pilihan kontrol akses dan konsekuensinya.</caption>
+    <thead>
+      <tr><th scope="col">Pola</th><th scope="col">Cocok untuk</th><th scope="col">Risiko</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`Ownable`</td><td>Satu admin sederhana, protokol kecil.</td><td>Owner tunggal bisa menjadi titik kegagalan.</td></tr>
+      <tr><td>`AccessControl`</td><td>Beberapa peran dengan tugas berbeda.</td><td>Salah memberi `DEFAULT_ADMIN_ROLE` sama saja memberi semua.</td></tr>
+      <tr><td>Multisig</td><td>Kunci produksi dengan beberapa penandatangan.</td><td>Kunci yang disimpan bersama tetap bisa hilang.</td></tr>
+      <tr><td>Timelock</td><td>Perubahan parameter dan upgrade yang bisa ditinjau.</td><td>Antrean panjang tidak menutup bug yang sudah aktif.</td></tr>
+      <tr><td>Guardian terpisah</td><td>Pause darurat tanpa hak menarik dana.</td><td>Guardian bisa menyalahgunakan pause untuk merugikan pengguna.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="code-block">
+  <div class="code-head"><span>Peran yang dipisahkan</span><button class="copy-btn" type="button" data-copy-target="code-05-roles">Salin</button></div>
+  <Snippet id="code-05-roles" lang="solidity" code={`import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
+
+  contract Vault is AccessControl {
+      bytes32 public constant GUARDIAN_ROLE = keccak256("GUARDIAN_ROLE");
+      bytes32 public constant ORACLE_ROLE = keccak256("ORACLE_ROLE");
+
+      // DEFAULT_ADMIN_ROLE sebaiknya dipegang timelock atau multisig.
+      constructor(address admin, address guardian) {
+          _grantRole(DEFAULT_ADMIN_ROLE, admin);
+          _grantRole(GUARDIAN_ROLE, guardian);
+      }
+
+      function pause() external onlyRole(GUARDIAN_ROLE) {
+          _pause();
+      }
+
+      function setPrice(uint256 price) external onlyRole(ORACLE_ROLE) {
+          require(price > 0, "harga nol");
+          lastPrice = price;
+      }
+  }`} />
+</div>
+
+### Kegagalan yang paling sering
+
+<ul>
+  <li><strong>Modifier lupa dipasang.</strong> Fungsi admin ditulis, modifier dideklarasikan, tetapi tidak ditempel. Compiler tidak mengeluh.</li>
+  <li><strong>Initializer terbuka.</strong> Proxy memakai `initialize()` tanpa `initializer` atau `_disableInitializers()`. Siapa pun bisa menjadi owner pertama.</li>
+  <li><strong>`tx.origin` untuk otorisasi.</strong> Kontrak perantara mewarisi identitas wallet korban.</li>
+  <li><strong>Role admin terlalu luas.</strong> Pemegang `DEFAULT_ADMIN_ROLE` bisa memberi dirinya peran lain, termasuk peran yang seharusnya terpisah.</li>
+  <li><strong>Fungsi publik yang terlihat jinak.</strong> `burn`, `mint`, `setFee`, atau `rescueTokens` tanpa pembatasan bisa mengubah ekonomi protokol.</li>
+  <li><strong>`renounceOwnership` tanpa rencana.</strong> Setelah dilepas, fungsi darurat tidak bisa dipanggil lagi. Ini bisa disengaja, tetapi harus diputuskan, bukan tidak sengaja.</li>
+</ul>
+
+<div class="warn">
+  <span class="note-label">Owner bukan dewa</span>
+  <p>Jika owner bisa menarik semua dana kapan saja, pengguna harus tahu itu. Dokumentasikan kekuatan admin dan batasi dengan timelock. Kontrak yang "terdesentralisasi" tetapi punya satu kunci yang bisa mengganti implementasi belum terdesentralisasi.</p>
+</div>
+
+<div class="lab" id="lab-akses">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 03</p>
+    <h3>Beri kewenangan minimum, bukan kewenangan nyaman.</h3>
+    <p>Lima fungsi, lima pemegang hak. Pilih siapa yang seharusnya bisa memanggil masing-masing. Tidak semua fungsi admin harus dipegang owner yang sama.</p>
+  </div>
+  <div class="lab-body">
+    <div class="stack-task" data-access="mint" data-answer="role-minter">
+      <p><strong>`mint(address,uint256)`</strong><small>Menambah supply token reward. Dipanggil oleh kontrak distribusi.</small></p>
+      <select aria-label="Hak untuk mint"> <option value="">Pilih pemegang</option> <option value="publik">Siapa saja</option> <option value="owner">Owner tunggal</option> <option value="role-minter">Role MINTER&#95;ROLE</option> <option value="guardian">Guardian</option> <option value="timelock">Timelock</option> </select>
+    </div>
+    <div class="stack-task" data-access="fee" data-answer="timelock">
+      <p><strong>`setFee(uint256)`</strong><small>Mengubah biaya protokol. Perubahan langsung bisa dipakai untuk mengambil nilai pengguna.</small></p>
+      <select aria-label="Hak untuk setFee"> <option value="">Pilih pemegang</option> <option value="publik">Siapa saja</option> <option value="owner">Owner tunggal</option> <option value="role-minter">Role MINTER&#95;ROLE</option> <option value="guardian">Guardian</option> <option value="timelock">Timelock</option> </select>
+    </div>
+    <div class="stack-task" data-access="pause" data-answer="guardian">
+      <p><strong>`pause()`</strong><small>Menghentikan protokol saat insiden. Tidak boleh bisa menarik dana.</small></p>
+      <select aria-label="Hak untuk pause"> <option value="">Pilih pemegang</option> <option value="publik">Siapa saja</option> <option value="owner">Owner tunggal</option> <option value="role-minter">Role MINTER&#95;ROLE</option> <option value="guardian">Guardian</option> <option value="timelock">Timelock</option> </select>
+    </div>
+    <div class="stack-task" data-access="supply" data-answer="publik">
+      <p><strong>`totalSupply()`</strong><small>Fungsi view untuk membaca supply. Tidak menulis state.</small></p>
+      <select aria-label="Hak untuk totalSupply"> <option value="">Pilih pemegang</option> <option value="publik">Siapa saja</option> <option value="owner">Owner tunggal</option> <option value="role-minter">Role MINTER&#95;ROLE</option> <option value="guardian">Guardian</option> <option value="timelock">Timelock</option> </select>
+    </div>
+    <div class="stack-task" data-access="rescue" data-answer="timelock">
+      <p><strong>`rescueTokens(address)`</strong><small>Memindahkan token yang tidak sengaja dikirim. Bisa menjadi jalur keluar dana jika salah desain.</small></p>
+      <select aria-label="Hak untuk rescueTokens"> <option value="">Pilih pemegang</option> <option value="publik">Siapa saja</option> <option value="owner">Owner tunggal</option> <option value="role-minter">Role MINTER&#95;ROLE</option> <option value="guardian">Guardian</option> <option value="timelock">Timelock</option> </select>
+    </div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="akses-check" type="button">Periksa matriks</button> <button class="btn btn-quiet" id="akses-reset" type="button">Ulangi</button> </div>
+    <p class="status" id="akses-status" role="status" aria-live="polite">Belum ada pilihan.</p>
+    <p class="lab-note">Guardian memegang pause tanpa akses dana. Timelock memegang perubahan parameter. MINTER&#95;ROLE hanya mencetak sesuai batas. Pemisahan ini membatasi kerusakan jika satu kunci bocor.</p>
+  </div>
+</div>

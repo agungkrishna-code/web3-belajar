@@ -1,0 +1,145 @@
+---
+order: 9
+title: "Address dan balance"
+group: "Membaca chain"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 07<span class="chapter-type">PRAKTIK</span></p>
+  <h2>Address adalah identitas, balance adalah potret sesaat.</h2>
+  <p class="chapter-lead">Setelah wallet terhubung, kamu punya address. Tetapi saldo tidak ikut terkirim bersama address. Saldo harus dibaca dari chain, bisa berubah karena transaksi orang lain, dan bisa berbeda di setiap blok. Tampilkan sebagai data yang punya waktu dan sumber.</p>
+  <ul class="goals">
+    <li>Menampilkan address aktif dengan format pendek dan aksi salin.</li>
+    <li>Membaca saldo native token memakai `useBalance`.</li>
+    <li>Menangani loading, error, dan refetch tanpa mengubah state global.</li>
+    <li>Membedakan saldo wallet dan saldo di dalam kontrak.</li>
+  </ul>
+</header>
+
+### Address: panjang, mudah salah, dan publik
+
+Address Ethereum adalah 20 byte, ditulis sebagai 42 karakter heksadesimal. Ia publik dan aman ditampilkan. Yang tidak boleh ditampilkan adalah private key atau seed phrase. Untuk UI, tampilkan versi pendek `0x7a9f...4c21` dengan elemen `title` berisi alamat lengkap, dan tombol salin.
+
+Jangan memotong address dengan asumsi jumlah karakter. Beberapa alamat bisa terlihat mirip di empat karakter terakhir. Untuk transaksi bernilai besar, tampilkan alamat lengkap atau minta pengguna memeriksa di wallet. Ini bukan paranoia; ada serangan alamat mirip yang mengandalkan mata manusia.
+
+<div class="code-block">
+  <div class="code-head"><span>Menampilkan akun aktif</span><button class="copy-btn" type="button" data-copy-target="code-07-account">Salin</button></div>
+  <Snippet id="code-07-account" lang="tsx" code={`"use client";
+
+  import { useAccount, useEnsName } from "wagmi";
+
+  export function AccountBadge() {
+    const { address, chain, isConnected } = useAccount();
+    const { data: ensName } = useEnsName({ address });
+
+    if (!isConnected || !address) {
+      return <span>Belum terhubung</span>;
+    }
+
+    return (
+      <span>
+        <strong>{ensName ?? \`\${address.slice(0, 6)}...\${address.slice(-4)}\`}</strong>
+        <small>{chain?.name}</small>
+      </span>
+    );
+  }`} />
+</div>
+
+ENS opsional. Jangan jadikan ENS satu-satunya label; resolusi bisa gagal atau berubah. Address tetap sumber kebenaran. Jika memakai ENS, tampilkan address di sampingnya atau di tooltip.
+
+### Saldo native: wei di chain, ETH di layar
+
+Saldo ETH disimpan dalam wei. `useBalance` mengembalikan `value` sebagai bigint, `decimals`, `symbol`, dan `formatted`. Jangan memformat sendiri dengan pembagian floating point. Pakai `formatEther` atau field `formatted`.
+
+<div class="code-block">
+  <div class="code-head"><span>components/balance-card.tsx</span><button class="copy-btn" type="button" data-copy-target="code-07-balance">Salin</button></div>
+  <Snippet id="code-07-balance" lang="tsx" code={`"use client";
+
+  import { useAccount, useBalance } from "wagmi";
+  import { formatEther } from "viem";
+
+  export function BalanceCard() {
+    const { address, chainId } = useAccount();
+    const { data, isLoading, isError, refetch, isFetching } = useBalance({
+      address,
+      query: { enabled: Boolean(address) },
+    });
+
+    if (!address) return <p>Hubungkan wallet untuk melihat saldo.</p>;
+    if (isLoading) return <p>Membaca saldo...</p>;
+    if (isError) {
+      return (
+        <div role="alert">
+          <p>Saldo tidak bisa dibaca dari RPC.</p>
+          <button type="button" onClick={() => refetch()}>Coba lagi</button>
+        </div>
+      );
+    }
+
+    return (
+      <div>
+        <p>
+          <strong>{data ? formatEther(data.value) : "0"}</strong>
+          {" "}{data?.symbol ?? "ETH"}
+        </p>
+        <button type="button" onClick={() => refetch()} disabled={isFetching}>
+          {isFetching ? "Memperbarui..." : "Perbarui"}
+        </button>
+        <small>Chain id {chainId}</small>
+      </div>
+    );
+  }`} />
+</div>
+
+Query key Wagmi sudah memasukkan address dan chain id. Saat pengguna berganti akun atau chain, hook otomatis membaca ulang. Kamu tidak perlu menambahkan `address` ke dependency manual. Namun jika memakai query sendiri, lakukan itu sendiri.
+
+### Saldo wallet bukan saldo kontrak
+
+Di MiniVault, ada dua angka yang mirip: saldo ETH di wallet dan saldo deposit di kontrak. Setelah deposit, saldo wallet turun sebesar nominal plus gas, sedangkan saldo vault naik sebesar nominal. Jangan menampilkan salah satunya sebagai "total kekayaan" tanpa label.
+
+<div class="table-wrap">
+  <table>
+    <caption>Dua saldo, dua sumber.</caption>
+    <thead>
+      <tr><th scope="col">Angka</th><th scope="col">Sumber</th><th scope="col">Berubah saat</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Saldo wallet</td><td>`useBalance` / RPC</td><td>Transfer masuk, keluar, bayar gas.</td></tr>
+      <tr><td>Saldo vault</td><td>`balanceOf(address)` di kontrak</td><td>Deposit, withdraw, atau aturan kontrak lain.</td></tr>
+      <tr><td>Total deposit</td><td>`totalDeposits()`</td><td>Semua deposit dan withdraw di kontrak.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="lab" id="lab-balance">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 05</p>
+    <h3>Baca saldo dari state wallet yang sama.</h3>
+    <p>Lab ini memakai akun yang kamu hubungkan di Lab 04 atau panel atas. Ganti akun, lalu baca ulang. Perhatikan bahwa nilai wei dan ETH berasal dari angka yang sama.</p>
+  </div>
+  <div class="lab-body">
+    <div class="wallet-mini">
+      <div class="wallet-mini-text"> <strong id="balance-owner">Belum terhubung</strong> <span id="balance-meta">Hubungkan wallet di Lab 04 untuk memulai.</span> </div>
+      <button class="btn btn-primary btn-small" id="balance-refresh" type="button">Baca saldo</button>
+    </div>
+    <dl class="readout-grid">
+      <div>
+        <dt>Saldo (ETH)</dt>
+        <dd id="balance-eth">--</dd>
+      </div>
+      <div>
+        <dt>Saldo (wei)</dt>
+        <dd id="balance-wei">--</dd>
+      </div>
+      <div>
+        <dt>Dibaca di blok</dt>
+        <dd id="balance-block">--</dd>
+      </div>
+    </dl>
+    <p class="status" id="balance-status" role="status" aria-live="polite">Belum ada pembacaan.</p>
+    <p class="lab-note">RPC bisa terlambat beberapa blok. Kalau saldo terlihat tidak berubah setelah transaksi, cek receipt dan tunggu blok berikutnya sebelum menyimpulkan transaksi gagal.</p>
+  </div>
+</div>

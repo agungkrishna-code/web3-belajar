@@ -1,0 +1,204 @@
+---
+order: 11
+title: "Kirim transaksi"
+group: "Menulis chain"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 09<span class="chapter-type">PRAKTIK</span></p>
+  <h2>Transaksi adalah permintaan yang tidak bisa ditarik kembali.</h2>
+  <p class="chapter-lead">Membaca kontrak hanya mengirim pertanyaan. Menulis kontrak mengirim permintaan yang, jika ditambang, mengubah state secara permanen. Frontend harus memperlambat pengguna di titik ini: tampilkan nominal, tujuan, fungsi, dan biaya sebelum wallet meminta tanda tangan.</p>
+  <ul class="goals">
+    <li>Menyusun transaksi deposit dengan `useWriteContract`.</li>
+    <li>Mensimulasikan transaksi sebelum meminta tanda tangan.</li>
+    <li>Menampilkan hash, status menunggu, dan receipt.</li>
+    <li>Mencegah klik ganda dan memperbarui data setelah sukses.</li>
+  </ul>
+</header>
+
+### Isi sebuah transaksi
+
+Transaksi berisi pengirim, penerima, nilai ETH, data calldata, gas limit, harga gas, nonce, dan chain id. Untuk memanggil `deposit()`, penerima adalah alamat kontrak, nilai adalah nominal, dan calldata adalah selector fungsi. Wallet menambahkan nonce dan menandatangani; kamu tidak mengisinya sendiri.
+
+<div class="code-block">
+  <div class="code-head"><span>Yang dikirim ke kontrak</span><button class="copy-btn" type="button" data-copy-target="code-09-anatomy">Salin</button></div>
+  <Snippet id="code-09-anatomy" lang="text" code={`to:       0xVAULT...
+  value:    10000000000000000 wei  (0.01 ETH)
+  data:     0xd0e30db0              (deposit())
+  gasLimit: 60.000                (estimasi, bukan jaminan)
+  chainId:  11155111              (Sepolia)
+  nonce:    diatur wallet
+  from:     address akun aktif`} />
+</div>
+
+Selector `0xd0e30db0` adalah empat byte pertama Keccak-256 dari `deposit()`. Kamu tidak perlu menghafalnya; Viem menghitungnya dari ABI. Contoh di atas hanya membantu membaca explorer.
+
+### Simulasikan sebelum menandatangani
+
+`useSimulateContract` menjalankan panggilan terhadap state terbaru tanpa mengirim transaksi. Jika kontrak akan revert, simulasi memberi error sebelum wallet terbuka. Ini menghemat waktu dan memberi pesan yang lebih jelas. Simulasi bukan jaminan: state bisa berubah sebelum transaksi masuk blok.
+
+<div class="code-block">
+  <div class="code-head"><span>Simulasi deposit</span><button class="copy-btn" type="button" data-copy-target="code-09-simulate">Salin</button></div>
+  <Snippet id="code-09-simulate" lang="tsx" code={`"use client";
+
+  import { useAccount, useSimulateContract } from "wagmi";
+  import { parseEther } from "viem";
+  import { miniVaultAbi } from "@/contracts/mini-vault.abi";
+  import { vaultAddress } from "@/contracts/addresses";
+
+  export function useDepositSimulation(amount: string) {
+    const { address } = useAccount();
+    const valid = /^\\d+(\\.\\d{1,18})?$/.test(amount) && Number(amount) > 0;
+
+    return useSimulateContract({
+      address: vaultAddress,
+      abi: miniVaultAbi,
+      functionName: "deposit",
+      value: valid ? parseEther(amount) : undefined,
+      query: { enabled: Boolean(address) && valid },
+    });
+  }`} />
+</div>
+
+Validasi regex di atas hanya menerima titik desimal dan maksimal 18 angka di belakang koma. Ini bukan validasi keamanan; kontrak tetap harus menolak nilai nol. Tetapi ia mencegah error parsing yang membingungkan.
+
+### Kirim dan tunggu receipt
+
+`useWriteContract` mengembalikan `writeContract` dan `data` berisi hash setelah wallet menandatangani. Setelah itu, `useWaitForTransactionReceipt` memantau hash sampai transaksi masuk blok. Jangan menganggap hash berarti sukses; hash hanya berarti transaksi diterima wallet dan dikirim ke mempool.
+
+<div class="code-block">
+  <div class="code-head"><span>components/deposit-form.tsx</span><button class="copy-btn" type="button" data-copy-target="code-09-write">Salin</button></div>
+  <Snippet id="code-09-write" lang="tsx" code={`"use client";
+
+  import { useEffect, useState } from "react";
+  import {
+    useAccount,
+    useSimulateContract,
+    useWaitForTransactionReceipt,
+    useWriteContract,
+  } from "wagmi";
+  import { parseEther } from "viem";
+  import { useQueryClient } from "@tanstack/react-query";
+  import { miniVaultAbi } from "@/contracts/mini-vault.abi";
+  import { vaultAddress } from "@/contracts/addresses";
+
+  export function DepositForm() {
+    const [amount, setAmount] = useState("0.01");
+    const { address } = useAccount();
+    const queryClient = useQueryClient();
+
+    const validAmount =
+      /^\\d+(\\.\\d{1,18})?$/.test(amount) && Number(amount) > 0;
+    const amountWei = validAmount ? parseEther(amount) : 0n;
+
+    const { data: simulation, error: simulateError } = useSimulateContract({
+      address: vaultAddress,
+      abi: miniVaultAbi,
+      functionName: "deposit",
+      value: amountWei,
+      query: { enabled: Boolean(address) && validAmount },
+    });
+
+    const { writeContract, data: hash, isPending, error: writeError } =
+      useWriteContract();
+
+    const { isLoading: isConfirming, data: receipt } =
+      useWaitForTransactionReceipt({ hash });
+
+    useEffect(() => {
+      if (receipt?.status !== "success") return;
+      queryClient.invalidateQueries();
+    }, [receipt?.status, queryClient]);
+
+    return (
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!simulation?.request) return;
+          writeContract(simulation.request);
+        }}
+      >
+        <label>
+          Nominal (ETH)
+          <input
+            inputMode="decimal"
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+          />
+        </label>
+
+        <button
+          type="submit"
+          disabled={!simulation?.request || isPending || isConfirming}
+        >
+          {isPending
+            ? "Menunggu wallet..."
+            : isConfirming
+              ? "Menunggu konfirmasi..."
+              : "Deposit"}
+        </button>
+
+        {simulateError ? <p role="alert">{simulateError.message}</p> : null}
+        {writeError ? <p role="alert">{writeError.message}</p> : null}
+        {hash ? <p>Hash: <code>{hash}</code></p> : null}
+        {receipt?.status === "success" ? <p>Deposit berhasil.</p> : null}
+        {receipt?.status === "reverted" ? <p>Transaksi revert.</p> : null}
+      </form>
+    );
+  }`} />
+</div>
+
+<aside class="note">
+  <span class="note-label">Efek samping setelah sukses</span>
+  <p>`invalidateQueries` dijalankan di `useEffect` ketika receipt sukses. Jangan mengubah state atau memicu query saat render. Pola ini juga mencegah saldo lama tertinggal setelah transaksi selesai.</p>
+</aside>
+
+### Mencegah dua transaksi untuk satu klik
+
+Nonaktifkan tombol selama `isPending` (menunggu wallet) dan `isConfirming` (menunggu blok). Jangan hanya mengandalkan disabled visual; cek juga di handler. Pengguna bisa menekan Enter atau memanggil handler lewat keyboard. Simpan hash terakhir dan tampilkan tombol "Lihat di explorer" alih-alih mengirim ulang tanpa berpikir.
+
+Jika pengguna ingin deposit lagi setelah sukses, sediakan tombol baru yang jelas. Mengulang otomatis setelah receipt adalah cara cepat membuat dua deposit yang tidak diinginkan.
+
+<div class="lab" id="lab-write">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 07</p>
+    <h3>Simulasikan, kirim, lalu lihat saldo berubah.</h3>
+    <p>Masukkan nominal, simulasikan, lalu kirim. Lab menampilkan calldata, estimasi gas, hash, status, dan receipt. Saldo wallet dan saldo vault mengikuti transaksi.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field-row">
+      <div class="field">
+        <label for="write-amount">Nominal deposit (ETH)</label>
+        <input id="write-amount" type="text" inputmode="decimal" value="0.01" autocomplete="off" />
+        <p class="hint">Coba 0 untuk melihat error kontrak, atau nominal lebih besar dari saldo untuk melihat error dana.</p>
+      </div>
+      <div class="field">
+        <span class="field-label">Akun pengirim</span>
+        <p class="mono" id="write-owner">Belum terhubung</p>
+        <p class="hint">Hubungkan wallet di Lab 04. Lab ini memakai akun yang sama.</p>
+      </div>
+    </div>
+    <div class="calldata-box"> <span class="cd-label">Calldata</span> <span id="write-calldata">Pilih nominal lalu simulasikan.</span> </div>
+    <div class="gas-row" id="write-gas"> <span>Estimasi gas: <strong>--</strong></span> <span>Biaya maksimum: <strong>--</strong></span> <span>Chain: <strong id="write-chain">Sepolia</strong></span> </div>
+    <div class="lab-actions"> <button class="btn btn-quiet" id="write-simulate" type="button">Simulasikan</button> <button class="btn btn-primary" id="write-send" type="button" disabled="">Kirim deposit</button> <button class="btn btn-quiet" id="write-reset" type="button">Reset</button> </div>
+    <p class="status" id="write-status" role="status" aria-live="polite">Belum ada simulasi.</p>
+    <dl class="readout-grid">
+      <div>
+        <dt>Hash</dt>
+        <dd id="write-hash">--</dd>
+      </div>
+      <div>
+        <dt>Status</dt>
+        <dd id="write-txstatus">--</dd>
+      </div>
+      <div>
+        <dt>Blok</dt>
+        <dd id="write-block">--</dd>
+      </div>
+    </dl>
+    <p class="lab-note">Lab tidak meminta tanda tangan wallet. Di aplikasi nyata, popup MetaMask muncul setelah tombol kirim dan pengguna bisa menolak. Penolakan bukan bug; tampilkan pesan yang tenang.</p>
+  </div>
+</div>

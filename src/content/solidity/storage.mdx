@@ -1,0 +1,147 @@
+---
+order: 9
+title: "Storage, memory, calldata"
+group: "Dasar Solidity"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 07<span class="chapter-type">DASAR</span></p>
+  <h2>Storage, memory, dan calldata.</h2>
+  <p class="chapter-lead">Di JavaScript, objek adalah referensi dan kamu jarang memikirkan tempatnya. Di Solidity, tempat data menentukan apakah perubahan bertahan, berapa biayanya, dan apakah datanya bisa diubah.</p>
+  <ul class="goals">
+    <li>Membedakan storage, memory, dan calldata.</li>
+    <li>Memahami kapan data disalin dan kapan direferensikan.</li>
+    <li>Membaca layout slot dan packing.</li>
+    <li>Mengurangi biaya gas dengan memilih lokasi yang tepat.</li>
+  </ul>
+</header>
+
+### Tiga lokasi data
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th scope="col">Lokasi</th><th scope="col">Umur</th><th scope="col">Biaya</th><th scope="col">Bisa diubah</th><th scope="col">Dipakai untuk</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`storage`</td><td>Selamanya, sampai dihapus</td><td>Paling mahal</td><td>Ya</td><td>State kontrak</td></tr>
+      <tr><td>`memory`</td><td>Selama panggilan fungsi</td><td>Sedang</td><td>Ya</td><td>Salinan kerja, return, parameter internal</td></tr>
+      <tr><td>`calldata`</td><td>Selama panggilan eksternal</td><td>Paling murah</td><td>Tidak</td><td>Parameter `external` yang hanya dibaca</td></tr>
+    </tbody>
+  </table>
+</div>
+
+State variable selalu di storage. Parameter fungsi `external` bisa `calldata` atau `memory`. Parameter fungsi `public` dan `internal` harus `memory`. Variabel lokal yang mereferensikan storage harus diberi kata `storage`; tanpa itu, compiler akan menyalinnya ke memory untuk reference type.
+
+### Referensi dan salinan
+
+<div class="code-block">
+  <div class="code-head"><span>LokasiData.sol</span><button class="copy-btn" type="button" data-copy-target="code-07a">Salin</button></div>
+  <Snippet id="code-07a" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  contract LokasiData {
+      struct Akun {
+          uint256 saldo;
+          string nama;
+      }
+
+      mapping(address => Akun) public akun;
+
+      // calldata: tidak disalin, hanya dibaca
+      function setNamaCalldata(string calldata namaBaru) external {
+          akun[msg.sender].nama = namaBaru;
+      }
+
+      // memory: disalin, aman diubah lokal
+      function setNamaMemory(string memory namaBaru) external {
+          akun[msg.sender].nama = namaBaru;
+      }
+
+      // storage pointer: mengubah data asli
+      function tambahSaldo(uint256 jumlah) external {
+          Akun storage a = akun[msg.sender];
+          a.saldo += jumlah;
+      }
+
+      // memory copy: perubahan tidak bertahan
+      function tambahSaldoSalah(uint256 jumlah) external {
+          Akun memory a = akun[msg.sender];
+          a.saldo += jumlah; // hilang setelah fungsi selesai
+      }
+
+      // parameter struct: calldata lebih murah untuk data besar
+      function simpan(Akun calldata data) external {
+          akun[msg.sender] = data;
+      }
+  }`} />
+</div>
+
+Fungsi `tambahSaldoSalah` tidak mengubah state. Compiler tidak selalu memberi peringatan karena secara sintaks ia valid. Ini jenis bug yang harus kamu cari lewat test: panggil fungsi, lalu baca state dan pastikan nilainya berubah.
+
+### Storage layout: slot 32 byte
+
+Storage kontrak adalah ruang virtual berisi slot 32 byte (256 bit), dimulai dari slot 0. State variable ditempatkan berurutan sesuai deklarasi. Beberapa variabel kecil bisa berbagi satu slot jika ukurannya cukup. Struct dan array selalu memulai slot baru; elemennya mengikuti aturan sendiri.
+
+Contoh deklarasi:
+
+<div class="code-block">
+  <div class="code-head"><span>Layout.sol</span><button class="copy-btn" type="button" data-copy-target="code-07b">Salin</button></div>
+  <Snippet id="code-07b" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  contract Layout {
+      uint128 public a;   // slot 0, byte 0..15
+      uint128 public b;   // slot 0, byte 16..31
+      address public c;   // slot 1, byte 0..19
+      bool public d;      // slot 1, byte 20
+      uint256 public e;   // slot 2 (tidak muat di slot 1)
+      string public f;    // slot 3 (pointer ke data)
+      uint256[] public g; // slot 4 (length; data di hash terpisah)
+      mapping(address => uint256) public h; // slot 5 (basis hash)
+  }`} />
+</div>
+
+Untuk mapping, nilai pada key `k` berada di `keccak256(abi.encode(k, slot))` untuk key value type. Key `string` dan `bytes` memakai data mentah tanpa padding, jadi rumusnya tidak sama. Untuk array dinamis, elemen ke-`i` berada di `keccak256(abi.encode(slot)) + i`, sedangkan panjangnya disimpan di slot deklarasi. Untuk `string` dan `bytes`, data pendek (31 byte atau kurang) disimpan langsung di slot dengan encoding panjang, sedangkan data panjang disimpan di lokasi hash terpisah.
+
+Kamu tidak perlu menghafal semua rumus, tetapi harus tahu bahwa mapping dan array tidak menyimpan elemen secara berurutan di slot deklarasinya. Ini menjelaskan kenapa `delete` pada array dinamis tidak otomatis membersihkan semua elemen, dan kenapa iterasi array besar bisa sangat mahal.
+
+### Packing dan biaya
+
+Satu slot butuh biaya menulis yang jauh lebih besar daripada satu nilai di memori. Kalau kamu punya beberapa field kecil yang selalu dipakai bersama, deklarasikan berurutan agar bisa dipaketkan. Tetapi packing bukan tujuan utama. Membaca satu field dari slot yang dipakai bersama tetap memuat seluruh slot, dan menulis satu field bisa memaksa baca-ubah-tulis slot itu.
+
+<div class="lab" id="lab-packing">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 05</p>
+    <h3>Kalkulator packing storage</h3>
+    <p>Atur urutan field dan lihat berapa slot yang dipakai. Ukuran mengikuti tipe Solidity. String dan array dihitung sebagai pointer 32 byte.</p>
+  </div>
+  <div class="lab-body">
+    <ul class="data-list" id="pack-list" aria-label="Daftar field storage"></ul>
+    <div class="lab-actions"> <button class="btn btn-quiet btn-small" id="pack-reset" type="button">Kembalikan urutan awal</button> <button class="btn btn-quiet btn-small" id="pack-preset" type="button">Contoh hemat</button> </div>
+    <ul class="slot-viz" id="pack-slots" aria-label="Visualisasi slot"></ul>
+    <p class="status" id="pack-status" role="status" aria-live="polite"></p>
+    <p class="lab-note">Packing hanya berlaku untuk state variable yang berurutan dan cukup kecil. Struct, array, dan mapping memulai slot baru. Angka ini tidak menghitung biaya hash untuk mapping atau elemen array.</p>
+  </div>
+</div>
+
+### Transient storage
+
+EIP-1153 menambahkan `transient` storage yang dibersihkan di akhir transaksi. Biayanya jauh lebih murah daripada storage persisten dan cocok untuk nilai sementara lintas panggilan, misalnya status reentrancy atau data flash loan. Dukungan compiler dan EVM harus dipastikan sebelum dipakai. Untuk sebagian besar kontrak, `memory` dan storage biasa sudah cukup.
+
+<aside class="note">
+  <span class="note-label">Cara mengingat</span>
+  <p>`calldata` adalah surat yang kamu terima dan tidak boleh kamu corat-coret. `memory` adalah papan tulis yang dihapus setelah rapat. `storage` adalah lemari arsip yang tetap ada sampai kamu hapus, dan setiap kali membukanya kamu membayar.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Kenapa fungsi yang menerima `uint256[] calldata` lebih murah daripada `uint256[] memory`, dan kapan kamu tetap harus memakai memory?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>`calldata` dibaca langsung dari data panggilan tanpa salinan. `memory` menyalin seluruh array ke memori, yang menambah biaya. Kamu tetap perlu memory kalau fungsi mengubah array, mengembalikannya, atau memanggil fungsi internal yang mengharapkan memory. Untuk fungsi `external` yang hanya membaca, calldata adalah pilihan pertama.</p>
+  </details>
+</div>

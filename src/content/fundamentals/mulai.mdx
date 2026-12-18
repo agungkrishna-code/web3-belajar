@@ -1,0 +1,29 @@
+---
+order: 0
+title: "Mulai di sini"
+group: "Orientasi"
+kind: "hero"
+tracked: false
+---
+
+<div class="hero-copy">
+  <p class="chapter-mark">Tahap 1 / Pemrograman / Fondasi</p>
+  <h1>Fondasi pemrograman</h1>
+  <p class="hero-lead">Gunakan JavaScript dan TypeScript untuk membaca data API dan menghitung nilai token. Coba jumlahkan 0,1 dan 0,2 ETH untuk melihat kapan pembulatan bisa mengubah hasil.</p>
+  <div class="hero-actions"> <a class="btn btn-primary" href="#runtime">Mulai Bab 01</a> <a class="btn btn-quiet" href="#peta">Lihat peta kurikulum</a> </div>
+  <p class="hero-note">17 bab, 13 lab interaktif, 1 proyek Next.js, 20 soal uji kompetensi. Kamu bisa berlatih tanpa akun.</p>
+</div>
+
+<div class="hero-precision" aria-labelledby="prec-title">
+  <div class="precision-head">
+    <h2 id="prec-title">Coba sekarang: presisi</h2>
+    <span>Number vs BigInt</span>
+  </div>
+  <div class="precision-inputs">
+    <div> <label for="prec-a">Jumlah A (ETH)</label> <input id="prec-a" type="text" inputmode="decimal" value="0.1" autocomplete="off" spellcheck="false" /> </div>
+    <div> <label for="prec-b">Jumlah B (ETH)</label> <input id="prec-b" type="text" inputmode="decimal" value="0.2" autocomplete="off" spellcheck="false" /> </div>
+  </div>
+  <div class="precision-output" aria-live="polite"> <span>Number</span> <strong id="prec-number">0.30000000000000004</strong> <span>BigInt</span> <strong id="prec-bigint">300000000000000000 wei</strong> </div>
+  <p class="precision-verdict" id="prec-verdict"></p>
+  <p class="precision-note">Ubah angkanya. Nilai wei dihitung dengan BigInt dari string desimal, bukan dari hasil floating point.</p>
+</div>

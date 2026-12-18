@@ -1,0 +1,133 @@
+---
+order: 8
+title: "OpenZeppelin"
+group: "Fondasi"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 06<span class="chapter-type">LIBRARY</span></p>
+  <h2>Jangan menulis ulang standar dari nol.</h2>
+  <p class="chapter-lead">OpenZeppelin menyediakan kontrak yang sudah diperiksa banyak orang untuk token, akses, pausable, dan pengaman reentrancy. Nilainya bukan pada salin tempel, tetapi pada komposisi yang bisa kamu baca dan pertanggungjawabkan.</p>
+  <ul class="goals">
+    <li>Memasang OpenZeppelin sebagai dependency bertag.</li>
+    <li>Membaca remapping dan memastikan import menunjuk versi yang benar.</li>
+    <li>Menggunakan ERC-20, Ownable, Pausable, dan ReentrancyGuard bersama.</li>
+    <li>Mengenali perubahan penting di OpenZeppelin 5.x.</li>
+  </ul>
+</header>
+
+### Dependency, bukan file salinan
+
+Menyalin satu file dari GitHub ke proyek membuatmu kehilangan riwayat versi, pembaruan keamanan, dan kemampuan memeriksa integritas. Foundry memasang OpenZeppelin sebagai git submodule. Pin tag rilis, bukan branch `master` yang bergerak.
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-06-install">Salin</button></div>
+  <Snippet id="code-06-install" lang="bash" code={`# pin versi rilis (contoh: 5.7.0, cek rilis terbaru)
+  forge install OpenZeppelin/openzeppelin-contracts@v5.7.0
+
+  # cek remapping yang dihasilkan
+  forge remappings
+
+  # kalau perlu, tulis eksplisit ke remappings.txt
+  forge remappings > remappings.txt
+
+  # lihat dependency tree
+  forge tree`} />
+</div>
+
+Remapping standar yang dipakai docs ini adalah `@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/`. Kalau import gagal, jangan langsung mengubah path di semua file. Cek dulu nama folder di `lib/` dan hasil `forge remappings`.
+
+### ERC-20 dengan komposisi
+
+Contoh berikut memakai ERC-20, burnable, dan Ownable. Perhatikan constructor OpenZeppelin 5.x: `Ownable` menerima alamat awal, dan hook transfer bernama `_update`. Tidak ada lagi `_beforeTokenTransfer` seperti di 4.x.
+
+<div class="code-block">
+  <div class="code-head"><span>src/TokenKelas.sol</span><button class="copy-btn" type="button" data-copy-target="code-06-token">Salin</button></div>
+  <Snippet id="code-06-token" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+  import {ERC20Burnable} from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol";
+  import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+
+  contract TokenKelas is ERC20, ERC20Burnable, Ownable {
+      constructor(address awal)
+          ERC20("Token Kelas", "KLS")
+          Ownable(awal)
+      {
+          _mint(awal, 1_000_000 * 10 ** decimals());
+      }
+
+      function mint(address ke, uint256 jumlah) external onlyOwner {
+          _mint(ke, jumlah);
+      }
+  }`} />
+</div>
+
+Kontrak ini mewarisi fungsi standar `transfer`, `approve`, `transferFrom`, `burn`, dan `burnFrom`. Kamu tidak perlu menulis ulang. Yang kamu tambahkan hanyalah kebijakan: siapa yang boleh mint dan berapa pasokan awal.
+
+### Perubahan yang sering menggigit di 5.x
+
+<div class="table-wrap">
+  <table>
+    <caption>Beda yang paling sering muncul saat mengikuti tutorial lama.</caption>
+    <thead>
+      <tr><th scope="col">Di 4.x</th><th scope="col">Di 5.x</th><th scope="col">Akibat</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`Ownable()`</td><td>`Ownable(initialOwner)`</td><td>Constructor harus diberi alamat eksplisit.</td></tr>
+      <tr><td>`_beforeTokenTransfer`</td><td>`_update`</td><td>Override hook lama tidak dipanggil.</td></tr>
+      <tr><td>`increaseAllowance`</td><td>Tidak ada di ERC20</td><td>Gunakan `approve` atau `forceApprove` di SafeERC20.</td></tr>
+      <tr><td>`Counters`</td><td>Tidak dipakai lagi</td><td>Kelola `uint256` biasa untuk id token.</td></tr>
+      <tr><td>`ReentrancyGuard` di security</td><td>`utils/ReentrancyGuard.sol`</td><td>Path import berubah.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Contracts Wizard bukan tombol ajaib
+
+<a href="https://docs.openzeppelin.com/contracts/5.x/wizard" target="_blank" rel="noopener noreferrer">Contracts Wizard</a> menghasilkan kontrak dari pilihan standar, fitur, dan akses. Gunakan untuk memulai, lalu baca setiap baris yang dihasilkan. Wizard tidak tahu kebutuhan bisnismu, tidak memasang test, dan tidak memberi audit. Ia juga bisa menghasilkan kode yang membutuhkan override rumit saat kamu menambah beberapa ekstensi sekaligus.
+
+<div class="lab" id="lab-oz">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 05</p>
+    <h3>Susun komposisi OpenZeppelin.</h3>
+    <p>Pilih standar dan fitur. Lab menampilkan import, deklarasi inheritance, constructor, dan override yang harus kamu tulis. Ini kerangka, bukan kontrak lengkap.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field-row-3">
+      <div class="field"> <label for="oz-standard">Standar</label> <select id="oz-standard"> <option value="erc20">ERC-20</option> <option value="erc721">ERC-721</option> <option value="erc1155">ERC-1155</option> </select> </div>
+      <div class="field"> <label for="oz-access">Akses</label> <select id="oz-access"> <option value="ownable">Ownable</option> <option value="none">Tanpa admin</option> </select> </div>
+      <div class="field"> <label for="oz-pause">Pausable</label> <select id="oz-pause"> <option value="no">Tidak</option> <option value="yes">Ya</option> </select> </div>
+    </div>
+    <label class="check-row" for="oz-burn"> <input id="oz-burn" type="checkbox" checked="" /> <span><strong>Burnable</strong><small>Pengguna bisa membakar token sendiri.</small></span> </label>
+    <div class="code-block">
+      <div class="code-head"><span>Kerangka</span><button class="copy-btn" type="button" data-copy-target="oz-out">Salin</button></div>
+      <pre class="recipe-out" id="oz-out" aria-live="polite">{""}</pre>
+    </div>
+    <p class="status" id="oz-status" role="status" aria-live="polite">Pilih kombinasi untuk melihat kerangka.</p>
+    <p class="lab-note">Override yang ditampilkan hanya kewajiban kompilasi. Kamu tetap harus menambahkan test untuk perilaku pause, mint, dan burn.</p>
+  </div>
+</div>
+
+<aside class="warn">
+  <span class="note-label">Jangan edit library</span>
+  <p>Jangan mengubah file di `lib/openzeppelin-contracts`. Perubahan akan hilang saat dependency diperbarui dan membuat audit tidak lagi mewakili kode yang berjalan. Kalau butuh perilaku berbeda, buat kontrak turunan dan override fungsi yang memang virtual, atau bungkus library dalam kontrakmu sendiri.</p>
+</aside>
+
+<aside class="note">
+  <span class="note-label">Inti bab</span>
+  <p>OpenZeppelin memberi komponen standar yang sudah diperiksa. Kamu tetap bertanggung jawab atas komposisi, constructor, akses, dan override. Pin versi, baca changelog, dan jangan menyalin file lepas dari internet.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Buat token ERC-20 dengan pasokan awal 1.000.000, fitur burn, dan owner yang bisa mint. Tulis satu test yang membuktikan akun non-owner tidak bisa mint.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Gunakan `vm.prank(alamatLain)` lalu `vm.expectRevert(abi.encodeWithSignature("OwnableUnauthorizedAccount(address)", alamatLain))` sebelum memanggil `mint`. Di OpenZeppelin 5.x, custom error Ownable membawa alamat pemanggil, jadi periksa signature error-nya.</p>
+  </details>
+</div>

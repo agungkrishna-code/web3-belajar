@@ -1,0 +1,111 @@
+---
+order: 24
+title: "Mini-audit MiniVault"
+group: "Eksplorasi"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 22<span class="chapter-type">PROYEK</span></p>
+  <h2>Satu kontrak, lima temuan, satu keputusan rilis.</h2>
+  <p class="chapter-lead">MiniVault dari tahap sebelumnya sengaja kecil, tetapi cukup untuk memuat lima kesalahan yang mewakili tujuh vektor wajib. Di bab ini kamu membaca kode seperti auditor: menemukan, menjelaskan dampak, memperbaiki, lalu memutuskan apakah rilis layak. Gate di akhir bukan kuis. Ia catatan keputusan yang bisa kamu pertahankan di depan orang lain.</p>
+  <ul class="goals">
+    <li>Menemukan lima kelemahan pada satu kontrak kecil.</li>
+    <li>Menjelaskan dampak setiap temuan tanpa melebih-lebihkan.</li>
+    <li>Memperbaiki akar masalah, bukan gejalanya.</li>
+    <li>Menjalankan gate kesiapan dan membaca blocker.</li>
+  </ul>
+</header>
+
+### Temuan audit
+
+<div class="table-wrap">
+  <table>
+    <caption>Lima temuan pada versi pertama MiniVault.</caption>
+    <thead>
+      <tr><th scope="col">Temuan</th><th scope="col">Dampak</th><th scope="col">Severity</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`withdraw` mengirim ETH sebelum mengurangi saldo</td><td>Reentrancy, vault bisa terkuras</td><td>Critical</td></tr>
+      <tr><td>`setOracle` publik tanpa modifier</td><td>Siapa pun bisa mengganti sumber harga</td><td>Critical</td></tr>
+      <tr><td>Harga kolateral dari cadangan pool spot</td><td>Manipulasi dalam satu transaksi lewat flash loan</td><td>High</td></tr>
+      <tr><td>Permit tanpa nonce dan chain ID</td><td>Tanda tangan bisa dipakai ulang atau lintas chain</td><td>High</td></tr>
+      <tr><td>Penarikan membulatkan aset ke atas</td><td>Defisit satu unit per operasi, pengguna terakhir gagal menarik</td><td>Medium</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Perbaikan yang menutup akar masalah
+
+<div class="code-block">
+  <div class="code-head"><span>MiniVault setelah perbaikan</span><button class="copy-btn" type="button" data-copy-target="code-22-fix">Salin</button></div>
+  <Snippet id="code-22-fix" lang="solidity" code={`contract MiniVault is ReentrancyGuard, AccessControl, Pausable {
+      bytes32 public constant ORACLE_ROLE = keccak256("ORACLE_ROLE");
+      AggregatorV3Interface public feed;
+      uint256 public price;
+
+      function setOracle(address next) external onlyRole(DEFAULT_ADMIN_ROLE) {
+          require(next != address(0), "alamat nol");
+          feed = AggregatorV3Interface(next);
+      }
+
+      function withdraw(uint256 assets) external nonReentrant whenNotPaused {
+          uint256 shares = previewWithdraw(assets); // dibulatkan ke atas untuk share
+          require(balanceOf[msg.sender] >= shares, "share kurang");
+
+          balanceOf[msg.sender] -= shares;
+          totalShares -= shares;
+          totalAssets -= assets;
+
+          (bool ok, ) = msg.sender.call{value: assets}("");
+          require(ok, "transfer gagal");
+      }
+
+      function freshPrice() public view returns (uint256) {
+          (, int256 answer, , uint256 updatedAt, ) = feed.latestRoundData();
+          require(answer > 0, "harga invalid");
+          require(block.timestamp - updatedAt <= 1 hours, "harga basi");
+          return uint256(answer) * 1e10;
+      }
+  }`} />
+</div>
+
+Perhatikan bahwa perbaikan tidak sekadar menambah `nonReentrant`. Urutan state diubah, hak oracle dipindah ke role dengan admin yang lebih kuat, harga memakai feed dengan pemeriksaan staleness, dan pembulatan share mengikuti arah yang aman. Setiap perbaikan punya test yang gagal jika baris itu dihapus.
+
+### Yang belum selesai
+
+Kode di atas masih memiliki pertanyaan terbuka: siapa memegang `DEFAULT_ADMIN_ROLE`, apakah feed bisa diganti tanpa timelock, apakah ada batas pinjaman per blok, dan bagaimana posisi dilikuidasi jika harga jatuh cepat. Gate di bawah memisahkan hal yang sudah dibuktikan dari hal yang masih berupa niat.
+
+<div class="lab" id="lab-gate">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 13</p>
+    <h3>Gate kesiapan keamanan.</h3>
+    <p>Centang hanya yang punya bukti yang bisa ditunjukkan. Isi nama rilis dan commit. Gate akan menampilkan blocker dan memisahkan "siap audit" dari "siap mainnet".</p>
+  </div>
+  <div class="lab-body">
+    <div class="field-row">
+      <div class="field"> <label for="gate-name">Nama rilis</label> <input id="gate-name" type="text" value="minivault-audit-01" /> </div>
+      <div class="field"> <label for="gate-commit">Commit hash</label> <input id="gate-commit" type="text" value="HEAD" spellcheck="false" /> </div>
+    </div>
+    <div class="checklist">
+      <ul>
+        <li><label><input type="checkbox" id="gate-test" /><span><strong>Unit test lulus</strong><small>Termasuk kasus akses salah, nilai nol, dan batas supply.</small></span></label></li>
+        <li><label><input type="checkbox" id="gate-fuzz" /><span><strong>Fuzz dan invariant lulus</strong><small>Hasil bisa dijalankan ulang dari commit yang sama.</small></span></label></li>
+        <li><label><input type="checkbox" id="gate-access" /><span><strong>Access control ditinjau</strong><small>Owner, role, initializer, dan jalur upgrade sudah diperiksa.</small></span></label></li>
+        <li><label><input type="checkbox" id="gate-oracle" /><span><strong>Oracle aman</strong><small>TWAP atau feed dengan staleness, desimal, dan batas perubahan.</small></span></label></li>
+        <li><label><input type="checkbox" id="gate-signature" /><span><strong>Signature terikat konteks</strong><small>Domain, chain ID, nonce, deadline, dan alamat nol diperiksa.</small></span></label></li>
+        <li><label><input type="checkbox" id="gate-emergency" /><span><strong>Pause dan runbook siap</strong><small>Guardian, durasi, kanal komunikasi, dan kontak tertulis.</small></span></label></li>
+        <li><label><input type="checkbox" id="gate-monitor" /><span><strong>Monitoring aktif</strong><small>Event admin, perubahan oracle, dan invariant utama memicu alert.</small></span></label></li>
+        <li><label><input type="checkbox" id="gate-audit" /><span><strong>Audit independen selesai</strong><small>Laporan dan verifikasi perbaikan tersimpan di repositori.</small></span></label></li>
+        <li><label><input type="checkbox" id="gate-bounty" /><span><strong>Kanal disclosure tersedia</strong><small>Alamat kontak dan kebijakan pelaporan bug ditulis publik.</small></span></label></li>
+        <li><label><input type="checkbox" id="gate-rehearsal" /><span><strong>Rehearsal di testnet</strong><small>Deploy, pause, upgrade, dan penarikan diuji di jaringan nyata.</small></span></label></li>
+      </ul>
+    </div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="gate-run" type="button">Jalankan gate</button> <button class="btn btn-quiet" id="gate-reset" type="button">Reset</button> </div>
+    <pre class="release-report" id="gate-report">{"Laporan akan muncul di sini setelah kamu menekan tombol."}</pre>
+    <p class="status" id="gate-status" role="status" aria-live="polite">Belum ada laporan.</p>
+    <p class="lab-note">Siap audit bukan berarti siap mainnet. Audit independen, monitoring, dan rehearsal adalah syarat terpisah. Gate ini menyimpan pilihan di perangkatmu agar bisa dibuka lagi saat bukti bertambah.</p>
+  </div>
+</div>

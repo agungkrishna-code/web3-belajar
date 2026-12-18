@@ -1,0 +1,71 @@
+---
+order: 20
+title: "Keamanan operasional"
+group: "Frontend dan rilis"
+---
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 18<span class="chapter-type">PERTAHANAN</span></p>
+  <h2>Testnet aman untuk dana, bukan untuk kebiasaan.</h2>
+  <p class="chapter-lead">Karena test ETH tidak bernilai, orang sering mengabaikan keamanan di testnet. Padahal testnet adalah tempat kamu melatih kebiasaan yang akan dipakai di mainnet. Kebiasaan menempelkan key, menyetujui situs sembarangan, dan memakai wallet utama untuk eksperimen tidak berubah hanya karena chain-nya berbeda.</p>
+  <ul class="goals">
+    <li>Mengenali penipuan yang menyasar seed, private key, dan approval.</li>
+    <li>Memisahkan deployer, owner, dan API key sesuai peran.</li>
+    <li>Membaca source terverifikasi dengan curiga yang sehat.</li>
+    <li>Menjelaskan batas testnet dan data yang tidak boleh masuk on-chain.</li>
+  </ul>
+</header>
+
+### Ancaman yang nyata
+
+<div class="table-wrap">
+  <table>
+    <caption>Pola penipuan dan tindakan pencegahan.</caption>
+    <thead>
+      <tr><th scope="col">Pola</th><th scope="col">Cara kerja</th><th scope="col">Pencegahan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Faucet palsu</td><td>Meminta seed atau private key untuk "verifikasi".</td><td>Faucet hanya perlu alamat. Tutup situs yang meminta kunci.</td></tr>
+      <tr><td>Ekstensi wallet palsu</td><td>Iklan pencarian menawarkan ekstensi dengan nama mirip.</td><td>Pasang dari situs resmi dan periksa publisher.</td></tr>
+      <tr><td>Address poisoning</td><td>Mengirim transaksi kecil dari alamat yang mirip agar masuk riwayat.</td><td>Simpan alamat tujuan, periksa beberapa karakter awal dan akhir.</td></tr>
+      <tr><td>Approval drainer</td><td>Situs meminta izin token tanpa batas.</td><td>Batasi allowance, cabut izin lama, baca detail transaksi.</td></tr>
+      <tr><td>Airdrop palsu</td><td>Meminta tanda tangan atau kunjungan ke situs klaim.</td><td>Jangan menandatangani pesan yang tidak kamu pahami.</td></tr>
+      <tr><td>RPC jahat</td><td>Mengembalikan data palsu atau mengubah estimasi.</td><td>Pakai provider tepercaya, verifikasi chain ID dan receipt.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Penipuan tidak selalu meminta private key secara langsung. Kadang ia meminta tanda tangan yang memberi izin, atau mengirim kamu ke situs yang meniru explorer. Tanda tangan dan transaksi adalah tindakan yang berbeda; keduanya bisa disalahgunakan.
+
+### Peran kunci
+
+<ul>
+  <li><strong>Deployer:</strong> hanya butuh gas. Setelah deploy, saldo bisa dikosongkan atau dipindahkan.</li>
+  <li><strong>Owner:</strong> memegang hak admin. Untuk mainnet, gunakan multisig atau timelock, bukan satu wallet panas.</li>
+  <li><strong>API key RPC:</strong> dibatasi domain dan kuota, diputar jika bocor.</li>
+  <li><strong>API key verifier:</strong> tidak perlu ada di frontend. Simpan di CI atau environment lokal.</li>
+</ul>
+
+Kalau kontrak memiliki fungsi `pause`, `mint`, `upgrade`, atau `withdraw` khusus owner, siapa pun yang memegang owner bisa memakai kekuatan itu. Verifikasi source membuat kekuatan ini terlihat, bukan menghilangkannya.
+
+### Membaca source dengan curiga
+
+<div class="checklist">
+  <ul>
+    <li><label><input type="checkbox" /><span><strong>Fungsi owner</strong><small>Apa yang bisa dilakukan owner? Apakah ada batas?</small></span></label></li>
+    <li><label><input type="checkbox" /><span><strong>Mint dan burn</strong><small>Siapa yang bisa menambah supply? Apakah ada batas?</small></span></label></li>
+    <li><label><input type="checkbox" /><span><strong>Upgrade dan delegatecall</strong><small>Apakah logika bisa diganti setelah deploy?</small></span></label></li>
+    <li><label><input type="checkbox" /><span><strong>External call</strong><small>Apakah kontrak memanggil kontrak lain yang bisa berubah?</small></span></label></li>
+    <li><label><input type="checkbox" /><span><strong>Pause dan freeze</strong><small>Apakah dana bisa dibekukan? Siapa yang memegang tombol?</small></span></label></li>
+    <li><label><input type="checkbox" /><span><strong>Oracle dan harga</strong><small>Dari mana harga berasal? Apa yang terjadi jika oracle gagal?</small></span></label></li>
+  </ul>
+</div>
+
+### Batas testnet
+
+Semua yang kamu tulis ke testnet bersifat publik dan permanen selama jaringan hidup. Jangan menaruh data pribadi, kunci, atau rahasia dagang di calldata. Testnet bisa direset atau dipensiunkan. Kontrak yang ter-deploy di testnet tidak otomatis ada di mainnet. Test ETH tidak bisa dibawa ke mainnet.
+
+<div class="warn">
+  <span class="note-label">Jangan memakai wallet utama</span>
+  <p>Jangan menghubungkan wallet utama ke faucet, situs airdrop, atau dApp yang belum kamu percaya, meskipun kamu hanya "melihat". Beberapa situs meminta tanda tangan yang memberi izin. Gunakan wallet development untuk semua eksperimen.</p>
+</div>

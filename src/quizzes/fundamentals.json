@@ -1,0 +1,222 @@
+[
+  {
+    "q": "Mengapa 0.1 + 0.2 === 0.3 bernilai false di JavaScript?",
+    "options": [
+      "Karena operator + mengubah angka menjadi string",
+      "Karena 0.1 dan 0.2 tidak bisa disimpan tepat dalam floating point biner",
+      "Karena JavaScript membatasi semua angka menjadi bilangan bulat",
+      "Karena 0.3 bukan angka yang valid"
+    ],
+    "answer": 1,
+    "explain": "IEEE 754 menyimpan pecahan dalam basis 2. 0.1 dan 0.2 tidak punya representasi biner yang berakhir, sehingga hasil penjumlahannya 0.30000000000000004."
+  },
+  {
+    "q": "Kapan BigInt sebaiknya dipakai?",
+    "options": [
+      "Untuk semua perhitungan, termasuk harga tampilan",
+      "Untuk nilai integer besar seperti wei, saldo token, dan uint256",
+      "Hanya untuk angka negatif",
+      "Hanya di TypeScript, bukan JavaScript"
+    ],
+    "answer": 1,
+    "explain": "BigInt menyimpan integer dengan presisi arbitrer. Ia tepat untuk wei dan uint256, tetapi tidak untuk pecahan desimal. Nilai uang tetap ditampilkan sebagai string yang diformat."
+  },
+  {
+    "q": "Apa hasil typeof null?",
+    "options": [
+      "null",
+      "object",
+      "undefined",
+      "number"
+    ],
+    "answer": 1,
+    "explain": "typeof null mengembalikan \"object\" karena bug historis JavaScript yang dipertahankan untuk kompatibilitas. Untuk memeriksa null, gunakan value === null."
+  },
+  {
+    "q": "Apa yang terjadi saat menjalankan 10n + 5?",
+    "options": [
+      "Menghasilkan 15n",
+      "Menghasilkan 15",
+      "TypeError: tidak boleh mencampur BigInt dan Number",
+      "Menghasilkan NaN"
+    ],
+    "answer": 2,
+    "explain": "JavaScript menolak mencampur BigInt dan Number dalam operasi aritmetika karena berisiko kehilangan presisi. Ubah salah satunya secara eksplisit, misalnya 10n + 5n."
+  },
+  {
+    "q": "Apa yang terjadi saat JSON.stringify({ supply: 10n })?",
+    "options": [
+      "Menghasilkan {\"supply\":\"10\"}",
+      "Menghasilkan {\"supply\":10}",
+      "Melempar TypeError karena BigInt tidak bisa diserialisasi",
+      "Menghasilkan null"
+    ],
+    "answer": 2,
+    "explain": "JSON tidak punya tipe BigInt. Serialisasi BigInt melempar TypeError. Kirim sebagai string, misalnya supplyWei: value.toString(), lalu parse kembali dengan BigInt di penerima."
+  },
+  {
+    "q": "fetch menerima respons HTTP 404. Apa yang dilakukan promise fetch?",
+    "options": [
+      "Reject dengan error 404",
+      "Resolve dengan response yang res.ok bernilai false",
+      "Mengembalikan null",
+      "Mengulang request otomatis"
+    ],
+    "answer": 1,
+    "explain": "fetch hanya reject saat kegagalan jaringan atau pembatalan. Status 4xx dan 5xx tetap berupa response. Periksa res.ok atau res.status sebelum memanggil res.json()."
+  },
+  {
+    "q": "Bagaimana cara menjalankan tiga request secara paralel?",
+    "options": [
+      "Tiga await berurutan di dalam loop",
+      "Promise.all([a(), b(), c()])",
+      "setTimeout untuk setiap request",
+      "Memanggil fetch tanpa await"
+    ],
+    "answer": 1,
+    "explain": "Promise.all memulai semua promise lalu menunggu semuanya. Tiga await berurutan menjalankan request satu per satu sehingga total waktunya dijumlahkan."
+  },
+  {
+    "q": "Urutan eksekusi yang benar untuk console.log sync, Promise.then, dan setTimeout 0 adalah?",
+    "options": [
+      "sync, setTimeout, Promise.then",
+      "sync, Promise.then, setTimeout",
+      "Promise.then, sync, setTimeout",
+      "setTimeout, sync, Promise.then"
+    ],
+    "answer": 1,
+    "explain": "Kode sinkron selesai lebih dulu. Microtask Promise dikuras sebelum event loop mengambil macrotask berikutnya, sehingga Promise.then berjalan sebelum setTimeout 0."
+  },
+  {
+    "q": "Apa yang dilakukan const pada objek?",
+    "options": [
+      "Membekukan seluruh properti objek",
+      "Mencegah binding variabel diarahkan ulang, tetapi properti masih bisa diubah",
+      "Membuat objek otomatis readonly di TypeScript",
+      "Menghapus metode objek"
+    ],
+    "answer": 1,
+    "explain": "const mengikat nama ke satu nilai. Isi objek tetap bisa dimutasi. Untuk membekukan properti, gunakan Object.freeze atau Readonly di TypeScript."
+  },
+  {
+    "q": "Apa yang dikembalikan Array.prototype.map?",
+    "options": [
+      "Array baru tanpa mengubah array asal",
+      "Array asal yang sudah diubah",
+      "Nilai tunggal hasil agregasi",
+      "Promise berisi array"
+    ],
+    "answer": 0,
+    "explain": "map membuat array baru dengan panjang sama. filter menyaring, reduce menggabungkan menjadi satu nilai, dan sort memutasi array asal."
+  },
+  {
+    "q": "Apa perbedaan utama unknown dan any di TypeScript?",
+    "options": [
+      "Keduanya sama, hanya berbeda penulisan",
+      "unknown harus dipersempit sebelum dipakai, any mematikan pemeriksaan tipe",
+      "any hanya untuk angka, unknown untuk string",
+      "unknown hanya ada di runtime"
+    ],
+    "answer": 1,
+    "explain": "unknown adalah tipe aman untuk nilai yang belum diperiksa. Kamu harus melakukan narrowing. any melewati pemeriksaan dan menyebarkan ketidakpastian ke seluruh kode."
+  },
+  {
+    "q": "Bagaimana cara TypeScript mempersempit union berdasarkan properti kind?",
+    "options": [
+      "Dengan memakai as any",
+      "Dengan membandingkan kind sebagai literal discriminant di dalam if atau switch",
+      "Dengan mengganti semua tipe menjadi string",
+      "Dengan menghapus properti kind"
+    ],
+    "answer": 1,
+    "explain": "Discriminated union memakai properti literal seperti kind: \"native\" | \"token\". Setelah if (payment.kind === \"token\"), TypeScript tahu field mana yang tersedia."
+  },
+  {
+    "q": "Tipe apa yang menghapus field supplyWei dari Token?",
+    "options": [
+      "Pick<Token, \"supplyWei\">",
+      "Omit<Token, \"supplyWei\">",
+      "Partial<Token>",
+      "Record<Token, \"supplyWei\">"
+    ],
+    "answer": 1,
+    "explain": "Omit<T, K> membentuk tipe baru tanpa kunci K. Pick justru memilih kunci yang disebut. Partial membuat semua properti opsional."
+  },
+  {
+    "q": "Pernyataan mana yang benar tentang interface dan type?",
+    "options": [
+      "interface hanya bisa untuk objek, type bisa untuk union dan tipe lain",
+      "type tidak bisa mendeskripsikan objek",
+      "interface tidak bisa di-extends",
+      "Keduanya tidak bisa dipakai bersama"
+    ],
+    "answer": 0,
+    "explain": "interface sangat cocok untuk bentuk objek dan bisa declaration merging. type alias lebih fleksibel untuk union, tuple, dan tipe turunan. Keduanya bisa dipakai bersama."
+  },
+  {
+    "q": "Komponen Next.js App Router memakai useState. Apa yang dibutuhkan?",
+    "options": [
+      "Direktif \"use client\" di bagian atas file",
+      "Menambahkan \"use server\"",
+      "Menghapus TypeScript",
+      "Menaruh file di folder public"
+    ],
+    "answer": 0,
+    "explain": "Hook React membutuhkan client component. Tambahkan \"use client\" di file yang memakai useState, useEffect, atau event handler browser."
+  },
+  {
+    "q": "Environment variable mana yang aman untuk API key rahasia di Next.js?",
+    "options": [
+      "NEXT_PUBLIC_API_KEY",
+      "API_KEY tanpa prefix NEXT_PUBLIC_ dan hanya dibaca di server",
+      "PUBLIC_KEY",
+      "NEXT_API_SECRET_PUBLIC"
+    ],
+    "answer": 1,
+    "explain": "Hanya variable berprefix NEXT_PUBLIC_ yang dikirim ke browser. Secret harus tetap di server dan dipakai lewat route handler atau server component. Prefix NEXT_PUBLIC_ berarti nilai itu publik."
+  },
+  {
+    "q": "Apa fungsi git add?",
+    "options": [
+      "Menyimpan snapshot permanen ke riwayat",
+      "Memindahkan perubahan ke staging area untuk commit berikutnya",
+      "Mengunggah commit ke GitHub",
+      "Membuat branch baru"
+    ],
+    "answer": 1,
+    "explain": "git add memasukkan perubahan ke index atau staging area. git commit baru membuat snapshot permanen dari isi staging. git push mengunggah commit ke remote."
+  },
+  {
+    "q": "Kamu ingin membuang perubahan yang belum di-stage pada satu file. Perintah paling langsung adalah?",
+    "options": [
+      "git commit --amend",
+      "git restore nama-file",
+      "git push --force",
+      "git branch -D"
+    ],
+    "answer": 1,
+    "explain": "git restore mengembalikan file di working tree ke versi HEAD. Ini membuang perubahan yang belum di-stage. Git tidak bisa memulihkannya setelah itu."
+  },
+  {
+    "q": "1 ETH sama dengan berapa wei?",
+    "options": [
+      "10 pangkat 9 wei",
+      "10 pangkat 18 wei",
+      "10 pangkat 6 wei",
+      "100 wei"
+    ],
+    "answer": 1,
+    "explain": "1 ETH = 10^18 wei. Di kode: 1n * 10n ** 18n. Untuk token dengan 6 desimal, satu unit = 10^6 unit terkecil."
+  },
+  {
+    "q": "Nilai Number.MAX_SAFE_INTEGER adalah?",
+    "options": [
+      "9007199254740991",
+      "18446744073709551615",
+      "1e18",
+      "2147483647"
+    ],
+    "answer": 0,
+    "explain": "Number.MAX_SAFE_INTEGER = 2^53 - 1 = 9007199254740991. Di atas itu, penambahan 1 bisa menghasilkan angka yang sama karena presisi floating point. BigInt tetap exact."
+  }
+]

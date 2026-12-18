@@ -1,0 +1,88 @@
+---
+order: 10
+title: "Deploy dengan Remix"
+group: "Deploy"
+---
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 08<span class="chapter-type">PRAKTIK</span></p>
+  <h2>Remix menghapus terminal, bukan menghapus risiko.</h2>
+  <p class="chapter-lead">Remix adalah IDE browser yang berguna untuk kontrak kecil, eksperimen cepat, dan belajar alur deploy. Ia bisa memakai VM lokal atau wallet yang terhubung ke Sepolia. Perbedaan environment adalah sumber kebingungan terbesar bagi pemula.</p>
+  <ul class="goals">
+    <li>Membedakan Remix VM, injected provider, dan jaringan publik.</li>
+    <li>Men-deploy kontrak ke Sepolia lewat MetaMask.</li>
+    <li>Memahami constructor args, value, dan gas di panel deploy.</li>
+    <li>Menentukan kapan Remix cukup dan kapan pindah ke Foundry.</li>
+  </ul>
+</header>
+
+### Tiga environment di Remix
+
+<div class="table-wrap">
+  <table>
+    <caption>Environment yang sering tertukar.</caption>
+    <thead>
+      <tr><th scope="col">Environment</th><th scope="col">Yang terjadi</th><th scope="col">Cocok untuk</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Remix VM</td><td>Chain sementara di browser. Tidak ada hubungan dengan Sepolia.</td><td>Uji cepat logika kontrak.</td></tr>
+      <tr><td>Injected Provider, MetaMask di Sepolia</td><td>Transaksi ditandatangani wallet dan dikirim ke Sepolia.</td><td>Deploy testnet sungguhan.</td></tr>
+      <tr><td>Injected Provider, MetaMask di mainnet</td><td>Transaksi memakai uang nyata.</td><td>Tidak untuk latihan.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Kalau alamat kontrak di Remix terlihat seperti `0x5B38...` dan langsung muncul tanpa popup wallet, kamu masih di Remix VM. Alamat itu tidak ada di Sepolia dan tidak bisa dibuka di explorer.
+
+### Alur deploy
+
+<ol class="steps">
+  <li>
+    <strong>Buka Remix dan buat file.</strong>
+    <p>Buat `MiniVault.sol` di folder contracts. Salin kontrak yang sudah diuji. Jangan menempel kode dari sumber yang tidak kamu pahami.</p>
+  </li>
+  <li>
+    <strong>Compile dengan versi yang cocok.</strong>
+    <p>Pilih compiler 0.8.24 atau rentang yang sesuai. Nyalakan optimizer jika kontrak akan diverifikasi dengan pengaturan itu. Catat versi dan runs.</p>
+  </li>
+  <li>
+    <strong>Pilih Injected Provider.</strong>
+    <p>Di panel Deploy, pilih MetaMask. Remix meminta koneksi wallet. Pastikan wallet berada di Sepolia.</p>
+  </li>
+  <li>
+    <strong>Periksa akun dan saldo.</strong>
+    <p>Akun yang muncul harus wallet development. Saldo harus cukup untuk gas. Jangan memakai akun utama.</p>
+  </li>
+  <li>
+    <strong>Isi constructor jika ada.</strong>
+    <p>MiniVault tidak punya argumen. Untuk kontrak lain, urutan dan tipe argumen harus sama dengan constructor.</p>
+  </li>
+  <li>
+    <strong>Klik Deploy dan setujui di wallet.</strong>
+    <p>Popup MetaMask menampilkan chain, biaya, dan data. Baca sebelum menyetujui.</p>
+  </li>
+  <li>
+    <strong>Catat alamat dari panel Deployed Contracts.</strong>
+    <p>Buka alamat di Sepolia Etherscan untuk memastikan transaksi dan code ada.</p>
+  </li>
+</ol>
+
+### Verifikasi dari Remix
+
+Remix punya plugin Etherscan untuk verifikasi. Plugin ini membutuhkan API key dan pengaturan compiler yang sama. Untuk kontrak kecil, plugin cukup. Untuk proyek yang diulang dan diuji di CI, Foundry atau Hardhat lebih reproducible karena pengaturan kompilasi tersimpan di repositori.
+
+<div class="note">
+  <span class="note-label">Remix bukan mainnet tool</span>
+  <p>Remix bisa terhubung ke mainnet, tetapi bukan berarti kamu harus memakainya untuk deploy bernilai nyata. Untuk mainnet, gunakan alur yang menyimpan konfigurasi, test, dan catatan deploy.</p>
+</div>
+
+### Kesalahan umum di Remix
+
+<ul>
+  <li>Masih di Remix VM, lalu heran alamat tidak ada di explorer.</li>
+  <li>Wallet di mainnet, lalu deploy ke mainnet tanpa sadar.</li>
+  <li>Compiler berbeda dengan yang dipakai verifikasi.</li>
+  <li>Constructor args diisi sebagai string padahal kontrak meminta `uint256` atau `address`.</li>
+  <li>Menekan Deploy berkali-kali karena popup tidak muncul. Periksa ekstensi wallet dan tab yang aktif.</li>
+  <li>Mengira kontrak otomatis terverifikasi karena sudah di-deploy.</li>
+</ul>

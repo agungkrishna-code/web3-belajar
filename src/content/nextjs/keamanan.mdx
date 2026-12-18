@@ -1,0 +1,90 @@
+---
+order: 18
+title: "Keamanan frontend"
+group: "Produksi"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 16<span class="chapter-type">PRODUKSI</span></p>
+  <h2>Frontend tidak memegang dana. Ia memegang perhatian pengguna.</h2>
+  <p class="chapter-lead">Sebagian besar kerugian di Web3 bukan berasal dari bug Solidity, melainkan dari tanda tangan yang disetujui pengguna di situs yang salah, izin token yang terlalu luas, dan alamat tujuan yang tertukar. Frontend adalah titik di mana keputusan itu terjadi. Kamu punya tanggung jawab untuk membuat keputusan itu terlihat.</p>
+  <ul class="goals">
+    <li>Memetakan ancaman yang relevan untuk frontend dApp.</li>
+    <li>Membedakan izin connect, signature, approval, dan transaksi.</li>
+    <li>Menampilkan detail transaksi sebelum tanda tangan.</li>
+    <li>Menjelaskan batas frontend dan pentingnya kontrak yang aman.</li>
+  </ul>
+</header>
+
+### Model ancaman singkat
+
+<div class="table-wrap">
+  <table>
+    <caption>Ancaman umum dan pertahanan yang realistis.</caption>
+    <thead>
+      <tr><th scope="col">Ancaman</th><th scope="col">Contoh</th><th scope="col">Pertahanan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Phishing domain</td><td>Situs mirip dengan domain berbeda satu huruf.</td><td>Domain benar, pendidikan pengguna, wallet menampilkan origin.</td></tr>
+      <tr><td>Wallet drainer</td><td>Signature atau approval yang memberi akses aset.</td><td>Batasi approval, tampilkan isi signature, jangan menandatangani buta.</td></tr>
+      <tr><td>Address poisoning</td><td>Alamat mirip di riwayat transfer.</td><td>Tampilkan alamat lengkap untuk nilai besar, verifikasi di wallet.</td></tr>
+      <tr><td>RPC tidak jujur</td><td>Node mengembalikan state palsu atau tertinggal.</td><td>Percayai kontrak dan beberapa RPC untuk keputusan penting.</td></tr>
+      <tr><td>Supply chain</td><td>Paket npm berbahaya atau typosquatting.</td><td>Lockfile, audit, versi pinned, review dependensi.</td></tr>
+      <tr><td>Secret bocor</td><td>API key atau private key di bundle.</td><td>Hanya `NEXT_PUBLIC_` untuk nilai publik; secret di server.</td></tr>
+      <tr><td>XSS</td><td>HTML dari input pengguna dieksekusi.</td><td>Escape, CSP, hindari `dangerouslySetInnerHTML`.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Empat izin yang berbeda
+
+Pengguna sering menganggap semuanya "connect". Padahal empat tindakan ini punya risiko berbeda:
+
+<ul>
+  <li><strong>Connect.</strong> Wallet mengungkap address. Tidak memindahkan aset. Bisa diputuskan kapan saja.</li>
+  <li><strong>Signature pesan.</strong> Membuktikan persetujuan atas teks atau struktur. Tidak mengubah state, tetapi bisa memberi izin jika protokol memakainya.</li>
+  <li><strong>Approval token.</strong> Transaksi yang memberi kontrak lain izin menarik token sampai jumlah tertentu. Ini bisa mengosongkan token jika penerima jahat.</li>
+  <li><strong>Transaksi.</strong> Mengubah state dan membayar gas. Bisa memindahkan ETH atau token sesuai fungsi yang dipanggil.</li>
+</ul>
+
+Untuk aplikasi MiniVault, deposit adalah transaksi dengan nilai ETH. Tidak ada approval token. Jika kelak kamu menambahkan token ERC-20, tampilkan jumlah approval, penerima, dan batasnya. Jangan meminta unlimited approval hanya karena lebih mudah.
+
+### Tampilkan apa yang akan ditandatangani
+
+Sebelum memanggil `writeContract`, tampilkan fungsi, alamat kontrak, nominal, dan chain. Jika memungkinkan, gunakan simulasi untuk menampilkan perubahan yang diharapkan. Jangan hanya menampilkan tombol "Deposit" tanpa nominal.
+
+<div class="code-block">
+  <div class="code-head"><span>Ringkasan sebelum tanda tangan</span><button class="copy-btn" type="button" data-copy-target="code-16-summary">Salin</button></div>
+  <Snippet id="code-16-summary" lang="tsx" code={`<section aria-label="Ringkasan transaksi">
+    <dl>
+      <div><dt>Fungsi</dt><dd>deposit()</dd></div>
+      <div><dt>Kontrak</dt><dd><code>{vaultAddress}</code></dd></div>
+      <div><dt>Nominal</dt><dd>{amount} ETH</dd></div>
+      <div><dt>Chain</dt><dd>Sepolia</dd></div>
+      <div><dt>Estimasi gas</dt><dd>{gasEstimate}</dd></div>
+    </dl>
+  </section>`} />
+</div>
+
+### Jangan memverifikasi signature di klien saja
+
+Signature harus diverifikasi di server dengan pesan asli dan address yang diklaim. Klien bisa mengirim apa pun. Jika server hanya menerima `{ valid: true }`, penyerang tidak perlu menandatangani apa pun. Gunakan nonce sekali pakai yang disimpan server, periksa domain dan chain, dan tetapkan masa berlaku.
+
+Untuk login, EIP-4361 (Sign-In with Ethereum) mendefinisikan format pesan yang memuat domain, address, statement, URI, versi, chain id, nonce, dan waktu. Kamu bisa memakai library yang sudah menangani parsing dan verifikasi, bukan menulis format sendiri tanpa alasan.
+
+### Batas yang harus diakui
+
+<ul>
+  <li>Frontend tidak bisa mencegah pengguna menandatangani transaksi jahat di situs lain.</li>
+  <li>Frontend tidak bisa menyembunyikan fungsi kontrak yang publik.</li>
+  <li>Frontend tidak bisa menjamin RPC mengembalikan data benar.</li>
+  <li>Frontend tidak bisa menggantikan audit kontrak dan test yang kuat.</li>
+  <li>Frontend tidak bisa memulihkan dana yang sudah dikirim ke alamat salah.</li>
+</ul>
+
+<aside class="warn">
+  <span class="note-label">Sebelum mainnet</span>
+  <p>Gunakan multisig untuk kontrak yang memegang dana, batasi approval, pasang monitoring event, dan siapkan prosedur pause atau migrasi. Uji di testnet dengan akun baru. Jangan memakai private key yang pernah muncul di screenshot, terminal, atau repositori.</p>
+</aside>

@@ -1,0 +1,134 @@
+---
+order: 15
+title: "Error dan UX"
+group: "Produksi"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 13<span class="chapter-type">PRODUKSI</span></p>
+  <h2>Error yang baik memberi tahu apa yang bisa dilakukan berikutnya.</h2>
+  <p class="chapter-lead">Di Web3, kegagalan datang dari banyak tempat: wallet, RPC, kontrak, nonce, saldo, dan jaringan. Semuanya bisa muncul sebagai objek error yang panjang. Tugasmu bukan menampilkan objek itu, tetapi menerjemahkannya menjadi keputusan: coba lagi, ganti chain, perbaiki input, atau berhenti.</p>
+  <ul class="goals">
+    <li>Mengelompokkan error berdasarkan sumber dan tindakan yang mungkin.</li>
+    <li>Menangani penolakan wallet tanpa menakut-nakuti pengguna.</li>
+    <li>Menampilkan alasan revert dan hash transaksi yang bisa diperiksa.</li>
+    <li>Merancang state loading yang membedakan wallet dan jaringan.</li>
+  </ul>
+</header>
+
+### Lima sumber error
+
+<div class="table-wrap">
+  <table>
+    <caption>Mulai dari sumbernya, bukan dari teks error.</caption>
+    <thead>
+      <tr><th scope="col">Sumber</th><th scope="col">Contoh</th><th scope="col">Tindakan UI</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Pengguna / wallet</td><td>User rejected, popup ditutup</td><td>Pesan netral, biarkan mencoba lagi.</td></tr>
+      <tr><td>Jaringan / RPC</td><td>429, timeout, failed to fetch</td><td>Tawarkan coba lagi dan endpoint alternatif.</td></tr>
+      <tr><td>Kontrak</td><td>ZeroAmount, InsufficientBalance</td><td>Tampilkan alasan dan perbaiki input.</td></tr>
+      <tr><td>Transaksi</td><td>Reverted, replaced, dropped, nonce too low</td><td>Tampilkan hash, status, dan opsi kirim ulang.</td></tr>
+      <tr><td>Aplikasi</td><td>ABI salah, address kosong, hydration mismatch</td><td>Perbaiki kode; jangan menyalahkan pengguna.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Membaca error wallet
+
+Viem membungkus error dengan tipe dan cause. Untuk penolakan pengguna, kode 4001 biasanya ada di dalam cause. Jangan mencocokkan seluruh string, tetapi periksa kode dan nama error jika tersedia. Tetap sediakan fallback generik.
+
+<div class="code-block">
+  <div class="code-head"><span>Helper error yang bisa ditindaklanjuti</span><button class="copy-btn" type="button" data-copy-target="code-13-error">Salin</button></div>
+  <Snippet id="code-13-error" lang="ts" code={`type UiError = { title: string; detail: string; retry: boolean };
+
+  export function toUiError(error: unknown): UiError {
+    const message = error instanceof Error ? error.message : String(error);
+
+    if (message.includes("User rejected") || message.includes("4001")) {
+      return {
+        title: "Dibatalkan di wallet",
+        detail: "Tidak ada transaksi yang dikirim. Kamu bisa mencoba lagi.",
+        retry: true,
+      };
+    }
+
+    if (message.includes("insufficient funds")) {
+      return {
+        title: "Saldo tidak cukup",
+        detail: "Saldo harus menutup nominal dan biaya gas.",
+        retry: false,
+      };
+    }
+
+    if (message.includes("Chain mismatch")) {
+      return {
+        title: "Chain tidak sesuai",
+        detail: "Pindah ke Sepolia sebelum mengirim transaksi.",
+        retry: false,
+      };
+    }
+
+    if (message.includes("429")) {
+      return {
+        title: "RPC sedang membatasi permintaan",
+        detail: "Tunggu sebentar, lalu muat ulang data.",
+        retry: true,
+      };
+    }
+
+    return {
+      title: "Permintaan gagal",
+      detail: "Coba lagi. Jika tetap gagal, periksa wallet dan jaringan.",
+      retry: true,
+    };
+  }`} />
+</div>
+
+Jangan pernah menampilkan private key, seed phrase, atau isi request mentah ke UI. Error bisa memuat data sensitif dari provider. Log detail ke konsol saat pengembangan, tetapi kirim pesan yang sudah disaring ke pengguna.
+
+### State loading yang jujur
+
+<ul>
+  <li><strong>Menunggu wallet.</strong> Popup terbuka. Teks: "Periksa wallet dan setujui transaksi."</li>
+  <li><strong>Menunggu konfirmasi.</strong> Hash sudah ada. Tampilkan hash dan tautan explorer.</li>
+  <li><strong>Memuat data.</strong> Query sedang berjalan. Skeleton atau teks, bukan spinner tanpa akhir.</li>
+  <li><strong>Memperbarui.</strong> Data lama masih tampil; beri tanda kecil agar pengguna tidak mengira angka berubah drastis.</li>
+  <li><strong>Gagal.</strong> Tampilkan tindakan: coba lagi, ganti chain, atau kembali.</li>
+</ul>
+
+<div class="lab" id="lab-errors">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 11</p>
+    <h3>Pilih pesan yang layak ditampilkan.</h3>
+    <p>Setiap skenario punya satu pesan yang paling jujur dan bisa ditindaklanjuti. Pilih, lalu periksa. Pesan yang terlalu teknis dan pesan yang terlalu optimistis sama-sama merugikan.</p>
+  </div>
+  <div class="lab-body">
+    <div class="stack-task" data-ux-task="reject" data-answer="cancel">
+      <p><strong>Pengguna menutup popup MetaMask</strong><small>Tidak ada transaksi yang terkirim.</small></p>
+      <select aria-label="Pesan untuk popup ditutup"> <option value="">Pilih pesan</option> <option value="cancel">Transaksi dibatalkan di wallet. Tidak ada dana yang berpindah.</option> <option value="network">Koneksi blockchain gagal. Periksa internet.</option> <option value="fail">Transaksi gagal. Hubungi admin.</option> </select>
+    </div>
+    <div class="stack-task" data-ux-task="chain" data-answer="switch">
+      <p><strong>Wallet berada di Ethereum mainnet, aplikasi butuh Sepolia</strong><small>Saldo dan kontrak bisa terlihat, tetapi transaksi akan salah jaringan.</small></p>
+      <select aria-label="Pesan untuk chain salah"> <option value="">Pilih pesan</option> <option value="reload">Muat ulang halaman untuk memperbaiki jaringan.</option> <option value="switch">Wallet kamu di chain lain. Pindah ke Sepolia untuk melanjutkan.</option> <option value="ignore">Lanjutkan saja; wallet akan memilih chain otomatis.</option> </select>
+    </div>
+    <div class="stack-task" data-ux-task="zero" data-answer="amount">
+      <p><strong>Kontrak revert dengan custom error ZeroAmount</strong><small>Pengguna menekan deposit tanpa mengisi nominal.</small></p>
+      <select aria-label="Pesan untuk deposit nol"> <option value="">Pilih pesan</option> <option value="amount">Nominal deposit harus lebih dari 0 ETH.</option> <option value="gas">Gas tidak cukup untuk transaksi ini.</option> <option value="contract">Kontrak rusak. Coba kontrak lain.</option> </select>
+    </div>
+    <div class="stack-task" data-ux-task="reverted" data-answer="reverted">
+      <p><strong>Transaksi masuk blok dengan status reverted</strong><small>Gas sudah dibayar, state tidak berubah.</small></p>
+      <select aria-label="Pesan untuk transaksi revert"> <option value="">Pilih pesan</option> <option value="pending">Transaksi masih menunggu. Sabar.</option> <option value="reverted">Transaksi gagal di chain. Gas tetap dibayar. Periksa detail dan coba lagi.</option> <option value="success">Transaksi berhasil, tunggu sinkronisasi.</option> </select>
+    </div>
+    <div class="stack-task" data-ux-task="rpc" data-answer="busy">
+      <p><strong>RPC membalas 429 Too Many Requests</strong><small>Data saldo tidak bisa dimuat.</small></p>
+      <select aria-label="Pesan untuk RPC sibuk"> <option value="">Pilih pesan</option> <option value="busy">Data chain sedang sibuk. Coba lagi sebentar atau gunakan RPC lain.</option> <option value="wallet">Wallet tidak terpasang. Pasang MetaMask.</option> <option value="wrong">Alamat kontrak salah. Periksa ABI.</option> </select>
+    </div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="ux-check" type="button">Periksa pesan</button> <button class="btn btn-quiet" id="ux-reset" type="button">Ulangi</button> </div>
+    <p class="status" id="ux-status" role="status" aria-live="polite">Belum ada pilihan.</p>
+    <p class="lab-note">Pesan yang baik menjawab tiga hal: apa yang terjadi, apakah dana berpindah, dan apa langkah berikutnya. Hindari "unknown error" jika kamu masih bisa membedakan sumbernya.</p>
+  </div>
+</div>

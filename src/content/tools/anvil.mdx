@@ -1,0 +1,139 @@
+---
+order: 16
+title: "Anvil"
+group: "Jaringan dan deploy"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 14<span class="chapter-type">JARINGAN</span></p>
+  <h2>Anvil memberi chain pribadi yang bisa kamu reset.</h2>
+  <p class="chapter-lead">Sebelum menyentuh testnet, biasakan deploy ke node lokal. Anvil menyediakan akun berisi ETH, blok instan, dan kemampuan menyimpan atau memuat state. Tidak ada dana nyata yang bisa hilang.</p>
+  <ul class="goals">
+    <li>Menjalankan Anvil dan membaca akun bawaannya.</li>
+    <li>Menghubungkan Remix, MetaMask, dan Foundry ke node lokal.</li>
+    <li>Mengatur block time, state, dan fork.</li>
+    <li>Mengenali risiko memakai akun uji di jaringan nyata.</li>
+  </ul>
+</header>
+
+### Menjalankan node
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal 1</span><button class="copy-btn" type="button" data-copy-target="code-14-anvil">Salin</button></div>
+  <Snippet id="code-14-anvil" lang="bash" code={`# node lokal default
+  anvil
+
+  # port dan chain id tertentu
+  anvil --port 8545 --chain-id 31337
+
+  # blok baru setiap 12 detik, bukan instan
+  anvil --block-time 12
+
+  # simpan state ke file dan muat lagi saat start
+  anvil --state state.json
+
+  # fork jaringan lain pada blok terbaru
+  anvil --fork-url "$SEPOLIA_RPC_URL"`} />
+</div>
+
+Secara default Anvil membuka `127.0.0.1:8545`, membuat 10 akun, masing-masing dengan 10.000 ETH, dan memakai chain id 31337. Private key akun-akun ini ditampilkan di terminal dan dikenal publik. Jangan pernah mengirim dana nyata ke sana.
+
+<div class="term">
+  <div class="term-head"><span>anvil</span><span>contoh bentuk output</span></div>
+  <pre>{"Available Accounts\n(0) 0xf39F...2266 (10000.000000000000000000 ETH)\n(1) 0x7099...79C8 (10000.000000000000000000 ETH)\n...\nPrivate Keys\n(0) 0xac09...ff80\n(1) 0x59c6...8b1a\n...\nChain ID\n31337\nListening on 127.0.0.1:8545"}</pre>
+</div>
+
+Output persis bisa berbeda antar versi. Yang penting: catat alamat, private key akun yang kamu pakai, chain id, dan port. Kalau port 8545 dipakai proses lain, Anvil gagal start. Hentikan proses lama atau pilih port lain, lalu sesuaikan RPC URL.
+
+### Menghubungkan alat lain
+
+<div class="table-wrap">
+  <table>
+    <caption>Cara menghubungkan alat ke Anvil.</caption>
+    <thead>
+      <tr><th scope="col">Alat</th><th scope="col">Pengaturan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>MetaMask</td><td>Tambah jaringan manual: RPC `http://127.0.0.1:8545`, chain id `31337`, simbol ETH.</td></tr>
+      <tr><td>Remix</td><td>Environment <em>Foundry Provider</em>, atau External HTTP Provider ke `http://127.0.0.1:8545`.</td></tr>
+      <tr><td>Forge</td><td>`--rpc-url http://127.0.0.1:8545` atau alias `localhost` di foundry.toml.</td></tr>
+      <tr><td>Cast</td><td>`--rpc-url http://127.0.0.1:8545`.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Impor salah satu private key Anvil ke MetaMask hanya untuk profil browser khusus uji. Jangan mencampurnya dengan akun utama. Lebih aman lagi, gunakan akun uji terpisah dan jangan pernah memakai seed phrase utama di profil yang sama.
+
+### State, waktu, dan fork
+
+<p>`--state state.json` memuat state jika file ada dan menyimpannya saat node berhenti. Ini berguna untuk mengulang skenario deploy tanpa memulai dari nol. `--dump-state` dan `--load-state` memberi kontrol lebih rinci. Jangan meng-commit file state yang berisi data uji besar atau informasi sensitif.</p>
+
+`anvil --fork-url` mengambil state dari jaringan nyata. Kamu bisa memilih blok dengan `--fork-block-number`. Fork di Anvil adalah salinan, bukan koneksi live. Transaksi yang kamu kirim tidak muncul di jaringan asal.
+
+### RPC khusus Anvil
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-14-rpc">Salin</button></div>
+  <Snippet id="code-14-rpc" lang="bash" code={`# tambang satu blok
+  cast rpc anvil_mine --rpc-url http://127.0.0.1:8545
+
+  # atur saldo akun
+  cast rpc anvil_setBalance 0x7099...79C8 0x56bc75e2d63100000 \\
+    --rpc-url http://127.0.0.1:8545
+
+  # impersonate akun tanpa private key
+  cast rpc anvil_impersonateAccount 0x0000000000000000000000000000000000000001 \\
+    --rpc-url http://127.0.0.1:8545`} />
+</div>
+
+Metode `anvil_*` hanya ada di Anvil, bukan di testnet. Jangan menulis test produksi yang bergantung padanya. Untuk test Forge, gunakan cheatcode seperti `vm.deal` dan `vm.prank`, yang bekerja tanpa node lokal.
+
+<div class="lab" id="lab-anvil">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 10</p>
+    <h3>Kirim transaksi di chain lokal.</h3>
+    <p>Lab ini meniru akun Anvil. Kirim ETH, tambang blok, dan lihat saldo serta nonce berubah. Semua angka adalah simulasi.</p>
+  </div>
+  <div class="lab-body">
+    <div class="remix-bar"> <span class="mono">chain 31337</span> <span id="anvil-block">blok 0</span> </div>
+    <div class="table-wrap">
+      <table>
+        <caption>Akun Anvil di lab.</caption>
+        <thead>
+          <tr><th scope="col">Akun</th><th scope="col">Alamat</th><th scope="col">Saldo</th><th scope="col">Nonce</th></tr>
+        </thead>
+        <tbody id="anvil-accounts"></tbody>
+      </table>
+    </div>
+    <div class="field-row">
+      <div class="field"> <label for="anvil-from">Dari</label> <select id="anvil-from"> <option value="0">account-0</option> <option value="1">account-1</option> </select> </div>
+      <div class="field"> <label for="anvil-to">Ke</label> <select id="anvil-to"> <option value="1">account-1</option> <option value="2">account-2</option> </select> </div>
+    </div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="anvil-send" type="button">Kirim 1 ETH</button> <button class="btn btn-quiet" id="anvil-mine" type="button">Tambang blok</button> <button class="btn btn-quiet" id="anvil-reset" type="button">Reset node</button> </div>
+    <p class="status" id="anvil-status" role="status" aria-live="polite">Node siap. Saldo awal 10.000 ETH per akun.</p>
+    <pre class="cmd-out" id="anvil-out" aria-live="polite">{"$ anvil"}</pre>
+    <p class="lab-note">Transaksi menaikkan nonce pengirim dan mengubah saldo. Menambang blok tanpa transaksi tetap menaikkan nomor blok. Di Anvil sungguhan, transaksi biasanya langsung masuk blok secara instan.</p>
+  </div>
+</div>
+
+<aside class="warn">
+  <span class="note-label">Jangan pakai akun uji untuk dana nyata</span>
+  <p>Private key Anvil bersifat publik. Siapa pun yang tahu alamatnya bisa mengambil dana. Gunakan profil browser terpisah, jangan pernah mengimpor seed phrase utama, dan hapus akun uji setelah selesai.</p>
+</aside>
+
+<aside class="note">
+  <span class="note-label">Inti bab</span>
+  <p>Anvil adalah chain lokal yang bisa di-reset, di-fork, dan disimpan state-nya. Ia mempercepat siklus deploy dan memberi lingkungan aman untuk eksperimen. Akun dan RPC-nya hanya untuk lokal.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Jalankan Anvil, deploy Counter lewat script, lalu panggil `increment()` lewat cast. Matikan Anvil, jalankan lagi tanpa state, dan buktikan bahwa state kembali ke nol.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Tanpa `--state`, Anvil memulai chain baru setiap kali. Alamat kontrak lama tidak punya code, dan state kembali ke awal. Untuk mempertahankan state, gunakan `--state` atau simpan deployment dan ulangi script.</p>
+  </details>
+</div>

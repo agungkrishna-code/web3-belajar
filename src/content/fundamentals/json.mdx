@@ -1,0 +1,154 @@
+---
+order: 10
+title: "JSON"
+group: "Async dan data"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 08<span class="chapter-type">DATA</span></p>
+  <h2>JSON adalah format, bukan object JavaScript.</h2>
+  <p class="chapter-lead">JSON terlihat seperti object JavaScript, tetapi aturannya lebih ketat. Tidak ada komentar, tidak ada trailing comma, kunci harus string dengan tanda kutip ganda, dan tidak ada BigInt. Kesalahan kecil menghasilkan parse error yang menunjuk posisi karakter.</p>
+  <ul class="goals">
+    <li>Menulis JSON yang valid dan mengenali penyebab parse error.</li>
+    <li>Memakai `JSON.parse` dan `JSON.stringify` dengan aman.</li>
+    <li>Menjelaskan nilai yang hilang saat serialisasi.</li>
+    <li>Mengirim BigInt sebagai string dan mem-parse-nya kembali.</li>
+  </ul>
+</header>
+
+### Aturan yang sering dilanggar
+
+<div class="grid-2">
+  <div>
+    <h4>Valid</h4>
+    <div class="code-block">
+      <div class="code-head"><span>valid.json</span><button class="copy-btn" type="button" data-copy-target="code-08-valid">Salin</button></div>
+      <Snippet id="code-08-valid" lang="json" code={`{
+    "token": "MiniVault",
+    "decimals": 18,
+    "supplyWei": "1000000000000000000000000",
+    "verified": true,
+    "tags": ["erc20", "testnet"],
+    "owner": null
+  }`} />
+    </div>
+  </div>
+  <div>
+    <h4>Tidak valid</h4>
+    <div class="code-block">
+      <div class="code-head"><span>invalid.json</span><button class="copy-btn" type="button" data-copy-target="code-08-invalid">Salin</button></div>
+      <Snippet id="code-08-invalid" lang="json" code={`{
+    // komentar tidak boleh
+    token: 'MiniVault',
+    "decimals": 18,
+    "supplyWei": 1000000000000000000000000n,
+    "tags": ["erc20",],
+  }`} />
+    </div>
+  </div>
+</div>
+
+### parse dan stringify
+
+`JSON.parse` mengubah string menjadi nilai JavaScript. `JSON.stringify` melakukan sebaliknya. Keduanya bisa menerima fungsi tambahan: reviver untuk mengubah nilai saat parse, replacer untuk memilih atau mengubah nilai saat stringify.
+
+<div class="code-block">
+  <div class="code-head"><span>json.js</span><button class="copy-btn" type="button" data-copy-target="code-08-parse">Salin</button></div>
+  <Snippet id="code-08-parse" lang="js" code={`const text = '{"symbol":"ETH","supplyWei":"1000000000000000000"}';
+
+  const token = JSON.parse(text);
+  // { symbol: "ETH", supplyWei: "1000000000000000000" }
+
+  const supply = BigInt(token.supplyWei); // 1000000000000000000n
+
+  const pretty = JSON.stringify(token, null, 2);
+  const compact = JSON.stringify(token);
+
+  // Replacer untuk menyembunyikan field sensitif
+  const safe = JSON.stringify(user, (key, value) => {
+    if (key === "privateKey") return undefined;
+    return value;
+  });`} />
+</div>
+
+### Nilai yang hilang
+
+`JSON.stringify` tidak bisa menulis semua nilai. `undefined`, function, dan symbol di dalam object akan dihilangkan. Di dalam array, nilai tersebut menjadi `null`. BigInt melempar TypeError. Date otomatis menjadi string ISO. Map dan Set menjadi object kosong kecuali kamu menyediakan transformasi.
+
+<div class="table-wrap">
+  <table>
+    <caption>Perilaku serialisasi yang perlu diingat.</caption>
+    <thead>
+      <tr><th scope="col">Nilai</th><th scope="col">Di object</th><th scope="col">Di array</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`undefined`</td><td>Dihilangkan</td><td>Menjadi `null`</td></tr>
+      <tr><td>Function</td><td>Dihilangkan</td><td>Menjadi `null`</td></tr>
+      <tr><td>Symbol</td><td>Dihilangkan</td><td>Menjadi `null`</td></tr>
+      <tr><td>`BigInt`</td><td>TypeError</td><td>TypeError</td></tr>
+      <tr><td>`Date`</td><td>String ISO</td><td>String ISO</td></tr>
+      <tr><td>`NaN`, `Infinity`</td><td>Menjadi `null`</td><td>Menjadi `null`</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="lab" id="lab-json">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 06</p>
+    <h3>Rapikan, periksa, dan temukan kesalahan JSON.</h3>
+    <p>Tempel JSON milikmu atau muat contoh rusak. Lab memakai `JSON.parse` sungguhan di browser dan melaporkan posisi kesalahan bila tersedia.</p>
+  </div>
+  <div class="lab-body">
+    <div class="json-toolbar"> <button class="btn btn-primary btn-small" id="json-format" type="button">Rapikan</button> <button class="btn btn-quiet btn-small" id="json-minify" type="button">Minify</button> <button class="btn btn-quiet btn-small" id="json-validate" type="button">Periksa</button> <button class="btn btn-quiet btn-small" id="json-broken" type="button">Contoh rusak</button> <button class="btn btn-quiet btn-small" id="json-reset" type="button">Reset</button> </div>
+    <label class="sr-only" for="json-input">Teks JSON</label>
+    <textarea class="json-editor" id="json-input" spellcheck="false">{""}</textarea>
+    <div class="json-meta" id="json-meta"></div>
+    <div class="json-output" id="json-output" aria-live="polite"></div>
+    <p class="status" id="json-status" role="status" aria-live="polite"></p>
+    <aside class="note">
+      <span class="note-label">Contoh rusak</span>
+      <p>Contoh rusak memakai literal BigInt `...n` dan komentar di dalam JSON. Keduanya terlihat wajar bagi mata JavaScript, tetapi bukan JSON yang valid. Lab akan menunjukkan pesan parse error dan posisinya.</p>
+    </aside>
+  </div>
+</div>
+
+### JSON bukan pengganti validasi
+
+JSON yang valid belum tentu sesuai bentuk yang kamu harapkan. Server bisa mengirim `{"supplyWei": null}` atau mengubah angka menjadi string. Setelah `JSON.parse`, validasi field dan tipe sebelum dipakai. Bab 14 membahas type guard dan validasi runtime.
+
+<div class="code-block">
+  <div class="code-head"><span>validasi-sederhana.js</span><button class="copy-btn" type="button" data-copy-target="code-08-validate">Salin</button></div>
+  <Snippet id="code-08-validate" lang="js" code={`function isToken(value) {
+    return value !== null
+      && typeof value === "object"
+      && typeof value.symbol === "string"
+      && typeof value.decimals === "number"
+      && typeof value.supplyWei === "string";
+  }
+
+  const data = JSON.parse(text);
+
+  if (!isToken(data)) {
+    throw new Error("Bentuk respons token tidak dikenal");
+  }
+
+  // Setelah guard, baru aman memakai field
+  const supply = BigInt(data.supplyWei);`} />
+</div>
+
+<aside class="warn">
+  <span class="note-label">Jangan parse data raksasa tanpa batas</span>
+  <p>JSON.parse bekerja sinkron. Payload puluhan megabyte bisa membekukan tab. Batasi ukuran respons di server atau sebelum parse. Jangan mengandalkan UI untuk menutupi pekerjaan yang memblokir main thread.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Sebuah API mengirim `supplyWei` sebagai number. Mengapa nilai itu bisa salah walau JSON-nya valid? Bagaimana kamu memperbaikinya di sisi server dan klien?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>JSON number adalah floating point. Nilai wei di atas 2^53 bisa kehilangan presisi saat di-parse menjadi number. Server harus mengirim string desimal. Klien mem-parse string itu dengan `BigInt`, bukan `Number`. Validasi bahwa string hanya berisi digit.</p>
+  </details>
+</div>

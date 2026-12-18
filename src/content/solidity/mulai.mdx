@@ -1,0 +1,31 @@
+---
+order: 0
+title: "Mulai di sini"
+group: "Orientasi"
+kind: "hero"
+tracked: false
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<div class="hero-copy">
+  <p class="chapter-mark">Tahap 3 / Minggu 4 sampai 7 / Solidity</p>
+  <h1>Smart contract dengan Solidity</h1>
+  <p class="hero-lead">Tulis aturan untuk menyimpan data, memindahkan token, dan membatasi akses ke kontrak. Kamu akan mencoba lima proyek sambil mempelajari cara EVM menjalankan kode Solidity.</p>
+  <div class="hero-actions"> <a class="btn btn-primary" href="#kontrak">Mulai Bab 01</a> <a class="btn btn-quiet" href="#peta">Lihat peta kurikulum</a> </div>
+  <p class="hero-note">20 bab, 11 lab interaktif, 5 proyek kontrak, 20 soal uji kompetensi. Tanpa akun, tanpa wallet, tanpa deploy.</p>
+</div>
+
+<div class="hero-console" aria-labelledby="console-title">
+  <div class="console-head"> <span id="console-title">Counter.sol</span> <span>state di storage</span> </div>
+  <Snippet lang="solidity" code={`contract Counter {
+    uint256 public count;   // slot 0
+    function increment() external {
+      count += 1;          // SSTORE
+    }
+  }`} />
+  <div class="console-state"> <span>count()</span> <strong id="hero-count">0</strong> </div>
+  <p class="console-slot" id="hero-slot">slot 0: 0x0000...0000</p>
+  <div class="console-actions"> <button class="btn btn-primary btn-small" id="hero-increment" type="button">Panggil increment()</button> <button class="btn btn-quiet btn-small" id="hero-reset" type="button">Reset</button> </div>
+  <p class="inst-note">Bayangkan setiap klik sebagai satu transaksi. Nilai disimpan di slot storage kontrak, bukan di browser. Biaya menulis slot baru jauh lebih mahal daripada membacanya.</p>
+</div>

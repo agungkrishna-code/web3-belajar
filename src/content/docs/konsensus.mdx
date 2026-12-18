@@ -1,0 +1,86 @@
+---
+order: 10
+title: "Consensus mechanism"
+group: "Fondasi"
+labs: 1
+---
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 08</p>
+  <h2>Consensus mechanism.</h2>
+  <p class="chapter-lead">Konsensus adalah cara jaringan menyepakati urutan kejadian tanpa satu bos. Yang diperebutkan bukan kebenaran dunia nyata, melainkan blok mana yang sah menurut aturan.</p>
+  <ul class="goals">
+    <li>Menjelaskan masalah Sybil dan kenapa konsensus dibutuhkan.</li>
+    <li>Membandingkan proof of work dan proof of stake.</li>
+    <li>Memahami finality dan serangan 51 persen secara proporsional.</li>
+    <li>Melihat bahwa konsensus tidak memperbaiki data masukan yang salah.</li>
+  </ul>
+</header>
+
+### Masalah yang harus dipecahkan
+
+Siapa yang boleh menulis blok berikutnya? Kalau semua orang boleh, penyerang bisa membuat ribuan identitas palsu dan membanjiri jaringan. Ini disebut <strong>serangan Sybil</strong>. Konsensus membuat penulisan blok mahal atau memberi bobot berdasarkan sumber daya yang langka dan bisa diverifikasi.
+
+Proof of work membuat penulisan mahal lewat energi dan perangkat. Proof of stake membuat penulisan mahal lewat modal yang dipertaruhkan. Keduanya punya tujuan yang sama: membuat kejujuran lebih menguntungkan daripada kecurangan.
+
+### Proof of Work
+
+Penambang menyusun blok, lalu mengubah angka <em>nonce</em> sampai hash blok memenuhi target tertentu, misalnya diawali sejumlah nol. Menemukan nonce butuh percobaan berulang, tetapi memverifikasinya sangat cepat. Penambang yang menemukan blok mendapat imbalan dan biaya transaksi.
+
+Kalau ada dua rantai bersaing, jaringan mengikuti rantai dengan total kerja terbesar. Penyerang yang menguasai lebih dari separuh hash rate bisa menambang rantai rahasia dan menyalip rantai publik. Biayanya besar, tetapi bukan tidak mungkin. Bitcoin masih memakai model ini. Ethereum beralih ke proof of stake pada September 2022.
+
+### Proof of Stake
+
+Validator mengunci sejumlah ETH sebagai jaminan. Di Ethereum, satu validator butuh 32 ETH untuk aktif. Validator dipilih secara pseudorandom dengan bobot sebanding stake-nya untuk mengusulkan blok dan memberi attestation. Kalau validator melanggar aturan, sebagian stake-nya bisa dipotong melalui <em>slashing</em>.
+
+Keamanan datang dari modal yang bisa hilang, bukan dari listrik. Finality dicapai lewat checkpoint setelah dua epoch dalam kondisi normal. Proof of stake lebih hemat energi, tetapi membawa risiko lain: konsentrasi stake, layanan staking bersama, dan ketergantungan pada klien mayoritas.
+
+### Finality dan serangan 51 persen
+
+Pada PoW, finality bersifat probabilistik. Semakin banyak blok di atas transaksi, semakin kecil kemungkinan transaksi itu dibatalkan. Pada PoS, ada finality eksplisit untuk checkpoint yang sudah disepakati. Menyerang finality bukan sekadar masalah teknis, tetapi juga masalah sosial dan ekonomi.
+
+Serangan 51 persen tidak berarti penyerang bisa mencuri dana dari wallet orang lain. Yang bisa dilakukan biasanya adalah menulis ulang blok terbaru, melakukan double spend, atau menyensor transaksi. Penyerang tidak bisa memalsukan tanda tangan pemilik kunci lain.
+
+<div class="lab" id="lab-konsensus">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 07</p>
+    <h3>Rasakan biaya menulis blok</h3>
+    <p>Bagian pertama menambang blok dengan hash sungguhan. Bagian kedua memilih validator berdasarkan stake. Keduanya simulasi kecil, bukan model keamanan jaringan nyata.</p>
+  </div>
+  <div class="lab-body">
+    <h4>Proof of work: cari nonce</h4>
+    <p class="status" id="pow-status" role="status" aria-live="polite">Siap menambang blok contoh.</p>
+    <div class="lab-actions"> <button class="btn btn-primary btn-small" id="pow-mine" type="button">Tambang blok (3 nol)</button> </div>
+    <p class="readout" id="pow-result" aria-live="polite"></p>
+    <h4 style="margin-top: 28px;">Proof of stake: pilih validator</h4>
+    <div class="field-row-3">
+      <div class="field"> <label for="stake-1">Stake validator A (ETH)</label> <input id="stake-1" type="number" value="32" min="0" step="1" /> </div>
+      <div class="field"> <label for="stake-2">Stake validator B (ETH)</label> <input id="stake-2" type="number" value="64" min="0" step="1" /> </div>
+      <div class="field"> <label for="stake-3">Stake validator C (ETH)</label> <input id="stake-3" type="number" value="32" min="0" step="1" /> </div>
+    </div>
+    <div class="lab-actions"> <button class="btn btn-primary btn-small" id="pos-run" type="button">Pilih 20 slot</button> </div>
+    <ul class="meter-list" id="pos-meters" aria-label="Peluang terpilih"></ul>
+    <p class="status" id="pos-status" role="status" aria-live="polite"></p>
+    <p class="inst-note">Lab memakai SHA-256 dan angka stake contoh, bukan model keamanan mainnet. PoW Ethereum sudah digantikan proof of stake sejak The Merge pada 2022.</p>
+  </div>
+</div>
+
+### Konsensus bukan bukti kebenaran
+
+Konsensus memastikan semua node setuju pada hasil aturan yang sama. Kalau smart contract menerima harga dari oracle yang dimanipulasi, seluruh jaringan bisa setuju pada harga yang salah. Kalau kontrak punya bug, konsensus tetap menjalankan bug itu dengan rapi.
+
+Karena itu, keamanan aplikasi Web3 terdiri dari beberapa lapisan: konsensus untuk urutan, kriptografi untuk otorisasi, kode kontrak untuk logika, oracle untuk data luar, dan tata kelola untuk perubahan. Satu lapisan kuat tidak menutupi lapisan lain yang lemah.
+
+<aside class="warn">
+  <span class="note-label">Jangan tertukar</span>
+  <p>Desentralisasi validator bukan jaminan aplikasi aman. Protokol bisa sehat, tetapi kontrak di atasnya tetap bisa memiliki admin key, bug, atau oracle yang bergantung pada satu penyedia data.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Kenapa penyerang yang menguasai 51 persen hash rate tidak otomatis bisa memindahkan ETH dari wallet orang lain?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Karena memindahkan ETH membutuhkan tanda tangan private key pemiliknya. Hash rate mengendalikan produksi blok dan urutan transaksi, bukan kunci. Penyerang bisa mencoba double spend atau menyensor transaksi, tetapi tidak bisa memalsukan tanda tangan yang valid untuk akun orang lain.</p>
+  </details>
+</div>

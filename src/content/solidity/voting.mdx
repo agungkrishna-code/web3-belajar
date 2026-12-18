@@ -1,0 +1,188 @@
+---
+order: 15
+title: "Proyek: Voting"
+label: "Voting"
+group: "Lima proyek"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 13<span class="chapter-type">PROYEK</span></p>
+  <h2>Proyek 3: Voting.</h2>
+  <p class="chapter-lead">Voting on-chain mudah ditulis, tetapi sulit dibuat adil. Siapa yang boleh memilih, bagaimana mencegah suara ganda, dan apa yang terjadi saat seri, semuanya keputusan desain.</p>
+  <ul class="goals">
+    <li>Menyimpan proposal dan suara dengan struct dan array.</li>
+    <li>Membatasi waktu pemungutan suara.</li>
+    <li>Mencegah satu alamat memilih dua kali.</li>
+    <li>Menjelaskan batas privasi dan desentralisasi voting on-chain.</li>
+  </ul>
+</header>
+
+<h3>Spesifikasi</h3>
+
+<ul>
+  <li>Pembuat kontrak menentukan daftar proposal dan durasi voting.</li>
+  <li>Satu alamat, satu suara.</li>
+  <li>Voting ditutup setelah timestamp batas.</li>
+  <li>Setelah ditutup, siapa pun bisa memanggil `finalize` sekali.</li>
+  <li>Pemenang adalah proposal dengan suara terbanyak; seri dimenangkan proposal yang lebih dulu terdaftar.</li>
+</ul>
+
+<div class="code-block">
+  <div class="code-head"><span>src/Voting.sol</span><button class="copy-btn" type="button" data-copy-target="code-13a">Salin</button></div>
+  <Snippet id="code-13a" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  contract Voting {
+      struct Proposal {
+          string name;
+          uint256 votes;
+      }
+
+      Proposal[] public proposals;
+      mapping(address => bool) public hasVoted;
+
+      address public immutable chairperson;
+      uint256 public immutable deadline;
+      bool public finalized;
+      uint256 public winningProposalId;
+
+      event VoteCast(address indexed voter, uint256 indexed proposalId);
+      event Finalized(uint256 indexed proposalId, string name, uint256 votes);
+
+      error VotingClosed();
+      error AlreadyVoted();
+      error InvalidProposal();
+      error AlreadyFinalized();
+      error InvalidDuration();
+
+      constructor(string[] memory names, uint256 durationSeconds) {
+          if (names.length == 0 || names.length > 50) revert InvalidProposal();
+          if (durationSeconds == 0) revert InvalidDuration();
+
+          chairperson = msg.sender;
+          deadline = block.timestamp + durationSeconds;
+
+          for (uint256 i = 0; i < names.length; i++) {
+              proposals.push(Proposal(names[i], 0));
+          }
+      }
+
+      function vote(uint256 proposalId) external {
+          if (block.timestamp >= deadline) revert VotingClosed();
+          if (hasVoted[msg.sender]) revert AlreadyVoted();
+          if (proposalId >= proposals.length) revert InvalidProposal();
+
+          hasVoted[msg.sender] = true;
+          proposals[proposalId].votes += 1;
+
+          emit VoteCast(msg.sender, proposalId);
+      }
+
+      function finalize() external {
+          if (block.timestamp < deadline) revert VotingClosed();
+          if (finalized) revert AlreadyFinalized();
+
+          uint256 winner = 0;
+          uint256 maxVotes = 0;
+
+          for (uint256 i = 0; i < proposals.length; i++) {
+              if (proposals[i].votes > maxVotes) {
+                  maxVotes = proposals[i].votes;
+                  winner = i;
+              }
+          }
+
+          winningProposalId = winner;
+          finalized = true;
+
+          emit Finalized(winner, proposals[winner].name, maxVotes);
+      }
+
+      function proposalCount() external view returns (uint256) {
+          return proposals.length;
+      }
+
+      function getProposals() external view returns (Proposal[] memory) {
+          return proposals;
+      }
+  }`} />
+</div>
+
+Perhatikan bahwa `finalize` bisa dipanggil siapa saja setelah batas waktu. Itu disengaja: hasil tidak bergantung pada satu admin. Tetapi pemanggil pertama menentukan kapan hasil diumumkan, dan jika ada proposal baru ditambahkan setelah voting dimulai (tidak ada di kontrak ini), hasil bisa berubah. Karena itu daftar proposal dikunci saat konstruksi.
+
+### Batasan yang harus kamu sadari
+
+<ul>
+  <li><strong>Tidak anonim.</strong> Setiap suara terhubung ke alamat dan terlihat publik. Untuk voting rahasia, kamu butuh kriptografi khusus atau sistem off-chain dengan bukti.</li>
+  <li><strong>Satu alamat bukan satu orang.</strong> Siapa pun bisa membuat banyak wallet. Tanpa sybil resistance, hasil mudah dimanipulasi.</li>
+  <li><strong>Tidak ada bobot.</strong> Satu alamat satu suara. Untuk voting berbasis token, gunakan snapshot dan cegah pinjam-meminjam token sesaat.</li>
+  <li><strong>Tidak ada delegasi.</strong> Pemilih tidak bisa mengalihkan suara. Menambah delegasi membuka masalah loop dan bobot ganda.</li>
+  <li><strong>Gas.</strong> Setiap suara adalah transaksi. Partisipasi bisa rendah karena biaya dan kerumitan wallet.</li>
+</ul>
+
+<div class="code-block">
+  <div class="code-head"><span>test/Voting.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-13b">Salin</button></div>
+  <Snippet id="code-13b" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  import {Test} from "forge-std/Test.sol";
+  import {Voting} from "../src/Voting.sol";
+
+  contract VotingTest is Test {
+      Voting voting;
+      address alice = address(0xA11CE);
+      address bob = address(0xB0B);
+
+      function setUp() public {
+          string[] memory names = new string[](3);
+          names[0] = "Anggaran";
+          names[1] = "Logo baru";
+          names[2] = "Tidak ada";
+          voting = new Voting(names, 1 days);
+      }
+
+      function testSatuAlamatSatuSuara() public {
+          vm.prank(alice);
+          voting.vote(0);
+
+          vm.prank(alice);
+          vm.expectRevert(Voting.AlreadyVoted.selector);
+          voting.vote(1);
+      }
+
+      function testFinalizeSetelahDeadline() public {
+          vm.prank(alice);
+          voting.vote(1);
+
+          vm.warp(block.timestamp + 1 days);
+
+          voting.finalize();
+          assertEq(voting.winningProposalId(), 1);
+          assertTrue(voting.finalized());
+      }
+
+      function testTidakBisaVoteSetelahTutup() public {
+          vm.warp(block.timestamp + 2 days);
+          vm.expectRevert(Voting.VotingClosed.selector);
+          voting.vote(0);
+      }
+  }`} />
+</div>
+
+`vm.warp` memindahkan waktu EVM di test. Ini cara standar menguji deadline tanpa menunggu sehari. Di kontrak nyata, jangan mengandalkan timestamp untuk presisi detik; gunakan untuk batas yang toleransinya beberapa detik atau menit.
+
+<aside class="note">
+  <span class="note-label">Voting bukan demokrasi otomatis</span>
+  <p>Kontrak hanya menjalankan aturan yang kamu tulis. Ia tidak memverifikasi identitas, tidak mencegah pembelian suara, dan tidak menjamin partisipasi. Sebelum memakai voting on-chain untuk keputusan penting, tanyakan siapa yang berhak memilih, bagaimana identitas dibuktikan, dan apa yang terjadi jika hasilnya dipertanyakan.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Tambahkan fitur delegasi: satu alamat bisa menyerahkan suaranya ke alamat lain. Masalah apa yang harus kamu tangani?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Kamu harus mencegah delegasi berantai yang membentuk loop, mencegah orang yang sudah mendelegasikan ikut memilih, dan memastikan suara tidak dihitung dua kali saat delegasi dipindahkan. Cara sederhana: satu tingkat delegasi, delegasi dikunci sebelum voting, dan bobot dihitung saat finalisasi. Uji loop A-B, B-A, serta perubahan delegasi setelah memilih.</p>
+  </details>
+</div>

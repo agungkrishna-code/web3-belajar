@@ -1,0 +1,99 @@
+---
+order: 15
+title: "OWASP dan triase"
+group: "Pertahanan"
+labs: 1
+---
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 13<span class="chapter-type">PERTAHANAN</span></p>
+  <h2>Daftar risiko membantu prioritas. Ia tidak menggantikan penilaian.</h2>
+  <p class="chapter-lead">OWASP Smart Contract Top 10 merangkum kategori risiko yang paling sering muncul. Daftar 2026 menambahkan risiko proxy dan upgrade, serta memisahkan kesalahan aritmetika dari overflow. Kategori berguna untuk komunikasi dan cakupan review, tetapi setiap temuan tetap harus dinilai dari konteks protokolmu.</p>
+  <ul class="goals">
+    <li>Mengenali sepuluh kategori OWASP 2026 dan contohnya.</li>
+    <li>Memetakan temuan ke kategori tanpa memaksakan satu label.</li>
+    <li>Menilai severity berdasarkan dampak dan kemungkinan.</li>
+    <li>Membedakan blocker rilis dari perbaikan yang bisa dijadwalkan.</li>
+  </ul>
+</header>
+
+### Sepuluh kategori
+
+<div class="table-wrap">
+  <table>
+    <caption>OWASP Smart Contract Top 10 2026 dan bab terkait.</caption>
+    <thead>
+      <tr><th scope="col">Kode</th><th scope="col">Kategori</th><th scope="col">Bab</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>SC01</td><td>Access control</td><td>05</td></tr>
+      <tr><td>SC02</td><td>Business logic</td><td>02, 15, 16</td></tr>
+      <tr><td>SC03</td><td>Price oracle manipulation</td><td>07, 09</td></tr>
+      <tr><td>SC04</td><td>Flash loan facilitated attacks</td><td>09</td></tr>
+      <tr><td>SC05</td><td>Lack of input validation</td><td>03, 05, 10</td></tr>
+      <tr><td>SC06</td><td>Unchecked external calls</td><td>04, 11</td></tr>
+      <tr><td>SC07</td><td>Arithmetic errors dan rounding</td><td>06</td></tr>
+      <tr><td>SC08</td><td>Reentrancy</td><td>04, 11</td></tr>
+      <tr><td>SC09</td><td>Integer overflow dan underflow</td><td>06</td></tr>
+      <tr><td>SC10</td><td>Proxy dan upgradeability</td><td>03, 11</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Daftar 2025 memakai urutan berbeda dan menempatkan insecure randomness serta denial of service di posisi akhir. Keduanya tetap layak diperiksa untuk lotere, game, dan kontrak yang melakukan loop. Jangan memakai daftar sebagai satu-satunya cakupan audit.
+
+### Severity bukan selera
+
+<div class="table-wrap">
+  <table>
+    <caption>Kerangka sederhana untuk memberi prioritas.</caption>
+    <thead>
+      <tr><th scope="col">Tingkat</th><th scope="col">Kriteria</th><th scope="col">Tindakan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Critical</td><td>Dana bisa diambil siapa saja tanpa modal besar, atau admin bisa mengambil semua dana.</td><td>Blocker. Perbaiki dan uji ulang sebelum rilis.</td></tr>
+      <tr><td>High</td><td>Kerugian besar dengan kondisi yang bisa diciptakan penyerang.</td><td>Blocker kecuali ada mitigasi operasional yang terbukti.</td></tr>
+      <tr><td>Medium</td><td>Kerugian terbatas, butuh kondisi pasar atau hak khusus.</td><td>Perbaiki sebelum rilis atau jadwalkan dengan batas.</td></tr>
+      <tr><td>Low</td><td>Gangguan kecil, informasi, atau praktik terbaik.</td><td>Jadwalkan, dokumentasikan risiko.</td></tr>
+      <tr><td>Informational</td><td>Tidak berdampak langsung pada dana.</td><td>Perbaiki bila murah, tidak menghambat rilis.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="lab" id="lab-triage">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 11</p>
+    <h3>Triase lima temuan ke kategori OWASP.</h3>
+    <p>Setiap temuan berasal dari kode yang berjalan. Pilih kategori yang paling tepat, bukan kategori yang paling terdengar serius. Satu temuan bisa menyentuh dua kategori, tetapi pilih akar penyebabnya.</p>
+  </div>
+  <div class="lab-body">
+    <div class="error-case" data-triage-item="reentrancy" data-answer="SC08">
+      <p><strong>Temuan 1</strong></p>
+      <p>`withdraw` mengirim ETH sebelum mengurangi saldo pemanggil.</p>
+      <select aria-label="Kategori untuk temuan withdraw"> <option value="">Pilih kategori</option> <option value="SC01">SC01 Access control</option> <option value="SC02">SC02 Business logic</option> <option value="SC03">SC03 Oracle manipulation</option> <option value="SC04">SC04 Flash loan</option> <option value="SC05">SC05 Input validation</option> <option value="SC06">SC06 Unchecked external calls</option> <option value="SC07">SC07 Arithmetic errors</option> <option value="SC08">SC08 Reentrancy</option> <option value="SC09">SC09 Integer overflow</option> <option value="SC10">SC10 Proxy dan upgrade</option> </select>
+    </div>
+    <div class="error-case" data-triage-item="access" data-answer="SC01">
+      <p><strong>Temuan 2</strong></p>
+      <p>`setOracle(address)` bersifat `external` tanpa modifier apa pun.</p>
+      <select aria-label="Kategori untuk temuan setOracle"> <option value="">Pilih kategori</option> <option value="SC01">SC01 Access control</option> <option value="SC02">SC02 Business logic</option> <option value="SC03">SC03 Oracle manipulation</option> <option value="SC04">SC04 Flash loan</option> <option value="SC05">SC05 Input validation</option> <option value="SC06">SC06 Unchecked external calls</option> <option value="SC07">SC07 Arithmetic errors</option> <option value="SC08">SC08 Reentrancy</option> <option value="SC09">SC09 Integer overflow</option> <option value="SC10">SC10 Proxy dan upgrade</option> </select>
+    </div>
+    <div class="error-case" data-triage-item="oracle" data-answer="SC03">
+      <p><strong>Temuan 3</strong></p>
+      <p>Harga kolateral diambil dari rasio cadangan pool yang bisa digeser dalam satu transaksi.</p>
+      <select aria-label="Kategori untuk temuan harga pool"> <option value="">Pilih kategori</option> <option value="SC01">SC01 Access control</option> <option value="SC02">SC02 Business logic</option> <option value="SC03">SC03 Oracle manipulation</option> <option value="SC04">SC04 Flash loan</option> <option value="SC05">SC05 Input validation</option> <option value="SC06">SC06 Unchecked external calls</option> <option value="SC07">SC07 Arithmetic errors</option> <option value="SC08">SC08 Reentrancy</option> <option value="SC09">SC09 Integer overflow</option> <option value="SC10">SC10 Proxy dan upgrade</option> </select>
+    </div>
+    <div class="error-case" data-triage-item="external" data-answer="SC06">
+      <p><strong>Temuan 4</strong></p>
+      <p>Nilai kembali dari `token.transfer` diabaikan, sehingga transfer yang gagal tetap dianggap berhasil.</p>
+      <select aria-label="Kategori untuk temuan transfer"> <option value="">Pilih kategori</option> <option value="SC01">SC01 Access control</option> <option value="SC02">SC02 Business logic</option> <option value="SC03">SC03 Oracle manipulation</option> <option value="SC04">SC04 Flash loan</option> <option value="SC05">SC05 Input validation</option> <option value="SC06">SC06 Unchecked external calls</option> <option value="SC07">SC07 Arithmetic errors</option> <option value="SC08">SC08 Reentrancy</option> <option value="SC09">SC09 Integer overflow</option> <option value="SC10">SC10 Proxy dan upgrade</option> </select>
+    </div>
+    <div class="error-case" data-triage-item="logic" data-answer="SC02">
+      <p><strong>Temuan 5</strong></p>
+      <p>Fungsi likuidasi memeriksa `debt < collateral` lalu menolak likuidasi, padahal kondisi berisiko adalah `debt > collateral`.</p>
+      <select aria-label="Kategori untuk temuan likuidasi"> <option value="">Pilih kategori</option> <option value="SC01">SC01 Access control</option> <option value="SC02">SC02 Business logic</option> <option value="SC03">SC03 Oracle manipulation</option> <option value="SC04">SC04 Flash loan</option> <option value="SC05">SC05 Input validation</option> <option value="SC06">SC06 Unchecked external calls</option> <option value="SC07">SC07 Arithmetic errors</option> <option value="SC08">SC08 Reentrancy</option> <option value="SC09">SC09 Integer overflow</option> <option value="SC10">SC10 Proxy dan upgrade</option> </select>
+    </div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="triage-check" type="button">Periksa triase</button> <button class="btn btn-quiet" id="triage-reset" type="button">Ulangi</button> </div>
+    <p class="status" id="triage-status" role="status" aria-live="polite">Belum ada jawaban.</p>
+    <p class="lab-note">Access control yang hilang pada setOracle adalah akar masalah, bukan oracle manipulation. Kategorikan akar penyebab agar mitigasinya tepat: modifier pada setter, bukan TWAP.</p>
+  </div>
+</div>

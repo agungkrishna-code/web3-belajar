@@ -1,0 +1,1174 @@
+import { $, $$, store, escapeHtml } from "../lib/core.js";
+
+/* ---------- Utilities ---------- */
+
+function groupDigits(text) {
+  return String(text).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+const pow10 = (decimals) => 10n ** BigInt(decimals);
+
+function parseUnits(value, decimals) {
+  const text = String(value).trim().replace(",", ".");
+  if (text === "" || !/^\d+(\.\d*)?$/.test(text)) {
+    throw new Error("Pakai angka desimal positif, misalnya 1.5 atau 0.0001.");
+  }
+  const parts = text.split(".");
+  const whole = parts[0];
+  const fraction = parts[1] || "";
+  if (fraction.length > decimals) {
+    throw new Error("Jumlah desimal melebihi " + decimals + " digit untuk satuan ini.");
+  }
+  const padded = (fraction + "0".repeat(decimals)).slice(0, decimals);
+  return BigInt(whole) * pow10(decimals) + BigInt(padded || "0");
+}
+
+function formatUnits(value, decimals, maxFraction = decimals) {
+  const negative = value < 0n;
+  const absolute = negative ? -value : value;
+  const base = pow10(decimals);
+  const whole = absolute / base;
+  let fraction = (absolute % base).toString().padStart(decimals, "0");
+  fraction = fraction.slice(0, maxFraction).replace(/0+$/, "");
+  return (negative ? "-" : "") + whole.toString() + (fraction ? "." + fraction : "");
+}
+
+(function initHashLanding() {
+  if (!window.location.hash) return;
+  const jump = () => {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    const target = id ? document.getElementById(id) : null;
+    if (!target) return;
+    const root = document.documentElement;
+    const previous = root.style.scrollBehavior;
+    root.style.scrollBehavior = "auto";
+    const padding = parseFloat(window.getComputedStyle(root).scrollPaddingTop) || 92;
+    const top = target.getBoundingClientRect().top + window.scrollY - padding;
+    window.scrollTo(0, Math.max(0, top));
+    root.style.scrollBehavior = previous;
+  };
+  window.addEventListener("load", () => {
+    jump();
+    window.setTimeout(jump, 120);
+  });
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => window.setTimeout(jump, 0));
+  }
+})();
+
+/* ---------- Lab hero: presisi Number versus BigInt ---------- */
+
+(function initPrecisionHero() {
+  const a = $("#prec-a");
+  const b = $("#prec-b");
+  const numberOut = $("#prec-number");
+  const bigOut = $("#prec-bigint");
+  const verdict = $("#prec-verdict");
+  if (!a || !b || !numberOut || !bigOut || !verdict) return;
+
+  const render = () => {
+    try {
+      const left = parseUnits(a.value || "0", 18);
+      const right = parseUnits(b.value || "0", 18);
+      const exact = left + right;
+      const numberSum = Number(a.value || "0") + Number(b.value || "0");
+      const exactText = formatUnits(exact, 18);
+
+      numberOut.textContent = String(numberSum);
+      bigOut.textContent = exact.toString() + " wei";
+      const same = String(numberSum) === exactText;
+      verdict.textContent = same
+        ? "Untuk nilai ini hasil Number tampak sama. Itu kebetulan representasi, bukan jaminan. Nilai token tetap dihitung dengan BigInt."
+        : "Hasil Number dan BigInt tidak sama. Number membulatkan, sedangkan BigInt menjaga nilai exact sampai digit terakhir.";
+      verdict.className = "precision-verdict" + (same ? "" : " precision-gap");
+      bigOut.innerHTML = exact.toString() + " wei" + '<span class="precision-gap"> = ' + exactText + " ETH</span>";
+    } catch (error) {
+      numberOut.textContent = "input tidak valid";
+      bigOut.textContent = "-";
+      verdict.textContent = error.message;
+      verdict.className = "precision-verdict";
+    }
+  };
+
+  a.addEventListener("input", render);
+  b.addEventListener("input", render);
+  render();
+})();
+
+/* ---------- Lab tipe dan kesamaan ---------- */
+
+(function initTypeCheckLab() {
+  const rows = $$("#type-check-list .check-row");
+  const button = $("#type-check");
+  const reset = $("#type-reset");
+  const status = $("#type-status");
+  if (!rows.length || !button || !status) return;
+
+  const check = () => {
+    let correct = 0;
+    rows.forEach((row) => {
+      const select = $("select", row);
+      const why = $(".why", row);
+      const answer = row.dataset.answer;
+      const value = select ? select.value : "";
+      const ok = value === answer;
+      row.classList.toggle("is-good", ok);
+      row.classList.toggle("is-bad", !ok && value !== "");
+      if (why) why.hidden = value === "";
+      if (ok) correct += 1;
+    });
+    status.textContent = correct + " dari " + rows.length + " tepat. Baca alasan di bawah baris yang belum tepat.";
+    status.className = "status " + (correct === rows.length ? "is-good" : "is-bad");
+  };
+
+  button.addEventListener("click", check);
+  if (reset) {
+    reset.addEventListener("click", () => {
+      rows.forEach((row) => {
+        row.classList.remove("is-good", "is-bad");
+        const select = $("select", row);
+        if (select) select.value = "";
+        const why = $(".why", row);
+        if (why) why.hidden = true;
+      });
+      status.textContent = "Belum ada jawaban yang diperiksa.";
+      status.className = "status";
+    });
+  }
+})();
+
+/* ---------- Lab closure ---------- */
+
+(function initClosureLab() {
+  const add = $("#counter-add");
+  const list = $("#counter-list");
+  const empty = $("#counter-empty");
+  if (!add || !list) return;
+
+  let sequence = 0;
+
+  const createCounter = (start) => {
+    let value = start;
+    return {
+      increment() { value += 1; return value; },
+      reset() { value = start; return value; },
+      read() { return value; }
+    };
+  };
+
+  const addCard = () => {
+    sequence += 1;
+    const start = 0;
+    const counter = createCounter(start);
+    const card = document.createElement("div");
+    card.className = "counter-card";
+    card.innerHTML =
+      '<h4>createCounter(' + start + ')</h4>' +
+      '<span class="counter-value">0</span>' +
+      '<div class="counter-actions">' +
+        '<button class="btn btn-quiet btn-small" type="button" data-act="inc">+1</button>' +
+        '<button class="btn btn-quiet btn-small" type="button" data-act="reset">Reset</button>' +
+      "</div>";
+    const valueEl = $(".counter-value", card);
+    card.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-act]");
+      if (!button) return;
+      const value = button.dataset.act === "inc" ? counter.increment() : counter.reset();
+      valueEl.textContent = String(value);
+    });
+    list.appendChild(card);
+    if (empty) empty.hidden = true;
+  };
+
+  add.addEventListener("click", addCard);
+  addCard();
+  addCard();
+})();
+
+/* ---------- Lab pipeline data ---------- */
+
+(function initPipelineLab() {
+  const statusFilter = $("#pipe-status");
+  const typeFilter = $("#pipe-type");
+  const sortSelect = $("#pipe-sort");
+  const addButton = $("#pipe-add");
+  const resetButton = $("#pipe-reset");
+  const list = $("#pipe-list");
+  const output = $("#pipe-output");
+  const code = $("#pipe-code");
+  if (!statusFilter || !typeFilter || !list || !output) return;
+
+  const base = [
+    { id: 1, type: "deposit", status: "ok", amount: "1500000000000000000" },
+    { id: 2, type: "withdraw", status: "ok", amount: "400000000000000000" },
+    { id: 3, type: "deposit", status: "failed", amount: "900000000000000000" },
+    { id: 4, type: "deposit", status: "ok", amount: "250000000000000000" }
+  ];
+
+  let transactions = base.slice();
+  let nextId = 5;
+
+  const render = () => {
+    const status = statusFilter.value;
+    const type = typeFilter.value;
+    const sortMode = sortSelect ? sortSelect.value : "newest";
+
+    let filtered = transactions.filter((tx) => status === "all" || tx.status === status);
+    if (type !== "all") filtered = filtered.filter((tx) => tx.type === type);
+    if (sortMode === "largest") {
+      filtered = filtered.slice().sort((left, right) => (BigInt(right.amount) > BigInt(left.amount) ? 1 : -1));
+    } else {
+      filtered = filtered.slice().sort((left, right) => right.id - left.id);
+    }
+
+    const total = filtered.reduce(
+      (sum, tx) => (tx.status === "ok" ? sum + BigInt(tx.amount) : sum),
+      0n
+    );
+
+    list.innerHTML = filtered.length ? filtered.map((tx) => {
+      return "<li><span>" + escapeHtml(tx.type) +
+        '<span class="tx-tag">' + escapeHtml(tx.status) + "</span></span>" +
+        '<span class="tx-amount">' + formatUnits(BigInt(tx.amount), 18, 6) + " ETH</span></li>";
+    }).join("") : '<li><span>Tidak ada transaksi yang lolos filter.</span><span></span></li>';
+
+    output.innerHTML =
+      "filtered.length = " + filtered.length + "\n" +
+      "reduce(BigInt)    = " + total.toString() + " wei\n" +
+      '<span class="pipeline-total">total sukses = ' + formatUnits(total, 18, 6) + " ETH</span>";
+
+    if (code) {
+      const statusLine = status === "all"
+        ? "  // semua status ditampilkan\n"
+        : '  .filter((tx) => tx.status === "' + status + '")\n';
+      const typeLine = type === "all"
+        ? ""
+        : '  .filter((tx) => tx.type === "' + type + '")\n';
+
+      const comparator = sortMode === "largest"
+        ? "(a, b) => (BigInt(b.amount) > BigInt(a.amount) ? 1 : -1)"
+        : "(a, b) => b.id - a.id";
+
+      code.textContent =
+        "const visible = transactions\n" +
+        statusLine +
+        typeLine +
+        "  .sort(" + comparator + ");\n\n" +
+        "const total = visible\n" +
+        '  .filter((tx) => tx.status === "ok")\n' +
+        "  .reduce((sum, tx) => sum + BigInt(tx.amount), 0n);\n\n" +
+        "// total: " + total.toString() + "n";
+    }
+  };
+
+  statusFilter.addEventListener("change", render);
+  typeFilter.addEventListener("change", render);
+  if (sortSelect) sortSelect.addEventListener("change", render);
+
+  if (addButton) {
+    addButton.addEventListener("click", () => {
+      const isDeposit = Math.random() > 0.4;
+      const ok = Math.random() > 0.2;
+      const amount = BigInt(Math.floor(1 + Math.random() * 8)) * 10n ** 17n;
+      transactions.push({
+        id: nextId,
+        type: isDeposit ? "deposit" : "withdraw",
+        status: ok ? "ok" : "failed",
+        amount: amount.toString()
+      });
+      nextId += 1;
+      render();
+    });
+  }
+
+  if (resetButton) {
+    resetButton.addEventListener("click", () => {
+      transactions = base.slice();
+      nextId = 5;
+      statusFilter.value = "all";
+      typeFilter.value = "all";
+      if (sortSelect) sortSelect.value = "newest";
+      render();
+    });
+  }
+
+  render();
+})();
+
+/* ---------- Lab event loop ---------- */
+
+(function initEventLoopLab() {
+  const rows = $$("#event-rows .event-row");
+  const check = $("#event-check");
+  const run = $("#event-run");
+  const reset = $("#event-reset");
+  const actual = $("#event-actual");
+  const status = $("#event-status");
+  if (!rows.length || !check || !run) return;
+
+  check.addEventListener("click", () => {
+    let correct = 0;
+    const used = new Set();
+    rows.forEach((row) => {
+      const select = $("select", row);
+      const value = select ? select.value : "";
+      if (value) used.add(value);
+      const ok = value === row.dataset.answer;
+      row.classList.toggle("is-good", ok);
+      row.classList.toggle("is-bad", !ok && value !== "");
+      if (ok) correct += 1;
+    });
+    if (status) {
+      const duplicate = used.size !== rows.filter((row) => $("select", row).value).length;
+      status.textContent = duplicate
+        ? "Ada urutan yang dipakai dua kali. Setiap log hanya muncul sekali."
+        : correct + " dari " + rows.length + " posisi tepat. Urutan sebenarnya ditentukan call stack, microtask, lalu timer.";
+      status.className = "status " + (correct === rows.length && !duplicate ? "is-good" : "is-bad");
+    }
+  });
+
+  run.addEventListener("click", () => {
+    const events = [];
+    const start = performance.now();
+    const mark = (text) => events.push({ text, time: performance.now() - start });
+
+    mark('console.log("A")');
+    Promise.resolve().then(() => {
+      mark('Promise.then(() => console.log("B"))');
+    });
+    window.setTimeout(() => {
+      mark('setTimeout(() => console.log("C"), 0)');
+    }, 0);
+    mark('console.log("D")');
+
+    if (actual) {
+      actual.textContent = "Menjalankan...";
+      window.setTimeout(() => {
+        actual.textContent = events.map((event, index) => {
+          return (index + 1) + ". " + event.time.toFixed(2) + " ms  " + event.text;
+        }).join("\n");
+      }, 60);
+    }
+    if (status) {
+      status.textContent = "Urutan dijalankan di browser ini. Microtask Promise selalu mendahului timer 0 ms.";
+      status.className = "status is-good";
+    }
+  });
+
+  if (reset) {
+    reset.addEventListener("click", () => {
+      rows.forEach((row) => {
+        row.classList.remove("is-good", "is-bad");
+        const select = $("select", row);
+        if (select) select.value = "";
+      });
+      if (actual) actual.textContent = "Belum dijalankan.";
+      if (status) {
+        status.textContent = "Belum ada jawaban yang diperiksa.";
+        status.className = "status";
+      }
+    });
+  }
+})();
+
+/* ---------- Lab async ---------- */
+
+(function initAsyncLab() {
+  const latency = $("#async-latency");
+  const latencyOut = $("#async-latency-out");
+  const fail = $("#async-fail");
+  const mode = $("#async-mode");
+  const run = $("#async-run");
+  const abort = $("#async-abort");
+  const log = $("#async-log");
+  const data = $("#async-data");
+  const status = $("#async-status");
+  const pills = $$(".state-pill");
+  if (!latency || !run || !log || !mode) return;
+
+  let controller = null;
+  let running = false;
+
+  const setState = (state) => {
+    pills.forEach((pill) => pill.classList.toggle("is-active", pill.dataset.state === state));
+  };
+
+  const append = (text, kind) => {
+    const line = document.createElement("span");
+    line.className = "log-line" + (kind ? " log-" + kind : "");
+    line.textContent = text;
+    log.appendChild(line);
+    log.scrollTop = log.scrollHeight;
+  };
+
+  const stamp = () => new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+  const wait = (ms, signal, label) => {
+    return new Promise((resolve, reject) => {
+      if (signal && signal.aborted) {
+        reject(new DOMException("Request dibatalkan.", "AbortError"));
+        return;
+      }
+      const timer = window.setTimeout(() => {
+        if (signal) signal.removeEventListener("abort", onAbort);
+        resolve();
+      }, ms);
+      const onAbort = () => {
+        window.clearTimeout(timer);
+        reject(new DOMException("Request dibatalkan.", "AbortError"));
+      };
+      if (signal) signal.addEventListener("abort", onAbort, { once: true });
+      if (label) append("  " + label + " menunggu " + ms + " ms...");
+    });
+  };
+
+  const request = async (name, ms, signal) => {
+    append("fetch(" + name + ") dimulai", "");
+    await wait(ms, signal, name);
+    if (fail && fail.checked) {
+      throw new Error("HTTP 503 dari " + name);
+    }
+    append("fetch(" + name + ") selesai", "good");
+    return { name, latencyMs: ms, ok: true };
+  };
+
+  const finish = () => {
+    running = false;
+    run.disabled = false;
+    if (abort) abort.disabled = true;
+    controller = null;
+  };
+
+  const execute = async () => {
+    if (running) return;
+    running = true;
+    run.disabled = true;
+    if (abort) abort.disabled = false;
+    log.textContent = "";
+    data.textContent = "";
+    setState("loading");
+    if (status) {
+      status.textContent = "Menunggu respons. Perhatikan urutan log dan tombol batalkan.";
+      status.className = "status is-wait";
+    }
+
+    controller = new AbortController();
+    const signal = controller.signal;
+    const base = Number(latency.value);
+    const started = performance.now();
+    append("[" + stamp() + "] mulai, mode " + mode.value, "");
+
+    try {
+      let result;
+      if (mode.value === "parallel") {
+        result = await Promise.all([
+          request("/api/tokens", base, signal),
+          request("/api/prices", Math.round(base * 1.35), signal),
+          request("/api/gas", Math.round(base * 0.75), signal)
+        ]);
+        append("Promise.all selesai. Total mendekati request paling lambat.", "good");
+      } else if (mode.value === "serial") {
+        result = [];
+        result.push(await request("/api/tokens", base, signal));
+        result.push(await request("/api/prices", Math.round(base * 1.35), signal));
+        result.push(await request("/api/gas", Math.round(base * 0.75), signal));
+        append("Tiga await berurutan selesai. Total adalah jumlah semua latency.", "good");
+      } else {
+        result = [await request("/api/tokens", base, signal)];
+      }
+
+      const elapsed = Math.round(performance.now() - started);
+      append("[" + stamp() + "] selesai dalam " + elapsed + " ms", "good");
+      data.textContent = JSON.stringify(result, null, 2);
+      setState("success");
+      if (status) {
+        status.textContent = "Sukses setelah " + elapsed + " ms. Bandingkan mode berurutan dan paralel untuk melihat bedanya.";
+        status.className = "status is-good";
+      }
+    } catch (error) {
+      const aborted = error && error.name === "AbortError";
+      append("[" + stamp() + "] " + (aborted ? "dibatalkan oleh AbortController" : "error: " + error.message), "bad");
+      data.textContent = aborted ? "Tidak ada data. finally tetap berjalan." : JSON.stringify({ error: error.message }, null, 2);
+      setState(aborted ? "idle" : "error");
+      if (status) {
+        status.textContent = aborted
+          ? "Request dibatalkan. finally membersihkan state dan mengaktifkan tombol lagi."
+          : "Gagal. try/catch menangkap error, state error ditampilkan, dan percobaan ulang tetap mungkin.";
+        status.className = "status " + (aborted ? "is-wait" : "is-bad");
+      }
+    } finally {
+      append("finally: state dibersihkan", "");
+      finish();
+    }
+  };
+
+  latency.addEventListener("input", () => {
+    if (latencyOut) latencyOut.textContent = latency.value + " ms";
+  });
+
+  run.addEventListener("click", execute);
+  if (abort) {
+    abort.addEventListener("click", () => {
+      if (controller) controller.abort();
+    });
+  }
+
+  if (latencyOut) latencyOut.textContent = latency.value + " ms";
+  setState("idle");
+})();
+
+/* ---------- Lab JSON ---------- */
+
+(function initJsonLab() {
+  const input = $("#json-input");
+  const output = $("#json-output");
+  const format = $("#json-format");
+  const minify = $("#json-minify");
+  const validate = $("#json-validate");
+  const broken = $("#json-broken");
+  const reset = $("#json-reset");
+  const status = $("#json-status");
+  const meta = $("#json-meta");
+  if (!input || !output) return;
+
+  const sample = {
+    token: "MiniVault",
+    chainId: 11155111,
+    decimals: 18,
+    supplyWei: "1000000000000000000000000",
+    verified: true,
+    tags: ["erc20", "testnet"],
+    owner: null
+  };
+
+  const describe = (value) => {
+    if (Array.isArray(value)) return "array (" + value.length + " item)";
+    if (value === null) return "null";
+    return typeof value;
+  };
+
+  const showError = (error, text) => {
+    if (status) {
+      status.className = "status is-bad";
+      let detail = error.message;
+      const positionMatch = detail.match(/position (\d+)/);
+      if (positionMatch && !/line \d+ column \d+/i.test(detail)) {
+        const position = Number(positionMatch[1]);
+        const before = text.slice(0, position);
+        const line = before.split("\n").length;
+        const column = position - before.lastIndexOf("\n");
+        detail += " (baris " + line + ", kolom " + column + ")";
+      }
+      status.textContent = "JSON tidak valid: " + detail;
+    }
+    output.textContent = "Tidak ada output. Perbaiki teks JSON lalu periksa lagi.";
+    if (meta) meta.textContent = "0 karakter";
+  };
+
+  const parse = () => JSON.parse(input.value);
+
+  const renderParsed = (value) => {
+    output.textContent = JSON.stringify(value, null, 2);
+    const keys = value && typeof value === "object" && !Array.isArray(value) ? Object.keys(value) : [];
+    if (meta) {
+      meta.textContent = describe(value) + " · " + keys.length + " kunci · " +
+        new Blob([input.value]).size + " byte";
+    }
+    if (status) {
+      status.className = "status is-good";
+      status.textContent = "JSON valid. Nilai sudah di-parse menjadi objek JavaScript di memori.";
+    }
+  };
+
+  const action = (kind) => {
+    const text = input.value.trim();
+    if (!text) {
+      if (status) {
+        status.className = "status is-bad";
+        status.textContent = "Editor masih kosong.";
+      }
+      return;
+    }
+    try {
+      const value = parse();
+      if (kind === "minify") {
+        output.textContent = JSON.stringify(value);
+        if (status) {
+          status.className = "status is-good";
+          status.textContent = "JSON valid dan diminify. Ukuran lebih kecil, tetapi tidak ramah dibaca manusia.";
+        }
+        if (meta) meta.textContent = describe(value) + " · " + new Blob([JSON.stringify(value)]).size + " byte";
+      } else {
+        renderParsed(value);
+      }
+    } catch (error) {
+      showError(error, text);
+    }
+  };
+
+  if (format) format.addEventListener("click", () => action("format"));
+  if (minify) minify.addEventListener("click", () => action("minify"));
+  if (validate) validate.addEventListener("click", () => action("format"));
+
+  if (broken) {
+    broken.addEventListener("click", () => {
+      input.value = '{\n  "token": "MiniVault",\n  "decimals": 18,\n  "supplyWei": 1000000000000000000000000n,\n  "verified": true\n}';
+      action("format");
+    });
+  }
+
+  if (reset) {
+    reset.addEventListener("click", () => {
+      input.value = JSON.stringify(sample, null, 2);
+      action("format");
+    });
+  }
+
+  input.addEventListener("input", () => {
+    if (status) {
+      status.className = "status";
+      status.textContent = "Belum diperiksa. Tekan Rapikan atau Periksa.";
+    }
+  });
+
+  input.value = JSON.stringify(sample, null, 2);
+  action("format");
+})();
+
+/* ---------- Lab inspector API ---------- */
+
+(function initApiLab() {
+  const method = $("#api-method");
+  const statusSelect = $("#api-status");
+  const run = $("#api-run");
+  const response = $("#api-response");
+  const verdict = $("#api-verdict");
+  const badge = $("#api-badge");
+  const checklist = $("#api-checklist");
+  if (!method || !statusSelect || !run || !response) return;
+
+  const scenarios = {
+    "200": {
+      body: { data: [{ symbol: "ETH", decimals: 18, supplyWei: "120000000000000000000000000" }] },
+      title: "OK. Request berhasil dan body berisi data.",
+      actions: ["Periksa bentuk data sebelum dipakai.", "Validasi field di runtime, jangan hanya percaya tipe TypeScript.", "Simpan nilai besar sebagai string atau bigint, bukan number."]
+    },
+    "201": {
+      body: { id: "tok_01", created: true },
+      title: "Created. Server membuat resource baru.",
+      actions: ["Bacaan berhasil, tetapi status bukan 200.", "Gunakan res.ok untuk menerima seluruh kelas 2xx.", "Baca header Location jika API menyediakannya."]
+    },
+    "204": {
+      body: null,
+      title: "No Content. Sukses tanpa body.",
+      actions: ["Jangan memanggil response.json() tanpa memeriksa isi.", "res.ok tetap true karena 204 termasuk 2xx.", "Gunakan status untuk membedakan 200 dan 204."]
+    },
+    "400": {
+      body: { error: "invalid_amount", message: "amountWei harus bilangan bulat positif" },
+      title: "Bad Request. Input ditolak.",
+      actions: ["fetch tidak reject untuk 4xx.", "Periksa res.ok dan body error.", "Perbaiki input, jangan retry otomatis."]
+    },
+    "401": {
+      body: { error: "unauthorized" },
+      title: "Unauthorized. Kredensial tidak ada atau kedaluwarsa.",
+      actions: ["Jangan retry berulang tanpa login ulang.", "Jangan menaruh token rahasia di kode client.", "Arahkan pengguna ke alur autentikasi."]
+    },
+    "404": {
+      body: { error: "not_found" },
+      title: "Not Found. Resource tidak ada.",
+      actions: ["Tampilkan empty state, bukan spinner tanpa akhir.", "Jangan retry kecuali resource memang baru dibuat.", "Periksa path dan query."]
+    },
+    "429": {
+      body: { error: "rate_limited", retryAfter: 30 },
+      title: "Too Many Requests. Kuota terlampaui.",
+      actions: ["Baca header Retry-After.", "Tunggu sebelum mencoba lagi.", "Kurangi frekuensi polling dan tambahkan cache."]
+    },
+    "500": {
+      body: { error: "internal_error" },
+      title: "Internal Server Error. Kesalahan di server.",
+      actions: ["Jangan tampilkan detail mentah ke pengguna.", "Retry terbatas dengan backoff.", "Catat request id bila tersedia."]
+    },
+    "503": {
+      body: { error: "service_unavailable", retryAfter: 10 },
+      title: "Service Unavailable. Server sementara tidak siap.",
+      actions: ["Retry dengan backoff dan batas percobaan.", "Tampilkan status yang jujur.", "Jangan membanjiri server dengan percobaan cepat."]
+    },
+    network: {
+      body: null,
+      title: "Jaringan gagal. fetch reject, bukan response 4xx atau 5xx.",
+      actions: ["Tangkap error di catch.", "Bedakan offline, DNS, timeout, dan pembatalan.", "Gunakan AbortController untuk batas waktu."]
+    }
+  };
+
+  const render = () => {
+    const selected = statusSelect.value;
+    const scenario = scenarios[selected];
+    const isNetwork = selected === "network";
+    const code = isNetwork ? 0 : Number(selected);
+    const ok = !isNetwork && code >= 200 && code < 300;
+    const methodName = method.value;
+
+    if (isNetwork) {
+      response.textContent = "TypeError: fetch failed\n\nTidak ada HTTP status. Permintaan tidak pernah mendapat respons.";
+    } else if (scenario.body === null) {
+      response.textContent = methodName + " /api/tokens HTTP/" + code + "\ncontent-type: text/plain\ncontent-length: 0\n\n(tidak ada body)";
+    } else {
+      response.textContent = methodName + " /api/tokens HTTP/" + code + "\ncontent-type: application/json\n\n" + JSON.stringify(scenario.body, null, 2);
+    }
+
+    if (badge) {
+      badge.textContent = isNetwork ? "network error" : "HTTP " + code;
+      badge.className = "api-badge " + (ok ? "is-good" : "is-bad");
+    }
+    if (verdict) {
+      verdict.textContent = scenario.title + (isNetwork ? "" : " res.ok = " + ok + ".");
+      verdict.className = "status " + (ok ? "is-good" : "is-bad");
+    }
+    if (checklist) {
+      checklist.innerHTML = scenario.actions.map((item) => "<li>" + escapeHtml(item) + "</li>").join("");
+    }
+  };
+
+  run.addEventListener("click", render);
+  statusSelect.addEventListener("change", render);
+  method.addEventListener("change", render);
+  render();
+})();
+
+/* ---------- Lab BigInt dan wei ---------- */
+
+(function initWeiLab() {
+  const input = $("#wei-input");
+  const decimals = $("#wei-decimals");
+  const direction = $("#wei-dir");
+  const weiOut = $("#wei-wei");
+  const ethOut = $("#wei-eth");
+  const numberOut = $("#wei-number");
+  const status = $("#wei-status");
+  if (!input || !decimals || !direction || !weiOut || !ethOut || !status) return;
+
+  const samples = $$("[data-wei-sample]");
+
+  const render = () => {
+    const dec = Number(decimals.value);
+    const raw = input.value.trim();
+    weiOut.textContent = "-";
+    ethOut.textContent = "-";
+    if (numberOut) numberOut.textContent = "-";
+    try {
+      let wei;
+      if (direction.value === "wei2eth") {
+        if (!/^\d+$/.test(raw)) throw new Error("Mode wei ke ETH membutuhkan bilangan bulat tanpa titik atau tanda minus.");
+        wei = BigInt(raw);
+        ethOut.textContent = formatUnits(wei, dec, dec) + " ETH";
+      } else {
+        wei = parseUnits(raw, dec);
+        ethOut.textContent = formatUnits(wei, dec, dec) + " ETH";
+      }
+      weiOut.textContent = wei.toString() + " wei";
+      if (numberOut) {
+        const asNumber = Number(wei);
+        const exactAsNumber = BigInt(asNumber) === wei;
+        numberOut.textContent = Number.isSafeInteger(asNumber)
+          ? String(asNumber) + " (masih aman)"
+          : String(asNumber) + (exactAsNumber
+            ? " (di luar safe range, jangan dipakai)"
+            : " (dibulatkan, jangan dipakai)");
+      }
+      status.className = "status is-good";
+      status.textContent = "Konversi exact. " + groupDigits(wei.toString()) + " wei sama dengan " +
+        formatUnits(wei, dec, dec) + " ETH pada " + dec + " desimal.";
+    } catch (error) {
+      status.className = "status is-bad";
+      status.textContent = error.message;
+    }
+  };
+
+  input.addEventListener("input", render);
+  decimals.addEventListener("change", render);
+  direction.addEventListener("change", render);
+
+  samples.forEach((button) => {
+    button.addEventListener("click", () => {
+      direction.value = "eth2wei";
+      decimals.value = "18";
+      input.value = button.dataset.weiSample;
+      render();
+    });
+  });
+
+  render();
+})();
+
+/* ---------- Lab batas integer aman ---------- */
+
+(function initSafeIntegerLab() {
+  const input = $("#safe-input");
+  const numberOut = $("#safe-number");
+  const bigOut = $("#safe-bigint");
+  const checkOut = $("#safe-check");
+  const diffOut = $("#safe-diff");
+  const status = $("#safe-status");
+  if (!input || !numberOut || !bigOut) return;
+
+  const render = () => {
+    const text = input.value.trim();
+    try {
+      if (!/^-?\d+$/.test(text)) throw new Error("Masukkan bilangan bulat, tanpa titik desimal.");
+      const big = BigInt(text);
+      const asNumber = Number(big);
+      const exactText = big.toString();
+      const numberText = String(asNumber);
+      const safe = Number.isSafeInteger(asNumber) && numberText === exactText;
+      const diff = BigInt(asNumber) - big;
+      const absoluteDiff = diff < 0n ? -diff : diff;
+      const direction = diff < 0n ? "lebih kecil" : "lebih besar";
+
+      numberOut.textContent = numberText;
+      bigOut.textContent = (big + 1n).toString();
+      if (checkOut) {
+        checkOut.textContent = safe ? "aman" : "tidak aman";
+        const cell = checkOut.closest(".safe-cell");
+        if (cell) cell.classList.toggle("is-bad", !safe);
+      }
+      if (diffOut) {
+        diffOut.textContent = diff === 0n ? "0" : absoluteDiff.toString() + " (" + direction + ")";
+      }
+      if (status) {
+        status.className = "status " + (safe ? "is-good" : "is-bad");
+        status.textContent = safe
+          ? "Masih di bawah 2^53 - 1. Number dan BigInt menunjuk nilai yang sama."
+          : "Number membulatkan nilai ini " + direction + " " + absoluteDiff.toString() + ". BigInt tetap exact. Jangan memakai Number untuk wei.";
+      }
+    } catch (error) {
+      if (status) {
+        status.className = "status is-bad";
+        status.textContent = error.message;
+      }
+    }
+  };
+
+  input.addEventListener("input", render);
+  render();
+})();
+
+/* ---------- Lab TypeScript narrowing ---------- */
+
+(function initNarrowingLab() {
+  const rows = $$("#narrow-list .check-row");
+  const check = $("#narrow-check");
+  const reset = $("#narrow-reset");
+  const status = $("#narrow-status");
+  if (!rows.length || !check || !status) return;
+
+  check.addEventListener("click", () => {
+    let correct = 0;
+    rows.forEach((row) => {
+      const select = $("select", row);
+      const why = $(".why", row);
+      const ok = select && select.value === row.dataset.answer;
+      row.classList.toggle("is-good", ok);
+      row.classList.toggle("is-bad", !ok && select && select.value !== "");
+      if (why) why.hidden = !select || select.value === "";
+      if (ok) correct += 1;
+    });
+    status.textContent = correct + " dari " + rows.length + " tepat. Discriminant harus sempit, bukan string bebas.";
+    status.className = "status " + (correct === rows.length ? "is-good" : "is-bad");
+  });
+
+  if (reset) {
+    reset.addEventListener("click", () => {
+      rows.forEach((row) => {
+        row.classList.remove("is-good", "is-bad");
+        const select = $("select", row);
+        if (select) select.value = "";
+        const why = $(".why", row);
+        if (why) why.hidden = true;
+      });
+      status.textContent = "Belum ada jawaban yang diperiksa.";
+      status.className = "status";
+    });
+  }
+})();
+
+/* ---------- Lab utility types ---------- */
+
+(function initUtilityLab() {
+  const mode = $("#util-mode");
+  const partial = $("#util-partial");
+  const readonly = $("#util-readonly");
+  const record = $("#util-record");
+  const output = $("#util-output");
+  const fields = $$("#util-fields input[type=checkbox]");
+  if (!mode || !output) return;
+
+  const baseFields = [
+    ["id", "string"],
+    ["name", "string"],
+    ["symbol", "string"],
+    ["decimals", "number"],
+    ["supplyWei", "bigint"]
+  ];
+
+  const render = () => {
+    const selected = fields.filter((field) => field.checked).map((field) => field.value);
+    const chosen = baseFields.filter((field) => selected.includes(field[0]));
+    const selectedList = chosen.map((field) => '"' + field[0] + '"').join(" | ");
+
+    let inner;
+    if (mode.value === "none") {
+      inner = "Token";
+    } else if (mode.value === "pick") {
+      inner = selectedList ? "Pick<Token, " + selectedList + ">" : "{}";
+    } else {
+      inner = selectedList ? "Omit<Token, " + selectedList + ">" : "Token";
+    }
+
+    if (partial && partial.checked) inner = "Partial<" + inner + ">";
+    if (readonly && readonly.checked) inner = "Readonly<" + inner + ">";
+
+    const lines = [
+      "interface Token {",
+      '  id: string;',
+      '  name: string;',
+      '  symbol: string;',
+      '  decimals: number;',
+      '  supplyWei: bigint;',
+      "}",
+      "",
+      "type TokenView = " + inner + ";"
+    ];
+
+    if (record && record.checked) {
+      lines.push("");
+      lines.push('type TokenMap = Record<"ethereum" | "sepolia", TokenView>;');
+      lines.push("");
+      lines.push("// TokenMap.ethereum dan TokenMap.sepolia bertipe sama,");
+      lines.push("// sehingga chain yang lupa ditambahkan langsung ditolak compiler.");
+    }
+
+    output.textContent = lines.join("\n");
+  };
+
+  mode.addEventListener("change", render);
+  if (partial) partial.addEventListener("change", render);
+  if (readonly) readonly.addEventListener("change", render);
+  if (record) record.addEventListener("change", render);
+  fields.forEach((field) => field.addEventListener("change", render));
+  render();
+})();
+
+/* ---------- Lab Git staging ---------- */
+
+(function initGitLab() {
+  const board = $("#git-board");
+  const consoleEl = $("#git-console");
+  const message = $("#git-message");
+  const addAll = $("#git-add-all");
+  const commit = $("#git-commit");
+  const statusButton = $("#git-status");
+  const logButton = $("#git-log");
+  const resetButton = $("#git-reset");
+  if (!board || !consoleEl) return;
+
+  const initial = [
+    { path: "app/page.tsx", state: "modified", staged: false, committed: false, ignored: false, tracked: true },
+    { path: "lib/format.ts", state: "untracked", staged: false, committed: false, ignored: false, tracked: false },
+    { path: "README.md", state: "modified", staged: false, committed: false, ignored: false, tracked: true },
+    { path: ".env.local", state: "untracked", staged: false, committed: false, ignored: true, tracked: false },
+    { path: ".gitignore", state: "clean", staged: false, committed: true, ignored: false, tracked: true }
+  ];
+
+  let files = initial.map((file) => ({ ...file }));
+  let commits = [{ hash: "a1b2c3d", message: "chore: mulai proyek" }];
+  let hashCounter = 1;
+
+  const log = (text) => {
+    consoleEl.textContent += (consoleEl.textContent ? "\n" : "") + text;
+    consoleEl.scrollTop = consoleEl.scrollHeight;
+  };
+
+  const render = () => {
+    const working = files.filter((file) => !file.staged && !file.committed && !file.ignored);
+    const staged = files.filter((file) => file.staged && !file.committed);
+    const ignored = files.filter((file) => file.ignored);
+    const last = commits[commits.length - 1];
+
+    const item = (file, column) => {
+      let actions = "";
+      if (column === "working") {
+        actions = '<div class="git-file-actions">' +
+          '<button type="button" data-git="add" data-path="' + escapeHtml(file.path) + '">add</button>' +
+          (file.tracked ? '<button type="button" data-git="restore" data-path="' + escapeHtml(file.path) + '">restore</button>' : "") +
+          "</div>";
+      } else if (column === "staged") {
+        actions = '<div class="git-file-actions"><button type="button" data-git="unstage" data-path="' + escapeHtml(file.path) + '">unstage</button></div>';
+      }
+      return "<li>" + escapeHtml(file.path) + '<span class="git-state">' + escapeHtml(file.state) + "</span>" + actions + "</li>";
+    };
+
+    board.innerHTML =
+      '<div class="git-col"><h4>Working tree</h4><ul>' +
+        (working.length ? working.map((file) => item(file, "working")).join("") : '<li>bersih</li>') +
+        ignored.map((file) => '<li class="is-ignored">' + escapeHtml(file.path) + '<span class="git-state">ignored</span></li>').join("") +
+      "</ul></div>" +
+      '<div class="git-col"><h4>Staging / index</h4><ul>' +
+        (staged.length ? staged.map((file) => item(file, "staged")).join("") : "<li>kosong</li>") +
+      "</ul></div>" +
+      '<div class="git-col"><h4>Commit terakhir</h4><ul>' +
+        '<li>' + escapeHtml(last.hash) + " " + escapeHtml(last.message) + '<span class="git-state">' +
+        commits.length + " commit</span></li>" +
+        files.filter((file) => file.committed).map((file) => "<li>" + escapeHtml(file.path) + '<span class="git-state">committed</span></li>').join("") +
+      "</ul></div>";
+  };
+
+  const find = (path) => files.find((file) => file.path === path);
+
+  board.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-git]");
+    if (!button) return;
+    const file = find(button.dataset.path);
+    if (!file) return;
+    const action = button.dataset.git;
+
+    if (action === "add") {
+      file.staged = true;
+      file.state = "staged";
+      log("$ git add " + file.path);
+    } else if (action === "restore") {
+      file.state = "clean";
+      file.staged = false;
+      log("$ git restore " + file.path);
+      log("Perubahan di working tree dibuang. Tidak ada yang berubah di commit.");
+    } else if (action === "unstage") {
+      file.staged = false;
+      file.state = file.tracked ? "modified" : "untracked";
+      log("$ git restore --staged " + file.path);
+    }
+    render();
+  });
+
+  if (addAll) {
+    addAll.addEventListener("click", () => {
+      log("$ git add .");
+      files.forEach((file) => {
+        if (file.ignored) {
+          log("skip " + file.path + " (cocok dengan .gitignore)");
+          return;
+        }
+        if (!file.committed) {
+          file.staged = true;
+          file.state = "staged";
+        }
+      });
+      render();
+    });
+  }
+
+  if (commit) {
+    commit.addEventListener("click", () => {
+      const staged = files.filter((file) => file.staged && !file.committed);
+      const text = message ? message.value.trim() : "";
+      if (!staged.length) {
+        log("$ git commit -m \"" + (text || "...") + "\"");
+        log("nothing to commit, working tree clean (tidak ada di staging)");
+        return;
+      }
+      if (!text) {
+        log("$ git commit");
+        log("Aborting commit due to empty commit message.");
+        if (message) message.focus();
+        return;
+      }
+
+      hashCounter += 1;
+      const hash = (1600000 + hashCounter * 7919).toString(16).slice(0, 7);
+      commits.push({ hash, message: text });
+      staged.forEach((file) => {
+        file.staged = false;
+        file.committed = true;
+        file.state = "clean";
+      });
+      log("$ git commit -m \"" + text + "\"");
+      log("[" + hash + "] " + staged.length + " file berubah");
+      if (message) message.value = "";
+      render();
+    });
+  }
+
+  if (statusButton) {
+    statusButton.addEventListener("click", () => {
+      log("$ git status");
+      const working = files.filter((file) => !file.staged && !file.committed && !file.ignored);
+      const staged = files.filter((file) => file.staged && !file.committed);
+      log(working.length ? "Changes not staged for commit:" : "nothing to commit, working tree clean");
+      working.forEach((file) => log("  " + file.state + ": " + file.path));
+      staged.forEach((file) => log("  staged: " + file.path));
+    });
+  }
+
+  if (logButton) {
+    logButton.addEventListener("click", () => {
+      log("$ git log --oneline");
+      commits.slice().reverse().forEach((entry) => log(entry.hash + " " + entry.message));
+    });
+  }
+
+  if (resetButton) {
+    resetButton.addEventListener("click", () => {
+      files = initial.map((file) => ({ ...file }));
+      commits = [{ hash: "a1b2c3d", message: "chore: mulai proyek" }];
+      hashCounter = 1;
+      consoleEl.textContent = "";
+      log("Lab direset. Belum ada perintah dijalankan.");
+      render();
+    });
+  }
+
+  log("$ git status");
+  log("Working tree bersih? Belum. Ada file yang belum di-stage.");
+  render();
+})();
+
+/* ---------- Checklist proyek ---------- */
+
+(function initProjectGate() {
+  const checks = $$("#gate-list input[type=checkbox]");
+  const text = $("#gate-text");
+  const fill = $("#gate-fill");
+  const status = $("#gate-status");
+  if (!checks.length) return;
+
+  const key = "pondasi.project.v1";
+  const saved = store.get(key, []);
+  const done = new Set(Array.isArray(saved) ? saved.map(String) : []);
+
+  const render = () => {
+    const count = checks.filter((check) => check.checked).length;
+    if (text) text.textContent = count + " dari " + checks.length + " kriteria";
+    if (fill) fill.style.width = Math.round((count / checks.length) * 100) + "%";
+    const bar = $(".gate-bar");
+    if (bar) {
+      bar.setAttribute("aria-valuenow", String(count));
+      bar.setAttribute("aria-valuetext", count + " dari " + checks.length + " kriteria selesai");
+    }
+    if (status) {
+      status.className = "status " + (count === checks.length ? "is-good" : "");
+      status.textContent = count === checks.length
+        ? "Gate lengkap. Proyek siap dijalankan dan dijelaskan ulang tanpa membuka catatan."
+        : "Centang hanya kriteria yang benar-benar sudah kamu buktikan di proyekmu.";
+    }
+  };
+
+  checks.forEach((check) => {
+    check.checked = done.has(check.value);
+    check.addEventListener("change", () => {
+      if (check.checked) done.add(check.value);
+      else done.delete(check.value);
+      store.set(key, Array.from(done));
+      render();
+    });
+  });
+
+  render();
+})();

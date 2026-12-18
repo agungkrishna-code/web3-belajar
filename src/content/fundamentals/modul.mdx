@@ -1,0 +1,149 @@
+---
+order: 7
+title: "Module dan struktur"
+group: "Bahasa JavaScript"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 05<span class="chapter-type">BAHASA</span></p>
+  <h2>Modul adalah batas. Batas yang baik menyembunyikan detail.</h2>
+  <p class="chapter-lead">Satu file berisi semuanya terasa cepat sampai file itu berumur dua minggu. Module memberi nama, batas, dan urutan dependensi. ES Module adalah standar yang dipakai browser, Node, dan Next.js. Memahaminya membuat error import tidak lagi terasa acak.</p>
+  <ul class="goals">
+    <li>Menulis named export dan default export dengan alasan yang jelas.</li>
+    <li>Memahami `package.json`, `type: module`, dan path import.</li>
+    <li>Mengenali side effect dan modul yang dievaluasi sekali.</li>
+    <li>Menyusun struktur folder untuk proyek TypeScript dan Next.js.</li>
+  </ul>
+</header>
+
+### Named export lebih mudah dilacak
+
+Gunakan named export untuk hampir semua hal. Nama yang diimpor harus sama, editor bisa mencarinya, dan refactor lebih aman. Default export berguna untuk satu hal utama per file, misalnya page Next.js, tetapi ia mudah diberi nama berbeda di setiap file dan lebih sulit dicari.
+
+<div class="grid-2">
+  <div>
+    <h4>lib/format.ts</h4>
+    <div class="code-block">
+      <div class="code-head"><span>named export</span><button class="copy-btn" type="button" data-copy-target="code-05-named">Salin</button></div>
+      <Snippet id="code-05-named" lang="ts" code={`export const WEI_PER_ETH = 10n ** 18n;
+
+  export function formatEth(wei: bigint, maxFraction = 4): string {
+    const whole = wei / WEI_PER_ETH;
+    const raw = (wei % WEI_PER_ETH).toString().padStart(18, "0");
+    const fraction = raw.slice(0, maxFraction).replace(/0+$/, "");
+    return fraction ? \`\${whole}.\${fraction}\` : whole.toString();
+  }
+
+  export function shortAddress(address: string): string {
+    return \`\${address.slice(0, 6)}...\${address.slice(-4)}\`;
+  }`} />
+    </div>
+  </div>
+  <div>
+    <h4>app/page.tsx</h4>
+    <div class="code-block">
+      <div class="code-head"><span>named import</span><button class="copy-btn" type="button" data-copy-target="code-05-import">Salin</button></div>
+      <Snippet id="code-05-import" lang="tsx" code={`import { formatEth, shortAddress } from "@/lib/format";
+
+  export default function Page() {
+    return (
+      <p>
+        {formatEth(1500000000000000000n)} ETH
+        untuk {shortAddress("0x1234567890abcdef")}
+      </p>
+    );
+  }`} />
+    </div>
+  </div>
+</div>
+
+Perhatikan dua gaya import. `import { formatEth }` mengambil named export. `import Page from` mengambil default export. Mencampur keduanya dalam satu file diperbolehkan, tetapi jangan membuat aturan yang hanya diketahui oleh penulis aslinya.
+
+### package.json dan type module
+
+Di Node, ekstensi `.js` bisa berarti CommonJS atau ES Module tergantung `package.json`. Proyek modern biasanya memakai `"type": "module"`. Next.js dan bundler menangani sendiri, jadi kamu jarang menulis konfigurasi ini, tetapi error `Cannot use import statement outside a module` berasal dari sini.
+
+<div class="code-block">
+  <div class="code-head"><span>package.json</span><button class="copy-btn" type="button" data-copy-target="code-05-package">Salin</button></div>
+  <Snippet id="code-05-package" lang="json" code={`{
+    "name": "pondasi-lab",
+    "private": true,
+    "type": "module",
+    "scripts": {
+      "dev": "next dev",
+      "build": "next build",
+      "start": "next start",
+      "typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+      "next": "^15",
+      "react": "^19",
+      "react-dom": "^19"
+    },
+    "devDependencies": {
+      "typescript": "^5"
+    }
+  }`} />
+</div>
+
+### Path import dan alias
+
+Path relatif `../../../lib` rapuh saat folder dipindah. Alias `@/` yang dikonfigurasi di `tsconfig.json` membuat import stabil. Next.js mengikuti alias ini secara otomatis. Di Node murni, alias butuh konfigurasi tambahan, jadi gunakan path relatif kalau proyek tidak memakai bundler.
+
+<div class="code-block">
+  <div class="code-head"><span>tsconfig.json (bagian paths)</span><button class="copy-btn" type="button" data-copy-target="code-05-tsconfig">Salin</button></div>
+  <Snippet id="code-05-tsconfig" lang="json" code={`{
+    "compilerOptions": {
+      "target": "ES2022",
+      "lib": ["dom", "dom.iterable", "esnext"],
+      "strict": true,
+      "module": "esnext",
+      "moduleResolution": "bundler",
+      "jsx": "preserve",
+      "baseUrl": ".",
+      "paths": {
+        "@/*": ["./*"]
+      }
+    }
+  }`} />
+</div>
+
+### Modul dievaluasi sekali
+
+Modul dijalankan sekali saat pertama kali diimpor. Nilai yang diekspor adalah live binding: perubahan pada variabel yang diekspor terlihat oleh pengimpor. Ini berbeda dari menyalin nilai. Side effect di level atas modul, seperti `console.log`, koneksi database, atau pembacaan `window`, akan berjalan saat modul pertama kali dimuat.
+
+<div class="code-block">
+  <div class="code-head"><span>counter-module.js</span><button class="copy-btn" type="button" data-copy-target="code-05-live">Salin</button></div>
+  <Snippet id="code-05-live" lang="js" code={`// state.js
+  export let count = 0;
+  export function increment() {
+    count += 1;
+  }
+
+  // main.js
+  import { count, increment } from "./state.js";
+  console.log(count); // 0
+  increment();
+  console.log(count); // 1, live binding
+
+  // Hindari side effect berat di level modul.
+  // Jalankan koneksi di fungsi init agar bisa dikontrol.`} />
+</div>
+
+<aside class="note">
+  <span class="note-label">Struktur yang disarankan</span>
+  <p>Pisahkan `lib/` untuk logika murni, `types/` untuk tipe bersama, `app/` untuk route, dan `components/` untuk UI. Jangan membuat barrel file besar yang mengimpor semuanya; ia memperlambat build dan menyembunyikan dependensi.</p>
+</aside>
+
+<div class="file-tree">{"pondasi-lab/\n|-- app/\n|   |-- layout.tsx\n|   `-- page.tsx\n|-- components/\n|   `-- token-table.tsx\n|-- lib/\n|   |-- format.ts          fungsi murni, mudah diuji\n|   `-- api.ts             fetch dan validasi\n|-- types/\n|   `-- token.ts           tipe bersama\n`-- package.json"}</div>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Pindahkan fungsi `formatUnits` dari file komponen ke `lib/format.ts`. Ekspor sebagai named export, lalu impor di dua tempat. Jelaskan mengapa fungsi itu tidak perlu menjadi default export.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Fungsi tersebut punya nama yang jelas dan mungkin dipakai bersama. Named export menjaga nama tetap konsisten dan memudahkan pencarian. Default export tidak memberi keuntungan apa pun di sini dan justru memungkinkan setiap file memberi nama yang berbeda.</p>
+  </details>
+</div>

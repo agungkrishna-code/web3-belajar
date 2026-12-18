@@ -1,0 +1,165 @@
+---
+order: 9
+title: "Async, await, error"
+group: "Async dan data"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 07<span class="chapter-type">ASYNC</span></p>
+  <h2>`await` membuat kode async terbaca seperti kode biasa. Itu kekuatan dan jebaknya.</h2>
+  <p class="chapter-lead">Fungsi `async` selalu mengembalikan promise. `await` menunggu promise selesai, tetapi tidak memblokir seluruh browser. Kalau kamu menaruh `await` berurutan, kamu juga membuat request berurutan. Bedakan keduanya sebelum menyalahkan API yang lambat.</p>
+  <ul class="goals">
+    <li>Menulis fungsi async dan menangani error dengan try/catch/finally.</li>
+    <li>Membedakan eksekusi berurutan dan paralel.</li>
+    <li>Membatalkan request dengan `AbortController`.</li>
+    <li>Menambahkan timeout dan retry dengan batas yang jelas.</li>
+  </ul>
+</header>
+
+### Bentuk dasar
+
+<div class="code-block">
+  <div class="code-head"><span>async.js</span><button class="copy-btn" type="button" data-copy-target="code-07-basic">Salin</button></div>
+  <Snippet id="code-07-basic" lang="js" code={`async function loadToken(symbol) {
+    try {
+      const response = await fetch(\`/api/tokens/\${symbol}\`);
+      if (!response.ok) {
+        throw new Error(\`HTTP \${response.status}\`);
+      }
+      const data = await response.json();
+      return data;
+    } catch (error) {
+      console.error("gagal memuat token", error);
+      throw error; // biarkan pemanggil memutuskan UI-nya
+    } finally {
+      console.log("selesai, sukses atau gagal");
+    }
+  }
+
+  // Pemanggil juga perlu menangani rejection
+  const token = await loadToken("ETH");`} />
+</div>
+
+Di dalam `try`, error dari `fetch`, status HTTP yang kamu lempar manual, dan `response.json()` semuanya tertangkap oleh `catch`. Di `catch`, kamu bisa memutuskan apakah error layak diteruskan. Jangan menelan error kecuali kamu benar-benar punya fallback.
+
+### Berurutan atau paralel
+
+<div class="code-block">
+  <div class="code-head"><span>serial-vs-parallel.js</span><button class="copy-btn" type="button" data-copy-target="code-07-parallel">Salin</button></div>
+  <Snippet id="code-07-parallel" lang="js" code={`// Berurutan: total waktu = jumlah latency
+  const token = await fetchToken();
+  const price = await fetchPrice();
+  const gas = await fetchGas();
+
+  // Paralel: total waktu mendekati latency paling lambat
+  const [token2, price2, gas2] = await Promise.all([
+    fetchToken(),
+    fetchPrice(),
+    fetchGas()
+  ]);
+
+  // Jangan menulis await di dalam loop kalau tidak perlu
+  for (const id of ids) {
+    await fetchToken(id); // satu per satu
+  }
+
+  // Lebih baik
+  const results = await Promise.all(ids.map((id) => fetchToken(id)));`} />
+</div>
+
+Paralel bukan selalu lebih baik. Kalau request kedua membutuhkan hasil pertama, kamu memang harus berurutan. Kalau API punya batas laju, menembakkan lima puluh request sekaligus bisa membuat semuanya gagal. Gunakan batch atau batas konkurensi.
+
+<div class="lab" id="lab-async">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 05</p>
+    <h3>Lihat state, latency, dan pembatalan secara nyata.</h3>
+    <p>Jalankan request simulasi. Bandingkan mode satu request, tiga request paralel, dan tiga request berurutan. Setelah berjalan, coba batalkan dan perhatikan bahwa `finally` tetap dieksekusi.</p>
+  </div>
+  <div class="lab-body">
+    <div class="async-grid">
+      <div class="async-controls">
+        <div class="field"> <label for="async-latency">Latency dasar: <span id="async-latency-out">700 ms</span></label> <input id="async-latency" type="range" min="300" max="1600" step="100" value="700" /> </div>
+        <div class="field"> <label for="async-mode">Mode</label> <select id="async-mode"> <option value="single">Satu request</option> <option value="parallel">Tiga paralel (Promise.all)</option> <option value="serial">Tiga berurutan (await)</option> </select> </div>
+        <label class="switch"> <input id="async-fail" type="checkbox" /> <span>Buat request gagal (HTTP 503)</span> </label>
+        <div class="lab-actions"> <button class="btn btn-primary" id="async-run" type="button">Jalankan</button> <button class="btn btn-quiet" id="async-abort" type="button" disabled="">Batalkan</button> </div>
+      </div>
+      <div>
+        <div class="state-strip" aria-label="State request"> <span class="state-pill is-active" data-state="idle">idle</span> <span class="state-pill" data-state="loading">loading</span> <span class="state-pill" data-state="success">sukses</span> <span class="state-pill is-error" data-state="error">gagal</span> </div>
+        <div class="async-log" id="async-log" aria-live="polite"></div>
+        <div class="readout" id="async-data"></div>
+      </div>
+    </div>
+    <p class="status" id="async-status" role="status" aria-live="polite">Belum ada request dijalankan.</p>
+    <aside class="note">
+      <span class="note-label">Yang diamati</span>
+      <p>Mode paralel memakai `Promise.all`, jadi total waktu mendekati request paling lambat. Mode berurutan menjumlahkan tiga latency. Tombol batalkan memanggil `AbortController.abort()`, dan blok `finally` tetap membersihkan state.</p>
+    </aside>
+  </div>
+</div>
+
+### Timeout dan pembatalan
+
+`fetch` tidak punya opsi timeout di semua runtime. Pola yang bisa dipakai: buat `AbortController`, jadwalkan `abort()`, lalu bersihkan timer setelah request selesai. Ini juga mencegah request lama menimpa state baru saat pengguna berpindah halaman.
+
+<div class="code-block">
+  <div class="code-head"><span>timeout.js</span><button class="copy-btn" type="button" data-copy-target="code-07-timeout">Salin</button></div>
+  <Snippet id="code-07-timeout" lang="js" code={`async function fetchWithTimeout(url, ms = 5000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms);
+
+    try {
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) throw new Error(\`HTTP \${response.status}\`);
+      return await response.json();
+    } catch (error) {
+      if (error.name === "AbortError") {
+        throw new Error(\`Request melewati batas \${ms} ms\`);
+      }
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }`} />
+</div>
+
+### Retry dengan backoff
+
+Retry hanya masuk akal untuk kegagalan sementara: jaringan putus, 429, 500, 502, 503. Jangan retry 400, 401, atau 404 tanpa mengubah input. Beri batas percobaan, jeda yang bertambah, dan hentikan kalau request dibatalkan.
+
+<div class="code-block">
+  <div class="code-head"><span>retry.js</span><button class="copy-btn" type="button" data-copy-target="code-07-retry">Salin</button></div>
+  <Snippet id="code-07-retry" lang="js" code={`const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  async function fetchWithRetry(url, attempts = 3) {
+    let lastError;
+
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      try {
+        return await fetchWithTimeout(url);
+      } catch (error) {
+        lastError = error;
+        if (attempt === attempts) break;
+        await sleep(300 * 2 ** (attempt - 1)); // 300, 600, 1200 ms
+      }
+    }
+
+    throw lastError;
+  }`} />
+</div>
+
+<aside class="warn">
+  <span class="note-label">Abort bukan error biasa</span>
+  <p>Pembatalan biasanya muncul sebagai `DOMException` dengan nama `AbortError`. Jangan tampilkan pesan "server error" untuk pembatalan yang pengguna sendiri picu. Bedakan state batal, gagal, dan sukses di UI.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Ubah tiga request berurutan menjadi paralel, tetapi tampilkan hasil sebagian kalau salah satu gagal. Fungsi mana yang kamu pilih?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>`Promise.allSettled`. Setiap hasil punya `status` `"fulfilled"` atau `"rejected"`. Tampilkan data yang terpenuhi dan pesan error untuk yang ditolak. Jangan memakai `Promise.all` kalau kamu ingin tetap menampilkan sebagian hasil.</p>
+  </details>
+</div>

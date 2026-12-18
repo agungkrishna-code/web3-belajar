@@ -1,0 +1,99 @@
+---
+order: 13
+title: "Pola pertahanan"
+group: "Pertahanan"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 11<span class="chapter-type">PERTAHANAN</span></p>
+  <h2>Mitigasi yang baik mengurangi satu jalur, bukan menambah satu komentar.</h2>
+  <p class="chapter-lead">Tujuh vektor sebelumnya menunjukkan bagaimana dana bisa keluar. Pola pertahanan mengubah urutan, hak, dan bentuk interaksi sehingga jalur itu tidak lagi tersedia. Tidak ada satu pola yang menutup semua. Yang bekerja adalah lapisan yang saling menutup celah dan bisa diuji satu per satu.</p>
+  <ul class="goals">
+    <li>Menerapkan checks-effects-interactions pada alur yang mengirim nilai.</li>
+    <li>Memilih antara push dan pull payment.</li>
+    <li>Membatasi kerusakan dengan pause, rate limit, dan batas parameter.</li>
+    <li>Memisahkan kunci admin, guardian, dan operator.</li>
+  </ul>
+</header>
+
+### Enam pola inti
+
+<div class="table-wrap">
+  <table>
+    <caption>Pola, tujuan, dan biaya yang ditimbulkan.</caption>
+    <thead>
+      <tr><th scope="col">Pola</th><th scope="col">Menutup</th><th scope="col">Biaya</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Checks-effects-interactions</td><td>Reentrancy dan state setengah jadi.</td><td>Perlu disiplin di setiap fungsi, bukan satu tempat.</td></tr>
+      <tr><td>ReentrancyGuard</td><td>Panggilan ulang pada fungsi yang dijaga.</td><td>Gas tambahan dan tidak menutup fungsi lain.</td></tr>
+      <tr><td>Pull payment</td><td>External call di jalur utama.</td><td>Pengguna harus menarik dana dan bisa gagal.</td></tr>
+      <tr><td>Rate limit</td><td>Pengurasan cepat dalam satu blok.</td><td>Membatasi pengguna sah saat permintaan tinggi.</td></tr>
+      <tr><td>Pause dan circuit breaker</td><td>Kerugian berlanjut saat insiden.</td><td>Kunci terpusat dan risiko penyalahgunaan.</td></tr>
+      <tr><td>Timelock dan multisig</td><td>Perubahan parameter secara instan.</td><td>Respons darurat menjadi lebih lambat.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="code-block">
+  <div class="code-head"><span>Alur yang aman dan bisa diperiksa</span><button class="copy-btn" type="button" data-copy-target="code-11-safe">Salin</button></div>
+  <Snippet id="code-11-safe" lang="solidity" code={`function withdraw(uint256 assets) external nonReentrant whenNotPaused {
+      // Checks
+      require(assets > 0, "nol");
+      uint256 shares = previewWithdraw(assets);
+      require(balanceOf[msg.sender] >= shares, "share kurang");
+
+      // Effects
+      balanceOf[msg.sender] -= shares;
+      totalShares -= shares;
+      totalAssets -= assets;
+
+      // Interactions
+      (bool ok, ) = msg.sender.call{value: assets}("");
+      require(ok, "transfer gagal");
+
+      emit Withdraw(msg.sender, assets, shares);
+  }`} />
+</div>
+
+### Push atau pull
+
+Push payment mengirim dana langsung di fungsi. Ia nyaman, tetapi membuka external call dan bisa gagal jika penerima menolak ETH. Pull payment mencatat kewajiban dan membiarkan penerima menariknya. Untuk pembayaran massal, pull jauh lebih aman karena satu penerima yang bermasalah tidak menggagalkan seluruh proses.
+
+### Batas parameter adalah pertahanan
+
+Bug oracle tidak berbahaya jika protokol hanya mengizinkan kenaikan harga 2 persen per blok. Bug likuidasi tidak berbahaya jika bonus likuidasi dibatasi. Angka batas harus berasal dari model ancaman, bukan dari nilai yang "terlihat wajar". Setiap batas perlu alasan, test, dan jalur perubahan yang diawasi.
+
+<ul>
+  <li>Batas pinjaman per pengguna dan per blok.</li>
+  <li>Batas perubahan harga oracle per interval.</li>
+  <li>Batas biaya, bonus likuidasi, dan rasio kolateral.</li>
+  <li>Batas jumlah token yang bisa dicetak atau ditarik dalam satu periode.</li>
+</ul>
+
+<div class="warn">
+  <span class="note-label">Pause bukan pengganti desain</span>
+  <p>Pause menghentikan kerugian, tetapi juga menghentikan pengguna yang ingin keluar. Jika guardian bisa pause tanpa batas, ia memegang kekuatan yang setara dengan membekukan dana. Tulis aturan pause, durasi maksimum, dan siapa yang bisa membuka kembali.</p>
+</div>
+
+<div class="lab" id="lab-cei">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 09</p>
+    <h3>Susun urutan yang tidak memberi kesempatan kedua.</h3>
+    <p>Empat langkah di bawah harus dijalankan dalam urutan checks, effects, interactions. Geser dengan tombol naik dan turun, lalu periksa. Urutan yang salah tetap bisa berjalan, tetapi membuka reentrancy.</p>
+  </div>
+  <div class="lab-body">
+    <ul class="data-list" id="cei-list">
+      <li data-step="send"> <span class="row-main"><strong>Kirim ETH ke pemanggil</strong><span class="row-meta">Interaksi dengan kontrak luar</span></span> <span class="row-actions"> <button class="btn btn-small" type="button" data-move="up" aria-label="Naikkan langkah kirim ETH">Naik</button> <button class="btn btn-small" type="button" data-move="down" aria-label="Turunkan langkah kirim ETH">Turun</button> </span> </li>
+      <li data-step="check"> <span class="row-main"><strong>Periksa saldo share</strong><span class="row-meta">Checks, tolak jika tidak cukup</span></span> <span class="row-actions"> <button class="btn btn-small" type="button" data-move="up" aria-label="Naikkan langkah periksa saldo">Naik</button> <button class="btn btn-small" type="button" data-move="down" aria-label="Turunkan langkah periksa saldo">Turun</button> </span> </li>
+      <li data-step="effect"> <span class="row-main"><strong>Kurangi saldo dan total aset</strong><span class="row-meta">Effects, state diperbarui</span></span> <span class="row-actions"> <button class="btn btn-small" type="button" data-move="up" aria-label="Naikkan langkah kurangi saldo">Naik</button> <button class="btn btn-small" type="button" data-move="down" aria-label="Turunkan langkah kurangi saldo">Turun</button> </span> </li>
+      <li data-step="event"> <span class="row-main"><strong>Catat event Withdraw</strong><span class="row-meta">Jejak setelah state konsisten</span></span> <span class="row-actions"> <button class="btn btn-small" type="button" data-move="up" aria-label="Naikkan langkah catat event">Naik</button> <button class="btn btn-small" type="button" data-move="down" aria-label="Turunkan langkah catat event">Turun</button> </span> </li>
+    </ul>
+    <div class="lab-actions"> <button class="btn btn-primary" id="cei-check" type="button">Periksa urutan</button> <button class="btn btn-quiet" id="cei-reset" type="button">Acak ulang</button> </div>
+    <p class="status" id="cei-status" role="status" aria-live="polite">Belum diperiksa.</p>
+    <p class="lab-note">Event sebaiknya dicatat setelah state konsisten agar indexer tidak membaca state setengah jadi. Event sebelum external call bisa membuat sistem pemantauan melihat penarikan yang belum tentu berhasil.</p>
+  </div>
+</div>

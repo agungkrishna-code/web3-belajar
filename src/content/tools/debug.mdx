@@ -1,0 +1,177 @@
+---
+order: 21
+title: "Debugging transaksi"
+group: "Debug dan produksi"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 19<span class="chapter-type">DEBUG</span></p>
+  <h2>Debugging adalah membaca jejak, bukan menebak.</h2>
+  <p class="chapter-lead">Transaksi yang gagal sudah memberi bukti: call mana yang berjalan, argumen apa yang masuk, dan di titik mana eksekusi berhenti. Tugasmu adalah membaca bukti itu sebelum mengubah kode.</p>
+  <ul class="goals">
+    <li>Membaca trace Forge dan Remix dengan urutan yang benar.</li>
+    <li>Memakai console.log, label, dan breakpoint.</li>
+    <li>Membedakan revert, out of gas, nonce, dan masalah RPC.</li>
+    <li>Mengubah temuan menjadi test regresi.</li>
+  </ul>
+</header>
+
+### Lima langkah yang selalu sama
+
+<ol class="steps">
+  <li>
+    <strong>Reproduksi</strong>
+    <p>Jalankan test yang gagal atau transaksi yang sama. Catat input, alamat, blok, dan versi. Tanpa reproduksi, perbaikan hanya tebakan.</p>
+  </li>
+  <li>
+    <strong>Isolasi</strong>
+    <p>Kurangi kontrak dan panggilan sampai kasus terkecil. Matikan test lain dengan `--match-test`. Ganti nilai acak dengan nilai tetap.</p>
+  </li>
+  <li>
+    <strong>Baca trace</strong>
+    <p>Lihat urutan call, gas, dan revert. Temukan frame terdalam yang gagal, lalu telusuri nilai yang masuk ke sana.</p>
+  </li>
+  <li>
+    <strong>Perbaiki penyebab</strong>
+    <p>Jangan menambal gejala. Kalau saldo salah, cari baris yang mengubah saldo. Kalau revert karena akses, periksa siapa yang seharusnya memanggil.</p>
+  </li>
+  <li>
+    <strong>Kunci dengan test</strong>
+    <p>Tambahkan test yang gagal sebelum perbaikan dan lulus sesudahnya. Ini mencegah bug yang sama kembali.</p>
+  </li>
+</ol>
+
+### Membaca trace Forge
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-19-trace">Salin</button></div>
+  <Snippet id="code-19-trace" lang="bash" code={`# trace untuk test yang gagal
+  forge test -vvv
+
+  # trace semua test, termasuk setup
+  forge test -vvvv
+
+  # trace dengan perubahan storage
+  forge test -vvvvv
+
+  # debug satu test secara interaktif
+  forge test --debug --match-test test_Withdraw
+
+  # debug script deploy
+  forge script script/DeployMiniVault.s.sol --debug`} />
+</div>
+
+Pada output trace, setiap baris menunjukkan call, alamat, fungsi, gas, dan hasil. Indentasi menunjukkan kedalaman. Cari baris dengan `revert` atau `[Revert]`, lalu lihat call induknya. Kadang revert terjadi di library atau kontrak lain, bukan di kontrak yang kamu tulis.
+
+<div class="term">
+  <div class="term-head"><span>forge test -vvv</span><span>contoh bentuk trace</span></div>
+  <pre>{"[84,231] VaultTest::test_Withdraw()\n  [45,102] MiniVault::withdraw(1.0 ETH)\n    [2,431] MiniVault::balanceOf(alice) [staticcall]\n    [9,004] Penyerang::receive() [call]\n      [3,221] MiniVault::withdraw(1.0 ETH)\n        [Revert] ReentrancyGuardReentrantCall()\n    [Revert]"}</pre>
+</div>
+
+Contoh di atas adalah ilustrasi bentuk, bukan output proyek tertentu. Revert terdalam ada di pemanggilan ulang `withdraw`, bukan di fungsi pertama. Guard menolak reentry sebelum state kedua kali diubah. Tanpa trace, kamu mungkin hanya melihat "transaksi gagal" dan menebak.
+
+### Console.log dan label
+
+<div class="code-block">
+  <div class="code-head"><span>test/Debug.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-19-log">Salin</button></div>
+  <Snippet id="code-19-log" lang="solidity" code={`import {console} from "forge-std/console.sol";
+
+  function test_DebugWithdraw() public {
+      console.log("saldo alice sebelum:", vault.balanceOf(alice));
+      console.log("total sebelum:", vault.totalDeposits());
+
+      vm.prank(alice);
+      vault.withdraw(1 ether);
+
+      console.log("saldo alice sesudah:", vault.balanceOf(alice));
+      console.log("total sesudah:", vault.totalDeposits());
+  }
+
+  function setUp() public {
+      vault = new MiniVault();
+      vm.label(address(vault), "MiniVault");
+      vm.label(alice, "alice");
+  }`} />
+</div>
+
+Log muncul dengan `-vv` atau lebih tinggi. Label membuat trace menampilkan nama, bukan alamat panjang. Jangan meninggalkan log di test yang sudah stabil kecuali ia menjelaskan skenario rumit; log yang terlalu banyak membuat output sulit dibaca.
+
+### Penyebab kegagalan yang sering tertukar
+
+<div class="table-wrap">
+  <table>
+    <caption>Gejala di terminal atau explorer dan arah pemeriksaan.</caption>
+    <thead>
+      <tr><th scope="col">Gejala</th><th scope="col">Kemungkinan penyebab</th><th scope="col">Periksa</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`execution reverted` tanpa alasan</td><td>Custom error atau revert di kontrak lain</td><td>Trace, selector error, dan kontrak yang dipanggil.</td></tr>
+      <tr><td>`out of gas`</td><td>Gas limit terlalu kecil atau loop tak terbatas</td><td>Estimasi gas, ukuran loop, dan storage write.</td></tr>
+      <tr><td>`nonce too low`</td><td>Transaksi dengan nonce lama sudah digantikan</td><td>Nonce akun dan transaksi yang masih pending.</td></tr>
+      <tr><td>`replacement transaction underpriced`</td><td>Transaksi pengganti memakai gas price terlalu rendah</td><td>Gas price dan transaksi pending.</td></tr>
+      <tr><td>`insufficient funds`</td><td>Saldo tidak cukup untuk value + gas</td><td>Saldo akun dan chain yang dipilih.</td></tr>
+      <tr><td>`invalid opcode`</td><td>Kode tidak kompatibel atau state rusak</td><td>Compiler, EVM version, dan target chain.</td></tr>
+      <tr><td>RPC timeout</td><td>Provider lambat atau rate limit</td><td>Ganti RPC, kurangi request, atau coba ulang.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Debug transaksi yang sudah terjadi
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-19-cast">Salin</button></div>
+  <Snippet id="code-19-cast" lang="bash" code={`# jalankan ulang transaksi dan cetak trace
+  cast run 0xHash --rpc-url "$MAINNET_RPC_URL"
+
+  # buka debugger interaktif
+  cast run 0xHash --rpc-url "$MAINNET_RPC_URL" --debug
+
+  # trace panggilan tanpa mengirim transaksi
+  cast call 0xKontrak "withdraw(uint256)" 1ether \\
+    --from 0xUser --trace --rpc-url "$RPC_URL"`} />
+</div>
+
+`cast run` membutuhkan node yang bisa mengakses state pada blok transaksi. Untuk transaksi lama, provider harus mendukung arsip. Jika tidak, coba `cast run --quick` atau gunakan provider lain. Jangan mengandalkan replay untuk transaksi yang bergantung pada state yang sudah tidak tersedia.
+
+### Debugger Remix
+
+Untuk transaksi di Remix, klik Debug di terminal. Gunakan call trace untuk memilih frame, lalu lihat State &amp; Locals. Pasang breakpoint di editor dan langkah maju sampai nilai berubah. Debugger Remix sangat membantu untuk memahami opcode, tetapi untuk test otomatis dan CI, trace Forge lebih praktis.
+
+<div class="lab" id="lab-trace">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 13</p>
+    <h3>Baca trace, temukan frame yang gagal.</h3>
+    <p>Klik setiap baris trace untuk melihat detail. Lalu pilih penyebab kegagalan yang paling tepat. Perhatikan kedalaman call, bukan hanya baris terakhir.</p>
+  </div>
+  <div class="lab-body">
+    <ul class="trace-list" id="trace-list" role="list" aria-label="Trace transaksi">
+      <li><button class="trace-row" type="button" data-trace="0" style="--indent:10px" aria-pressed="true"><span>VaultTest::test&#95;Withdraw()</span> <span class="tr-gas">&#91;84,231&#93;</span></button></li>
+      <li><button class="trace-row" type="button" data-trace="1" style="--indent:25px"><span>MiniVault::withdraw(1.0 ETH)</span> <span class="tr-gas">&#91;45,102&#93;</span></button></li>
+      <li><button class="trace-row" type="button" data-trace="2" style="--indent:40px"><span>MiniVault::balanceOf(alice)</span> <span class="tr-gas">&#91;2,431&#93; staticcall</span></button></li>
+      <li><button class="trace-row" type="button" data-trace="3" style="--indent:40px"><span>Penyerang::receive()</span> <span class="tr-gas">&#91;9,004&#93; call</span></button></li>
+      <li><button class="trace-row" type="button" data-trace="4" style="--indent:55px"><span class="tr-bad">MiniVault::withdraw(1.0 ETH)</span> <span class="tr-gas">&#91;3,221&#93;</span></button></li>
+      <li><button class="trace-row" type="button" data-trace="5" style="--indent:70px"><span class="tr-bad">&#91;Revert&#93; ReentrancyGuardReentrantCall()</span></button></li>
+    </ul>
+    <div class="trace-detail" id="trace-detail" aria-live="polite">Pilih satu baris trace.</div>
+    <div class="field"> <label for="trace-cause">Di mana akar kegagalannya?</label> <select id="trace-cause"> <option value="">Pilih jawaban</option> <option value="guard">Pemanggilan ulang ditolak ReentrancyGuard</option> <option value="balance">balanceOf mengembalikan nilai salah</option> <option value="gas">Test kehabisan gas sebelum withdraw</option> </select> </div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="trace-check" type="button">Periksa jawaban</button> </div>
+    <p class="status" id="trace-status" role="status" aria-live="polite">Belum ada jawaban.</p>
+  </div>
+</div>
+
+<aside class="note">
+  <span class="note-label">Inti bab</span>
+  <p>Reproduksi, isolasi, baca trace, perbaiki penyebab, lalu tulis test regresi. Trace menunjukkan urutan dan kedalaman call. Jangan berhenti pada pesan "execution reverted"; cari frame terdalam yang gagal dan nilai yang masuk ke sana.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Buat test yang sengaja gagal dengan `assertEq` yang salah. Jalankan `-vvv`, lalu jelaskan perbedaan antara baris assertion, panggilan kontrak, dan revert. Setelah itu, perbaiki assertion dan jalankan ulang.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Assertion gagal bukan berarti kontrak revert. Foundry menandai test gagal dan menunjukkan nilai yang dibandingkan. Revert berasal dari EVM saat panggilan gagal. Membedakan keduanya mencegah kamu mengubah kontrak padahal test-nya yang salah.</p>
+  </details>
+</div>

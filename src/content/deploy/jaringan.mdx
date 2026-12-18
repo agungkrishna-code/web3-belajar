@@ -1,0 +1,137 @@
+---
+order: 4
+title: "Jaringan dan Sepolia"
+group: "Persiapan jaringan"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 02<span class="chapter-type">FONDASI</span></p>
+  <h2>Sepolia adalah pelabuhan latihan, bukan mainnet versi murah.</h2>
+  <p class="chapter-lead">Sepolia adalah testnet publik yang direkomendasikan ethereum.org untuk pengembangan aplikasi. Ia memakai aturan EVM yang sama, punya explorer publik, dan bisa dihubungkan ke wallet seperti mainnet. Yang berbeda adalah nilai dananya, validatornya, dan umur jaringannya.</p>
+  <ul class="goals">
+    <li>Menempatkan mainnet, Sepolia, Hoodi, L2 testnet, dan Anvil pada peta yang jelas.</li>
+    <li>Menghafal fakta jaringan yang dibutuhkan wallet dan frontend.</li>
+    <li>Menjelaskan fungsi chain ID dan akibat salah jaringan.</li>
+    <li>Memahami bahwa testnet bisa berubah, direset, atau dipensiunkan.</li>
+  </ul>
+</header>
+
+### Peta jaringan yang perlu kamu kenal
+
+<div class="table-wrap">
+  <table>
+    <caption>Jaringan Ethereum dan perannya, per November 2026.</caption>
+    <thead>
+      <tr><th scope="col">Jaringan</th><th scope="col">Chain ID</th><th scope="col">Dipakai untuk</th><th scope="col">Catatan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Ethereum Mainnet</td><td>`1`</td><td>Aplikasi dan dana nyata</td><td>Kesalahan berbiaya uang sungguhan.</td></tr>
+      <tr><td>Sepolia</td><td>`11155111`</td><td>Pengembangan aplikasi dan kontrak</td><td>Rekomendasi default untuk dApp.</td></tr>
+      <tr><td>Hoodi</td><td>`560048`</td><td>Pengujian validator dan upgrade protokol</td><td>Bukan tempat utama untuk dApp biasa.</td></tr>
+      <tr><td>L2 testnet, misalnya Arbitrum Sepolia</td><td>`421614`</td><td>Menguji aplikasi di rollup</td><td>Alamat kontrak dan RPC berbeda dari Sepolia.</td></tr>
+      <tr><td>Anvil</td><td>`31337`</td><td>Iterasi lokal</td><td>Hanya ada di komputermu.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Sejak September 2025, [dokumentasi jaringan Ethereum](https://ethereum.org/en/developers/docs/networks/) menandai Holesky sebagai jaringan usang. Kalau kamu menemukan tutorial lama yang menyuruh memakai Holesky untuk aplikasi, tutorial itu sudah kedaluwarsa. Ini contoh nyata bahwa testnet punya umur. Jangan menyimpan satu-satunya salinan alamat dan konfigurasi di kepala.
+
+### Fakta Sepolia yang dibutuhkan wallet
+
+<div class="grid-2">
+  <div>
+    <h4>Identitas jaringan</h4>
+    <ul>
+      <li>Nama: Sepolia</li>
+      <li>Chain ID: `11155111`</li>
+      <li>Mata uang: SepoliaETH</li>
+      <li>Explorer: `https://sepolia.etherscan.io`</li>
+      <li>Faucet: Alchemy, Google Cloud, Infura, QuickNode, dan lainnya</li>
+    </ul>
+  </div>
+  <div>
+    <h4>Perilaku jaringan</h4>
+    <ul>
+      <li>EVM yang sama dengan mainnet, dengan aturan fork yang mengikuti pengembangan.</li>
+      <li>Blok baru sekitar 12 detik.</li>
+      <li>Validator dikelola tim client dan pengujian, bukan pasar terbuka.</li>
+      <li>Test ETH tidak bernilai uang dan tidak bisa ditukar ke mainnet.</li>
+    </ul>
+  </div>
+</div>
+
+Angka blok dan waktu bisa bergeser. Yang penting untuk frontend adalah chain ID dan alamat RPC. Yang penting untuk manusia adalah explorer dan faucet. Jangan menaruh asumsi waktu di kode; tunggu receipt, bukan `sleep(12)`.
+
+### Chain ID bukan hiasan
+
+Chain ID masuk ke proses tanda tangan transaksi. Ia mencegah transaksi yang ditandatangani untuk satu chain diputar ulang di chain lain. Wallet juga memakainya untuk memastikan kamu sedang berada di jaringan yang benar. Kalau frontend mengirim transaksi saat wallet berada di mainnet, transaksi itu bisa gagal karena kontrak tidak ada, atau lebih buruk, memanggil alamat lain yang kebetulan sama.
+
+<div class="code-block">
+  <div class="code-head"><span>Menambahkan Sepolia ke wallet</span><button class="copy-btn" type="button" data-copy-target="code-02-add">Salin</button></div>
+  <Snippet id="code-02-add" lang="json" code={`{
+    "method": "wallet_addEthereumChain",
+    "params": [{
+      "chainId": "0xaa36a7",
+      "chainName": "Sepolia",
+      "nativeCurrency": {
+        "name": "Sepolia Ether",
+        "symbol": "ETH",
+        "decimals": 18
+      },
+      "rpcUrls": ["https://rpc.sepolia.example"],
+      "blockExplorerUrls": ["https://sepolia.etherscan.io"]
+    }]
+  }`} />
+</div>
+
+`0xaa36a7` adalah 11155111 dalam heksadesimal. Jangan menulis chain ID sebagai string desimal di field yang meminta hex. Ini kesalahan kecil yang membuat wallet menolak permintaan.
+
+<div class="note">
+  <span class="note-label">RPC di wallet bukan RPC di aplikasi</span>
+  <p>Wallet dan frontend bisa memakai endpoint berbeda. Keduanya harus menunjuk chain yang sama. Kalau wallet memakai RPC publik yang lambat, transaksi bisa terlihat pending lebih lama walau chain baik-baik saja. Bandingkan chain ID sebelum menyalahkan kontrak.</p>
+</div>
+
+### Testnet bisa berubah
+
+Sepolia saat ini stabil untuk pengembangan aplikasi, tetapi tidak ada janji bahwa ia akan ada selamanya. Testnet bisa direset, dihentikan, atau diganti. Karena itu, simpan alamat deploy per chain di repositori dan jangan menulis alamat kontrak sebagai konstanta tunggal tanpa chain ID. Frontend yang baik menolak berjalan di chain yang tidak dikenal.
+
+<div class="warn">
+  <span class="note-label">Jangan membeli test ETH</span>
+  <p>Test ETH tidak punya nilai uang. Kalau ada yang menjualnya, itu bukan kebutuhan teknis. Faucet resmi cukup untuk latihan. Jangan pernah memberikan seed phrase atau private key ke situs faucet, server, atau orang yang menjanjikan saldo.</p>
+</div>
+
+<div class="lab" id="lab-jaringan">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 01</p>
+    <h3>Pilih jaringan untuk setiap pekerjaan.</h3>
+    <p>Setiap kartu menggambarkan satu kebutuhan. Pilih jaringan yang paling tepat, lalu periksa. Tidak ada jawaban yang benar untuk semua kebutuhan.</p>
+  </div>
+  <div class="lab-body">
+    <div class="stack-task" data-pick="cepat" data-answer="anvil">
+      <p><strong>Menguji perubahan kontrak berulang tanpa biaya dan tanpa internet</strong><small>Kamu ingin blok langsung dibuat dan state bisa direset.</small></p>
+      <select aria-label="Jaringan untuk iterasi lokal"> <option value="">Pilih jaringan</option> <option value="mainnet">Ethereum Mainnet</option> <option value="sepolia">Sepolia</option> <option value="hoodi">Hoodi</option> <option value="anvil">Anvil</option> <option value="l2">Arbitrum Sepolia</option> </select>
+    </div>
+    <div class="stack-task" data-pick="dapp" data-answer="sepolia">
+      <p><strong>Menjalankan dApp di testnet publik yang direkomendasikan untuk aplikasi</strong><small>Kamu butuh explorer publik, faucet, dan alamat yang bisa dibuka orang lain.</small></p>
+      <select aria-label="Jaringan untuk dApp publik"> <option value="">Pilih jaringan</option> <option value="mainnet">Ethereum Mainnet</option> <option value="sepolia">Sepolia</option> <option value="hoodi">Hoodi</option> <option value="anvil">Anvil</option> <option value="l2">Arbitrum Sepolia</option> </select>
+    </div>
+    <div class="stack-task" data-pick="validator" data-answer="hoodi">
+      <p><strong>Menguji validator dan upgrade protokol sebelum mainnet</strong><small>Fokusnya pada perilaku konsensus, bukan pada dApp pengguna.</small></p>
+      <select aria-label="Jaringan untuk pengujian validator"> <option value="">Pilih jaringan</option> <option value="mainnet">Ethereum Mainnet</option> <option value="sepolia">Sepolia</option> <option value="hoodi">Hoodi</option> <option value="anvil">Anvil</option> <option value="l2">Arbitrum Sepolia</option> </select>
+    </div>
+    <div class="stack-task" data-pick="rollup" data-answer="l2">
+      <p><strong>Menguji dApp di rollup yang mengikuti Sepolia</strong><small>Kamu ingin memastikan konfigurasi chain L2 dan biaya yang berbeda.</small></p>
+      <select aria-label="Jaringan untuk pengujian rollup"> <option value="">Pilih jaringan</option> <option value="mainnet">Ethereum Mainnet</option> <option value="sepolia">Sepolia</option> <option value="hoodi">Hoodi</option> <option value="anvil">Anvil</option> <option value="l2">Arbitrum Sepolia</option> </select>
+    </div>
+    <div class="stack-task" data-pick="uang" data-answer="mainnet">
+      <p><strong>Menerima pembayaran pengguna dengan uang sungguhan</strong><small>Ini bukan latihan. Kesalahan berarti kerugian nyata.</small></p>
+      <select aria-label="Jaringan untuk dana nyata"> <option value="">Pilih jaringan</option> <option value="mainnet">Ethereum Mainnet</option> <option value="sepolia">Sepolia</option> <option value="hoodi">Hoodi</option> <option value="anvil">Anvil</option> <option value="l2">Arbitrum Sepolia</option> </select>
+    </div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="network-check" type="button">Periksa pilihan</button> <button class="btn btn-quiet" id="network-reset" type="button">Ulangi</button> </div>
+    <p class="status" id="network-status" role="status" aria-live="polite">Belum ada pilihan.</p>
+    <p class="lab-note">Jawaban yang benar bukan peringkat kualitas jaringan. Mainnet memang tepat untuk uang sungguhan, tetapi salah total untuk latihan. Konteks menentukan pilihan.</p>
+  </div>
+</div>

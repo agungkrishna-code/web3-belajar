@@ -1,0 +1,157 @@
+---
+order: 15
+title: "Generics dan utility"
+group: "TypeScript"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 13<span class="chapter-type">TIPE</span></p>
+  <h2>Generic adalah cara menulis tipe yang mengikuti data, bukan menebaknya.</h2>
+  <p class="chapter-lead">Fungsi yang mengembalikan bentuk sama dengan inputnya tidak perlu ditulis ulang untuk setiap tipe. Generic membuat hubungan itu eksplisit. Utility type di TypeScript memakai ide yang sama untuk membentuk tipe baru dari tipe yang sudah ada.</p>
+  <ul class="goals">
+    <li>Menulis generic function dengan constraint yang berguna.</li>
+    <li>Memakai `keyof` dan indexed access type.</li>
+    <li>Memilih `Pick`, `Omit`, `Partial`, `Record`, dan `Readonly`.</li>
+    <li>Menjaga discriminated union tetap exhaustive.</li>
+  </ul>
+</header>
+
+### Generic function
+
+<div class="code-block">
+  <div class="code-head"><span>generic.ts</span><button class="copy-btn" type="button" data-copy-target="code-13-generic">Salin</button></div>
+  <Snippet id="code-13-generic" lang="ts" code={`function first<T>(items: T[]): T | undefined {
+    return items[0];
+  }
+
+  const firstToken = first([{ symbol: "ETH" }, { symbol: "USDC" }]);
+  // { symbol: string } | undefined
+
+  function pluck<T, K extends keyof T>(items: T[], key: K): T[K][] {
+    return items.map((item) => item[key]);
+  }
+
+  const symbols = pluck([{ symbol: "ETH", decimals: 18 }], "symbol");
+  // string[]
+
+  // Constraint memastikan properti yang dipakai selalu ada
+  function totalSupply<T extends { supplyWei: bigint }>(tokens: T[]): bigint {
+    return tokens.reduce((sum, token) => sum + token.supplyWei, 0n);
+  }`} />
+</div>
+
+`K extends keyof T` berarti kunci yang dipilih harus benar-benar ada di `T`. Pemanggilan `pluck(tokens, "symbols")` akan ditolak compiler. Ini contoh pemeriksaan yang mencegah typo sebelum runtime.
+
+### Utility type
+
+<div class="table-wrap">
+  <table>
+    <caption>Utility yang paling sering dipakai di aplikasi.</caption>
+    <thead>
+      <tr><th scope="col">Utility</th><th scope="col">Hasil</th><th scope="col">Contoh</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`Partial<T>`</td><td>Semua properti opsional</td><td>Form edit yang belum lengkap</td></tr>
+      <tr><td>`Required<T>`</td><td>Semua properti wajib</td><td>Setelah validasi form</td></tr>
+      <tr><td>`Pick<T, K>`</td><td>Hanya kunci terpilih</td><td>Tampilan ringkas token</td></tr>
+      <tr><td>`Omit<T, K>`</td><td>Semua kecuali kunci terpilih</td><td>Menyembunyikan field internal</td></tr>
+      <tr><td>`Readonly<T>`</td><td>Semua properti readonly</td><td>Data yang tidak boleh diubah</td></tr>
+      <tr><td>`Record<K, V>`</td><td>Object dengan kunci K dan nilai V</td><td>Map chain ke konfigurasi</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="lab" id="lab-utility">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 11</p>
+    <h3>Bentuk tipe baru dari interface Token.</h3>
+    <p>Pilih mode, field, dan pembungkus. Output di kanan adalah tipe TypeScript yang akan dihasilkan. Perhatikan bahwa `Pick` memilih field, sedangkan `Omit` membuang field.</p>
+  </div>
+  <div class="lab-body">
+    <div class="utility-layout">
+      <div>
+        <div class="field"> <label for="util-mode">Mode</label> <select id="util-mode"> <option value="none">Token (tanpa utility)</option> <option value="pick">Pick (pilih field)</option> <option value="omit">Omit (buang field)</option> </select> </div>
+        <p class="field-label">Field yang dipilih atau dibuang</p>
+        <ul class="utility-fields" id="util-fields">
+          <li><label><input type="checkbox" value="id" checked="" /> id</label></li>
+          <li><label><input type="checkbox" value="name" checked="" /> name</label></li>
+          <li><label><input type="checkbox" value="symbol" checked="" /> symbol</label></li>
+          <li><label><input type="checkbox" value="decimals" checked="" /> decimals</label></li>
+          <li><label><input type="checkbox" value="supplyWei" checked="" /> supplyWei</label></li>
+        </ul>
+        <div class="utility-toggles"> <label><input type="checkbox" id="util-partial" /> Partial</label> <label><input type="checkbox" id="util-readonly" /> Readonly</label> <label><input type="checkbox" id="util-record" /> Record chain</label> </div>
+      </div>
+      <pre class="utility-type" id="util-output" aria-live="polite">{""}</pre>
+    </div>
+    <aside class="note">
+      <span class="note-label">Yang diamati</span>
+      <p>`Pick` dan `Omit` tidak mengubah data saat runtime. Keduanya hanya membentuk tipe untuk compiler. Kalau API tetap mengirim field yang tidak diinginkan, kamu masih perlu menghapusnya saat serialisasi.</p>
+    </aside>
+  </div>
+</div>
+
+### Discriminated union yang exhaustive
+
+<div class="code-block">
+  <div class="code-head"><span>exhaustive.ts</span><button class="copy-btn" type="button" data-copy-target="code-13-exhaustive">Salin</button></div>
+  <Snippet id="code-13-exhaustive" lang="ts" code={`type Payment =
+    | { kind: "native"; amountWei: bigint }
+    | { kind: "token"; amountWei: bigint; token: \`0x\${string}\` };
+
+  function assertNever(value: never): never {
+    throw new Error(\`cabang tidak ditangani: \${JSON.stringify(value)}\`);
+  }
+
+  function label(payment: Payment): string {
+    switch (payment.kind) {
+      case "native":
+        return "ETH";
+      case "token":
+        return payment.token;
+      default:
+        return assertNever(payment);
+    }
+  }`} />
+</div>
+
+Jika nanti kamu menambah `{ kind: "credit" }`, compiler akan menolak `assertNever(payment)` karena `payment` masih mungkin berupa credit. Itu pengingat otomatis, bukan bug.
+
+### satisfies dan as const
+
+`as const` membuat nilai menjadi readonly dan literal. `satisfies` memeriksa bahwa nilai cocok dengan tipe tanpa melebarkan tipenya. Ini berguna untuk konfigurasi yang harus valid sekaligus mempertahankan kunci literal.
+
+<div class="code-block">
+  <div class="code-head"><span>config.ts</span><button class="copy-btn" type="button" data-copy-target="code-13-satisfies">Salin</button></div>
+  <Snippet id="code-13-satisfies" lang="ts" code={`type ChainConfig = {
+    id: number;
+    name: string;
+    currency: string;
+  };
+
+  const chains = {
+    sepolia: { id: 11155111, name: "Sepolia", currency: "ETH" },
+    anvil: { id: 31337, name: "Anvil", currency: "ETH" }
+  } as const satisfies Record<string, ChainConfig>;
+
+  type ChainName = keyof typeof chains;
+  // "sepolia" | "anvil"
+
+  chains.sepolia.id; // 11155111, bukan number`} />
+</div>
+
+<aside class="warn">
+  <span class="note-label">Generic bukan hiasan</span>
+  <p>Kalau generic tidak menghubungkan dua tipe, mungkin kamu tidak membutuhkannya. `function log<T>(value: T): void` tidak lebih berguna dari `function log(value: unknown): void`. Gunakan generic saat hubungan antar parameter dan hasilnya penting.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Buat tipe `TokenSummary` yang hanya berisi `symbol` dan `supplyWei`, semua properti readonly, dan `supplyWei` opsional. Tulis dengan utility type.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>`type TokenSummary = Readonly<Pick<Token, "symbol" | "supplyWei">>` membuat keduanya readonly, tetapi belum opsional. Untuk membuat `supplyWei` opsional saja, gunakan `Readonly<Pick<Token, "symbol"> & { supplyWei?: bigint }>` atau `Readonly<Pick<Token, "symbol">> & { readonly supplyWei?: bigint }`.</p>
+  </details>
+</div>

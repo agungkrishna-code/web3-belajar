@@ -1,0 +1,222 @@
+[
+  {
+    "q": "Data apa yang bertahan setelah transaksi selesai?",
+    "options": [
+      "memory",
+      "storage",
+      "calldata",
+      "stack"
+    ],
+    "answer": 1,
+    "explain": "Storage adalah penyimpanan persisten kontrak. Memory dan stack hilang setelah eksekusi, calldata hanya ada selama panggilan."
+  },
+  {
+    "q": "Apa yang tidak bisa dilakukan pada mapping?",
+    "options": [
+      "Menyimpan struct",
+      "Memakai address sebagai key",
+      "Mengiterasi semua key",
+      "Membuat mapping bersarang"
+    ],
+    "answer": 2,
+    "explain": "Mapping tidak menyimpan daftar key, sehingga tidak bisa diiterasi atau dihitung length-nya. Simpan array key terpisah jika butuh enumerasi."
+  },
+  {
+    "q": "Simbol _ di dalam modifier menandai?",
+    "options": [
+      "Akhir fungsi",
+      "Tempat badan fungsi disisipkan",
+      "Error handler",
+      "Return value"
+    ],
+    "answer": 1,
+    "explain": "Kode sebelum _ berjalan sebelum fungsi, kode setelah _ berjalan setelah fungsi. _ adalah titik sisip badan fungsi."
+  },
+  {
+    "q": "Apa yang terjadi jika ETH dikirim ke fungsi nonpayable?",
+    "options": [
+      "ETH disimpan otomatis",
+      "Transaksi revert",
+      "ETH dikembalikan sebagian",
+      "Fungsi tetap jalan tanpa ETH"
+    ],
+    "answer": 1,
+    "explain": "Fungsi tanpa payable menolak msg.value lebih dari nol dan transaksi revert. Gunakan payable, receive, atau fallback payable untuk menerima ETH."
+  },
+  {
+    "q": "receive() dipanggil ketika?",
+    "options": [
+      "Ada calldata apa pun",
+      "Calldata kosong, biasanya dengan ETH",
+      "Hanya saat fungsi tidak ditemukan",
+      "Setiap kali kontrak dipanggil"
+    ],
+    "answer": 1,
+    "explain": "receive khusus untuk panggilan tanpa calldata, biasanya transfer ETH. Fallback menangani calldata tak dikenal."
+  },
+  {
+    "q": "transferFrom pada ERC-20 membutuhkan apa selain saldo?",
+    "options": [
+      "Signature pemilik setiap kali",
+      "Allowance dari pemilik ke spender",
+      "NFT sebagai jaminan",
+      "Gas dua kali lipat"
+    ],
+    "answer": 1,
+    "explain": "Spender harus punya allowance dari pemilik. Jika bukan max, allowance dikurangi sebesar nilai transfer."
+  },
+  {
+    "q": "Fungsi mana yang memberi tahu pemilik sebuah NFT?",
+    "options": [
+      "balanceOf",
+      "ownerOf",
+      "tokenURI",
+      "getApproved"
+    ],
+    "answer": 1,
+    "explain": "ownerOf(tokenId) mengembalikan pemilik token tertentu. balanceOf menghitung jumlah token yang dimiliki satu alamat."
+  },
+  {
+    "q": "Keunggulan utama ERC-1155 dibanding ERC-721 untuk banyak jenis item adalah?",
+    "options": [
+      "Tidak butuh gas",
+      "Transfer dan mint batch",
+      "Tidak butuh metadata",
+      "Otomatis kompatibel dengan semua marketplace"
+    ],
+    "answer": 1,
+    "explain": "ERC-1155 mendukung banyak id dalam satu kontrak dan operasi batch, sehingga menghemat gas. Dukungan marketplace tidak otomatis lebih luas."
+  },
+  {
+    "q": "Pada OpenZeppelin v5, constructor Ownable membutuhkan?",
+    "options": [
+      "Tidak ada argumen",
+      "Alamat owner awal",
+      "Nama token",
+      "Alamat implementation"
+    ],
+    "answer": 1,
+    "explain": "Ownable(address initialOwner) mewajibkan alamat awal. Ini berbeda dari v4 dan sering membuat kode lama gagal compile."
+  },
+  {
+    "q": "Keuntungan custom error dibanding string revert adalah?",
+    "options": [
+      "Bisa dibaca manusia tanpa decoder",
+      "Lebih murah dan bisa membawa data terstruktur",
+      "Otomatis tersimpan di storage",
+      "Tidak membatalkan state"
+    ],
+    "answer": 1,
+    "explain": "Custom error menghemat data dan gas serta bisa membawa argumen. Ia tetap membatalkan state seperti revert lainnya."
+  },
+  {
+    "q": "Urutan yang benar untuk mencegah reentrancy adalah?",
+    "options": [
+      "Interaction, checks, effects",
+      "Effects, checks, interaction",
+      "Checks, effects, interaction",
+      "Checks, interaction, effects"
+    ],
+    "answer": 2,
+    "explain": "Validasi dulu, perbarui state, baru panggil eksternal atau kirim ETH. Ini pola checks-effects-interactions."
+  },
+  {
+    "q": "uint8(300) menghasilkan?",
+    "options": [
+      "300",
+      "44",
+      "255",
+      "Revert"
+    ],
+    "answer": 1,
+    "explain": "Konversi ke uint8 memotong bit atas: 300 modulo 256 = 44. Ini tidak otomatis revert, karena itu berbahaya."
+  },
+  {
+    "q": "Kenapa calldata lebih murah daripada memory untuk parameter external?",
+    "options": [
+      "Karena calldata tidak disalin ke memory",
+      "Karena calldata tidak bisa dibaca",
+      "Karena calldata disimpan permanen",
+      "Karena calldata memakai storage"
+    ],
+    "answer": 0,
+    "explain": "Parameter calldata dibaca langsung dari data panggilan. Memory memerlukan salinan, yang menambah biaya."
+  },
+  {
+    "q": "Berapa maksimum parameter indexed pada event biasa?",
+    "options": [
+      "1",
+      "2",
+      "3",
+      "Tak terbatas"
+    ],
+    "answer": 2,
+    "explain": "Maksimal tiga parameter indexed pada event biasa. Parameter indexed membantu filter, tetapi nilai string atau array disimpan sebagai hash."
+  },
+  {
+    "q": "Interface Solidity memiliki ciri?",
+    "options": [
+      "Boleh punya state variable",
+      "Semua fungsi external dan tanpa implementasi",
+      "Harus punya constructor",
+      "Tidak bisa diwarisi"
+    ],
+    "answer": 1,
+    "explain": "Interface tidak punya state, constructor, atau implementasi. Fungsinya dideklarasikan external dan dipakai untuk berkomunikasi dengan kontrak lain."
+  },
+  {
+    "q": "Untuk mengirim ETH dari kontrak, mengapa call lebih disarankan daripada transfer?",
+    "options": [
+      "Karena call meneruskan gas dan mengembalikan status",
+      "Karena call tidak bisa gagal",
+      "Karena transfer sudah dihapus",
+      "Karena call otomatis menghitung gas"
+    ],
+    "answer": 0,
+    "explain": "call meneruskan sisa gas sehingga penerima kontrak yang butuh lebih dari 2300 gas tetap bisa menerima. call mengembalikan status keberhasilan yang harus kamu periksa. transfer membatasi gas dan bisa membuat dana tidak bisa ditarik oleh kontrak penerima."
+  },
+  {
+    "q": "Mengapa tx.origin tidak aman untuk otorisasi?",
+    "options": [
+      "Karena nilainya selalu nol",
+      "Karena bisa dieksploitasi lewat kontrak perantara",
+      "Karena hanya berlaku di testnet",
+      "Karena tidak bisa dibaca"
+    ],
+    "answer": 1,
+    "explain": "tx.origin adalah EOA pemula transaksi. Kontrak penyerang yang dipanggil pengguna bisa meneruskan panggilan dan tetap lolos pengecekan. Gunakan msg.sender."
+  },
+  {
+    "q": "delegatecall menjalankan kode kontrak lain dengan?",
+    "options": [
+      "Storage kontrak lain",
+      "Storage kontrak pemanggil",
+      "Memory baru tanpa storage",
+      "Salinan kode di memory"
+    ],
+    "answer": 1,
+    "explain": "Delegatecall menjalankan kode target di konteks pemanggil: msg.sender dan storage tetap milik pemanggil. Ini dasar proxy, tetapi berisiko jika layout storage tidak cocok."
+  },
+  {
+    "q": "uint128 a dan uint128 b dideklarasikan berurutan. Berapa slot storage minimum?",
+    "options": [
+      "0",
+      "1",
+      "2",
+      "4"
+    ],
+    "answer": 1,
+    "explain": "Dua uint128 masing-masing 16 byte, total 32 byte, sehingga muat dalam satu slot. Packing hanya berlaku jika ukurannya cukup."
+  },
+  {
+    "q": "Function selector adalah?",
+    "options": [
+      "Nama fungsi lengkap",
+      "Empat byte pertama hash signature fungsi",
+      "Alamat kontrak",
+      "Gas limit fungsi"
+    ],
+    "answer": 1,
+    "explain": "Selector adalah empat byte pertama keccak256 dari signature seperti transfer(address,uint256). Ia dikirim di awal calldata."
+  }
+]

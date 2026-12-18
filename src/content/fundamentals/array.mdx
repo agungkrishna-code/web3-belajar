@@ -1,0 +1,160 @@
+---
+order: 6
+title: "Array dan object"
+group: "Bahasa JavaScript"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 04<span class="chapter-type">BAHASA</span></p>
+  <h2>Data datang sebagai daftar. Kekuatanmu ada di pipeline.</h2>
+  <p class="chapter-lead">Hampir semua data aplikasi berbentuk array of object: daftar transaksi, daftar token, daftar commit. JavaScript memberi operasi yang cukup untuk menyaring, mengubah, dan menjumlahkan data tanpa loop manual. Yang perlu dijaga: banyak metode mengembalikan array baru, beberapa memutasi array asal.</p>
+  <ul class="goals">
+    <li>Memilih `map`, `filter`, `reduce`, atau `find` sesuai hasil yang diinginkan.</li>
+    <li>Membedakan metode yang memutasi dan yang mengembalikan salinan.</li>
+    <li>Menulis update object dan array tanpa mengubah data asal.</li>
+    <li>Menjumlahkan nilai wei dengan BigInt di dalam `reduce`.</li>
+  </ul>
+</header>
+
+### Empat metode yang menyelesaikan banyak pekerjaan
+
+<div class="table-wrap">
+  <table>
+    <caption>Pilih berdasarkan bentuk hasil, bukan berdasarkan kebiasaan.</caption>
+    <thead>
+      <tr><th scope="col">Metode</th><th scope="col">Hasil</th><th scope="col">Dipakai untuk</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`map`</td><td>Array baru, panjang sama</td><td>Mengubah setiap item menjadi bentuk tampilan.</td></tr>
+      <tr><td>`filter`</td><td>Array baru, sebagian item</td><td>Menyaring transaksi sukses atau token aktif.</td></tr>
+      <tr><td>`reduce`</td><td>Satu nilai</td><td>Menjumlahkan saldo, mengelompokkan, menghitung total.</td></tr>
+      <tr><td>`find`</td><td>Satu item atau undefined</td><td>Mencari token berdasarkan simbol atau id.</td></tr>
+      <tr><td>`some` / `every`</td><td>Boolean</td><td>Memeriksa apakah ada yang gagal atau semua valid.</td></tr>
+      <tr><td>`sort`</td><td>Array asal, dimutasi</td><td>Mengurutkan. Selalu beri comparator dan salin dulu.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="code-block">
+  <div class="code-head"><span>pipeline.js</span><button class="copy-btn" type="button" data-copy-target="code-04-pipeline">Salin</button></div>
+  <Snippet id="code-04-pipeline" lang="js" code={`const transactions = [
+    { id: 1, type: "deposit", status: "ok", amountWei: 1500000000000000000n },
+    { id: 2, type: "withdraw", status: "ok", amountWei: 400000000000000000n },
+    { id: 3, type: "deposit", status: "failed", amountWei: 900000000000000000n },
+    { id: 4, type: "deposit", status: "ok", amountWei: 250000000000000000n }
+  ];
+
+  const totalDeposit = transactions
+    .filter((tx) => tx.type === "deposit")
+    .filter((tx) => tx.status === "ok")
+    .reduce((sum, tx) => sum + tx.amountWei, 0n);
+
+  console.log(totalDeposit); // 1750000000000000000n
+
+  const symbols = transactions.map((tx) => tx.id);
+  const hasFailure = transactions.some((tx) => tx.status === "failed");
+  const sorted = transactions
+    .slice()
+    .sort((a, b) => (a.amountWei > b.amountWei ? -1 : 1));`} />
+</div>
+
+Perhatikan `0n` sebagai nilai awal `reduce`. Kalau kamu memakai `0`, penjumlahan BigInt akan melempar TypeError karena mencampur Number dan BigInt. Nilai awal harus bertipe sama dengan nilai yang dijumlahkan.
+
+### Update tanpa memutasi
+
+Di React, memutasi state tidak memicu render ulang karena referensinya tetap sama. Di kode lain, mutasi membuat perubahan sulit dilacak. Biasakan membuat object baru untuk perubahan.
+
+<div class="code-block">
+  <div class="code-head"><span>immutable.js</span><button class="copy-btn" type="button" data-copy-target="code-04-immutable">Salin</button></div>
+  <Snippet id="code-04-immutable" lang="js" code={`const token = { symbol: "ETH", decimals: 18, active: true };
+
+  // Salah: mengubah object asal
+  token.active = false;
+
+  // Benar: object baru
+  const updated = { ...token, active: false };
+
+  // Array: buang satu item
+  const next = tokens.filter((item) => item.id !== token.id);
+
+  // Array: ganti satu item
+  const replaced = tokens.map((item) =>
+    item.id === token.id ? { ...item, decimals: 6 } : item
+  );
+
+  // Salinan dangkal vs dalam
+  const shallow = { ...token };
+  const deep = structuredClone(token);`} />
+</div>
+
+Spread hanya menyalin satu tingkat. Kalau object berisi array atau object lain, salinan dangkal masih berbagi referensi. Untuk data bersarang, `structuredClone` lebih aman, dengan catatan ia tidak bisa menyalin function atau class instance.
+
+<div class="lab" id="lab-pipeline">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 03</p>
+    <h3>Saring transaksi, lalu jumlahkan dengan BigInt.</h3>
+    <p>Ubah filter dan urutan. Lab menjalankan pipeline yang sama seperti kode di atas dan menunjukkan jumlah exact dalam wei. Perhatikan bahwa transaksi gagal tidak pernah masuk total.</p>
+  </div>
+  <div class="lab-body">
+    <div class="pipeline-layout">
+      <div class="pipeline-controls">
+        <div class="field"> <label for="pipe-status">Status</label> <select id="pipe-status"> <option value="all">Semua</option> <option value="ok" selected="">Sukses</option> <option value="failed">Gagal</option> </select> </div>
+        <div class="field"> <label for="pipe-type">Jenis</label> <select id="pipe-type"> <option value="all">Semua</option> <option value="deposit">Deposit</option> <option value="withdraw">Withdraw</option> </select> </div>
+        <div class="field"> <label for="pipe-sort">Urutan</label> <select id="pipe-sort"> <option value="newest">ID terbaru</option> <option value="largest">Nominal terbesar</option> </select> </div>
+        <div class="lab-actions"> <button class="btn btn-quiet btn-small" id="pipe-add" type="button">Tambah transaksi</button> <button class="btn btn-quiet btn-small" id="pipe-reset" type="button">Reset</button> </div>
+      </div>
+      <div>
+        <ul class="pipeline-list" id="pipe-list" aria-live="polite"></ul>
+        <div class="pipeline-output" id="pipe-output"></div>
+      </div>
+    </div>
+    <div class="code-block">
+      <div class="code-head"><span>Pipeline yang sedang berjalan</span></div>
+      <pre><code id="pipe-code" data-lang="js"></code></pre>
+    </div>
+    <aside class="note">
+      <span class="note-label">Perhatikan</span>
+      <p>Lab menampilkan baris yang lolos filter, tetapi total hanya menjumlahkan transaksi sukses. Transaksi gagal tidak memindahkan nilai. Coba pilih status "Gagal": daftar terisi, tetapi total sukses tetap 0 ETH.</p>
+    </aside>
+  </div>
+</div>
+
+### Destructuring dan akses aman
+
+Destructuring membuat kode lebih pendek, tetapi jangan mengorbankan kejelasan. Nama ulang dengan `:` saat ada konflik. Nilai default hanya berlaku untuk `undefined`, bukan `null`.
+
+<div class="code-block">
+  <div class="code-head"><span>destructuring.js</span><button class="copy-btn" type="button" data-copy-target="code-04-destructure">Salin</button></div>
+  <Snippet id="code-04-destructure" lang="js" code={`const response = {
+    data: {
+      token: { symbol: "ETH", decimals: 18 },
+      total: 1750000000000000000n
+    }
+  };
+
+  const { token: { symbol, decimals }, total } = response.data;
+  const [first, ...rest] = [1, 2, 3, 4];
+
+  // Default hanya untuk undefined
+  const { name = "tanpa nama", note = null } = { name: undefined };
+
+  // Optional chaining tidak menggantikan validasi bentuk
+  const supply = response.data?.token?.supplyWei ?? 0n;`} />
+</div>
+
+<aside class="warn">
+  <span class="note-label">sort memutasi</span>
+  <p>`transactions.sort()` mengubah array asal dan mengembalikan array yang sama. Di React, itu bisa merusak state. Selalu `transactions.slice().sort(...)` atau `[...transactions].sort(...)`. Comparator juga wajib untuk angka, karena pengurutan default mengubahnya menjadi string.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Dari array transaksi di atas, buat fungsi yang mengembalikan total deposit sukses dalam wei dan jumlah transaksi yang dihitung. Jangan memutasi array asal.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>`const okDeposits = transactions.filter((tx) => tx.type === "deposit" && tx.status === "ok"); return { total: okDeposits.reduce((sum, tx) => sum + tx.amountWei, 0n), count: okDeposits.length };`. Dua operasi, satu lintasan filter, hasil yang eksplisit.</p>
+  </details>
+</div>

@@ -1,0 +1,133 @@
+---
+order: 7
+title: "Faucet dan test ETH"
+group: "Persiapan jaringan"
+labs: 1
+---
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 05<span class="chapter-type">PRAKTIK</span></p>
+  <h2>Faucet memberi bahan bakar, bukan hadiah.</h2>
+  <p class="chapter-lead">Test ETH dipakai untuk membayar gas di testnet. Ia tidak bisa ditukar ke ETH mainnet dan tidak punya nilai uang. Faucet membatasi klaim untuk mencegah penyalahgunaan, bukan karena test ETH langka secara ekonomi. Syarat dan jumlahnya bisa berubah kapan saja.</p>
+  <ul class="goals">
+    <li>Memahami cara kerja faucet dan mengapa ada batas klaim.</li>
+    <li>Mengenali syarat Alchemy Sepolia Faucet dan alternatif resmi.</li>
+    <li>Mengklaim dengan aman tanpa membocorkan kunci.</li>
+    <li>Memeriksa hasil klaim di explorer, bukan hanya percaya pesan situs.</li>
+  </ul>
+</header>
+
+### Cara kerja faucet
+
+Faucet adalah aplikasi web yang mengirim transaksi test ETH ke alamat yang kamu masukkan. Ia memakai saldo milik operator faucet. Karena setiap pengiriman membayar gas dan bisa disalahgunakan, faucet memasang batas per alamat, captcha, syarat aktivitas, atau antrean.
+
+<div class="pipeline" role="group" aria-label="Alur klaim faucet">
+  <div class="pipe-step is-ok"><span class="pipe-dot">01</span><span><strong>Salin alamat development</strong><small>Alamat saja, bukan private key</small></span><span class="pipe-state">aman</span></div>
+  <div class="pipe-step is-ok"><span class="pipe-dot">02</span><span><strong>Pilih Sepolia</strong><small>Pastikan faucet menargetkan chain 11155111</small></span><span class="pipe-state">wajib</span></div>
+  <div class="pipe-step is-ok"><span class="pipe-dot">03</span><span><strong>Penuhi syarat</strong><small>Captcha, aktivitas, atau batas saldo</small></span><span class="pipe-state">bervariasi</span></div>
+  <div class="pipe-step is-ok"><span class="pipe-dot">04</span><span><strong>Kirim request</strong><small>Faucet mengirim transaksi</small></span><span class="pipe-state">antre</span></div>
+  <div class="pipe-step is-active"><span class="pipe-dot">05</span><span><strong>Cek explorer</strong><small>Saldo dan transaksi masuk</small></span><span class="pipe-state">bukti</span></div>
+</div>
+
+### Alchemy Sepolia Faucet
+
+Alchemy menyediakan faucet Sepolia di <a href="https://www.alchemy.com/faucets/ethereum-sepolia" target="_blank" rel="noopener noreferrer">alchemy.com/faucets/ethereum-sepolia</a>. Pada November 2026, halaman tersebut menyebut klaim <strong>0.1 ETH setiap 24 jam</strong> tanpa akun Alchemy, dengan syarat kelayakan wallet. Syarat itu mencakup saldo minimum di Ethereum Mainnet dan aktivitas mainnet yang cukup, serta saldo testnet yang tidak terlalu besar. Syarat bisa berubah tanpa pemberitahuan.
+
+<div class="warn">
+  <span class="note-label">Kalau tidak memenuhi syarat</span>
+  <p>Jangan memakai wallet utama hanya untuk memenuhi syarat faucet. Itu melanggar prinsip wallet terpisah. Pakai faucet alternatif resmi, minta test ETH dari komunitas yang kamu percaya, atau jalankan Anvil untuk latihan lokal. Jangan membeli test ETH.</p>
+</div>
+
+### Alternatif faucet resmi
+
+ethereum.org mencantumkan beberapa faucet Sepolia. Jumlah, syarat, dan masa tunggu berbeda. Pilih satu, baca halaman syaratnya, dan jangan pernah memasukkan seed phrase.
+
+<div class="table-wrap">
+  <table>
+    <caption>Contoh faucet yang tercantum di ethereum.org, per November 2026.</caption>
+    <thead>
+      <tr><th scope="col">Faucet</th><th scope="col">Yang perlu dicek</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Alchemy Sepolia Faucet</td><td>0.1 ETH per 24 jam menurut halaman publiknya; syarat wallet dan aktivitas mainnet.</td></tr>
+      <tr><td>Google Cloud Web3 Sepolia Faucet</td><td>Akun Google Cloud dan kuota; cocok jika kamu sudah memakai ekosistem itu.</td></tr>
+      <tr><td>Infura Sepolia Faucet</td><td>Akun Infura dan batas harian; endpoint RPC bisa satu paket.</td></tr>
+      <tr><td>QuickNode Sepolia Faucet</td><td>Akun QuickNode; batas dan antrean bisa berubah.</td></tr>
+      <tr><td>Chainstack Sepolia Faucet</td><td>Akun Chainstack; periksa syarat klaim terbaru.</td></tr>
+      <tr><td>PoW Faucet Sepolia</td><td>Membutuhkan kerja komputasi; bukan untuk klaim cepat.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Tautan dan syarat bisa berubah. Selalu mulai dari halaman <a href="https://ethereum.org/en/developers/docs/networks/" target="_blank" rel="noopener noreferrer">Networks di ethereum.org</a> atau dokumentasi provider, bukan dari iklan pencarian.
+
+### Alur klaim yang aman
+
+<ol class="steps">
+  <li>
+    <strong>Salin alamat dari wallet development.</strong>
+    <p>Pastikan kamu menyalin alamat, bukan private key. Alamat diawali `0x` dan panjangnya 42 karakter.</p>
+  </li>
+  <li>
+    <strong>Pastikan jaringan faucet adalah Sepolia.</strong>
+    <p>Faucet untuk chain lain akan mengirim token yang tidak muncul di wallet Sepolia.</p>
+  </li>
+  <li>
+    <strong>Selesaikan verifikasi yang diminta.</strong>
+    <p>Captcha atau login adalah bagian dari anti-abuse. Jangan mengunggah screenshot wallet yang menampilkan seed.</p>
+  </li>
+  <li>
+    <strong>Tunggu transaksi faucet.</strong>
+    <p>Faucet juga mengirim transaksi. Kalau antrean padat, bisa butuh beberapa menit.</p>
+  </li>
+  <li>
+    <strong>Cek alamat di explorer.</strong>
+    <p>Buka `https://sepolia.etherscan.io/address/<ALAMAT>` dan lihat saldo serta transaksi masuk.</p>
+  </li>
+</ol>
+
+### Kalau test ETH tidak masuk
+
+<ul>
+  <li>Periksa alamat yang kamu masukkan, karakter per karakter. Kesalahan satu karakter berarti dana masuk ke alamat lain.</li>
+  <li>Periksa jaringan di wallet. Saldo Sepolia tidak muncul saat wallet berada di mainnet.</li>
+  <li>Cari transaksi faucet di explorer. Kalau transaksi belum ada, faucet belum mengirim.</li>
+  <li>Kalau transaksi ada tetapi pending, tunggu. Jangan mengulang klaim berkali-kali.</li>
+  <li>Kalau faucet menolak, baca alasan syaratnya. Jangan membuat wallet baru hanya untuk menghindari batas.</li>
+</ul>
+
+<div class="lab" id="lab-faucet">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 03</p>
+    <h3>Periksa kesiapan klaim sebelum menekan tombol.</h3>
+    <p>Masukkan alamat dan jawab kondisi wallet. Lab menjelaskan apa yang kurang. Tidak ada request ke faucet atau jaringan.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field-row">
+      <div class="field">
+        <label for="faucet-address">Alamat wallet development</label>
+        <input id="faucet-address" type="text" spellcheck="false" autocomplete="off" placeholder="0x..." />
+        <p class="hint">42 karakter, diawali 0x. Jangan pernah menempel private key di sini.</p>
+      </div>
+      <div class="field"> <label for="faucet-profile">Profil wallet</label> <select id="faucet-profile"> <option value="dev">Wallet development terpisah</option> <option value="main">Wallet utama</option> <option value="unknown">Tidak yakin</option> </select> </div>
+    </div>
+    <div class="field"> <label class="check-row"><input type="checkbox" id="faucet-activity" /><span><strong>Punya aktivitas di Ethereum Mainnet</strong><small>Beberapa faucet memakai ini sebagai syarat anti-abuse.</small></span></label> <label class="check-row"><input type="checkbox" id="faucet-low" /><span><strong>Saldo testnet masih rendah</strong><small>Faucet menolak wallet yang sudah menimbun test ETH.</small></span></label> <label class="check-row"><input type="checkbox" id="faucet-sepolia" /><span><strong>Faucet menargetkan Sepolia</strong><small>Bukan Hoodi, bukan L2, bukan mainnet.</small></span></label> </div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="faucet-check" type="button">Periksa kelayakan</button> <button class="btn btn-quiet" id="faucet-reset" type="button">Ulangi</button> </div>
+    <p class="status" id="faucet-status" role="status" aria-live="polite">Belum ada pemeriksaan.</p>
+    <dl class="readout-grid">
+      <div>
+        <dt>Format alamat</dt>
+        <dd id="faucet-format">belum diperiksa</dd>
+      </div>
+      <div>
+        <dt>Risiko</dt>
+        <dd id="faucet-risk">belum diperiksa</dd>
+      </div>
+      <div>
+        <dt>Langkah berikutnya</dt>
+        <dd id="faucet-next">isi data di atas</dd>
+      </div>
+    </dl>
+    <p class="lab-note">Kelayakan di lab ini hanya meniru logika umum. Faucet sungguhan punya syarat, captcha, dan batas yang bisa berbeda. Yang tidak boleh berubah: alamat boleh dikirim, kunci tidak.</p>
+  </div>
+</div>

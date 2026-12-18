@@ -1,0 +1,101 @@
+---
+order: 14
+title: "Pengujian keamanan"
+group: "Pertahanan"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 12<span class="chapter-type">PERTAHANAN</span></p>
+  <h2>Test yang tidak pernah gagal tidak membuktikan apa pun.</h2>
+  <p class="chapter-lead">Test unit membuktikan bahwa jalur yang kamu pikirkan berjalan. Fuzz membuktikan bahwa jalur yang tidak kamu pikirkan juga dicoba. Invariant membuktikan bahwa properti tertentu bertahan setelah ribuan operasi acak. Ketiganya menjawab pertanyaan berbeda, dan tidak satu pun menggantikan audit.</p>
+  <ul class="goals">
+    <li>Menyusun lapisan test sesuai jenis risiko.</li>
+    <li>Menulis invariant yang benar-benar bisa gagal.</li>
+    <li>Memakai fork test untuk kondisi pasar nyata.</li>
+    <li>Menentukan kapan formal verification masuk akal.</li>
+  </ul>
+</header>
+
+### Lapisan pengujian
+
+<div class="table-wrap">
+  <table>
+    <caption>Alat, yang diuji, dan batasnya.</caption>
+    <thead>
+      <tr><th scope="col">Lapisan</th><th scope="col">Menemukan</th><th scope="col">Tidak menemukan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Unit test</td><td>Logika dasar, akses, dan batas nilai tertentu.</td><td>Kombinasi input yang tidak ditulis.</td></tr>
+      <tr><td>Fuzz test</td><td>Input acak pada satu fungsi atau satu urutan pendek.</td><td>Interaksi lintas kontrak dan urutan panjang.</td></tr>
+      <tr><td>Invariant test</td><td>Pelanggaran properti setelah banyak panggilan acak.</td><td>Properti yang tidak pernah kamu tulis.</td></tr>
+      <tr><td>Fork test</td><td>Perilaku terhadap state jaringan dan kontrak nyata.</td><td>Kondisi pasar yang belum pernah terjadi.</td></tr>
+      <tr><td>Formal verification</td><td>Pelanggaran aturan pada semua input dalam model.</td><td>Salah spesifikasi dan bug di luar model.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="code-block">
+  <div class="code-head"><span>Invariant vault di Foundry</span><button class="copy-btn" type="button" data-copy-target="code-12-invariant">Salin</button></div>
+  <Snippet id="code-12-invariant" lang="solidity" code={`contract VaultInvariantTest is Test {
+      Vault vault;
+      Handler handler;
+
+      function setUp() public {
+          vault = new Vault();
+          handler = new Handler(vault);
+          targetContract(address(handler));
+      }
+
+      /// Total aset tidak boleh lebih kecil dari total kewajiban share.
+      function invariant_solvent() public view {
+          assertGe(
+              address(vault).balance,
+              vault.totalAssetsOwed()
+          );
+      }
+  }`} />
+</div>
+
+Invariant yang baik menyatakan hubungan yang harus selalu benar, bukan nilai yang harus selalu sama. "Total aset lebih besar atau sama dengan kewajiban" adalah invariant. "Total aset 100 ETH" adalah snapshot yang akan berubah setiap deposit.
+
+### Uji mitigasi dengan menghapusnya
+
+Cara tercepat mengetahui apakah test keamananmu berguna: hapus guard, ubah urutan, atau matikan pemeriksaan, lalu jalankan test. Jika semuanya tetap lulus, test itu tidak menguji mitigasi. Mutation testing otomatis melakukan variasi ini dan melaporkan mutan yang lolos.
+
+<div class="lab" id="lab-invariant">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 10</p>
+    <h3>Jalankan 600 operasi acak pada vault.</h3>
+    <p>Tiga pengguna menyetor dan menarik dengan urutan acak. Vault mencatat biaya penarikan 0,5 persen. Mode aman mencatat biaya penuh; mode bug membulatkan biaya ke bawah sehingga kewajiban tercatat lebih besar dari saldo nyata.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field-row">
+      <div class="field"> <label for="inv-mode">Perlakuan biaya penarikan</label> <select id="inv-mode"> <option value="safe">Dipotong penuh (aman)</option> <option value="bug">Dibulatkan ke bawah (bug)</option> </select> </div>
+      <div class="field"> <label for="inv-seed">Seed urutan</label> <input id="inv-seed" type="number" value="42" min="1" inputmode="numeric" /> </div>
+    </div>
+    <dl class="readout-grid" id="inv-out">
+      <div>
+        <dt>Saldo nyata</dt>
+        <dd id="inv-assets">0</dd>
+      </div>
+      <div>
+        <dt>Kewajiban tercatat</dt>
+        <dd id="inv-owed">0</dd>
+      </div>
+      <div>
+        <dt>Operasi</dt>
+        <dd id="inv-ops">0</dd>
+      </div>
+      <div>
+        <dt>Invariant</dt>
+        <dd id="inv-verdict">Belum dijalankan</dd>
+      </div>
+    </dl>
+    <div class="lab-actions"> <button class="btn btn-primary" id="inv-run" type="button">Jalankan fuzz</button> <button class="btn btn-quiet" id="inv-reset" type="button">Reset</button> </div>
+    <p class="status" id="inv-status" role="status" aria-live="polite"></p>
+    <p class="lab-note">Selisih satu unit terlihat sepele. Dalam produksi, pola ini muncul sebagai pengguna terakhir yang tidak bisa menarik dananya. Karena itu invariant harus diuji pada urutan operasi, bukan hanya pada satu transaksi.</p>
+  </div>
+</div>

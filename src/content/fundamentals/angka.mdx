@@ -1,0 +1,123 @@
+---
+order: 13
+title: "Number dan presisi"
+group: "Async dan data"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 11<span class="chapter-type">ANGKA</span></p>
+  <h2>Number baik untuk tampilan. Number buruk untuk saldo.</h2>
+  <p class="chapter-lead">Number adalah floating point 64 bit. Ia bisa menyimpan pecahan, tetapi tidak semua pecahan tepat. Untuk koordinat, persentase, atau animasi, itu cukup. Untuk wei, itu bencana. Bab ini memisahkan kapan Number boleh dan kapan harus diganti.</p>
+  <ul class="goals">
+    <li>Menjelaskan mengapa 0.1 + 0.2 tidak sama dengan 0.3.</li>
+    <li>Mengenali batas `Number.MAX_SAFE_INTEGER`.</li>
+    <li>Memilih integer cents atau BigInt untuk uang.</li>
+    <li>Memformat angka untuk tampilan tanpa mengubah nilai sumber.</li>
+  </ul>
+</header>
+
+### IEEE 754 dalam satu paragraf
+
+Number menyimpan tanda, eksponen, dan mantissa. Banyak pecahan desimal tidak punya representasi biner yang berakhir, jadi disimpan sebagai aproksimasi terdekat. Hasil operasinya juga dibulatkan ke 53 bit presisi. Itu sebabnya `0.1 + 0.2` menghasilkan `0.30000000000000004`.
+
+<div class="code-block">
+  <div class="code-head"><span>float.js</span><button class="copy-btn" type="button" data-copy-target="code-11-float">Salin</button></div>
+  <Snippet id="code-11-float" lang="js" code={`0.1 + 0.2;                    // 0.30000000000000004
+  0.1 + 0.2 === 0.3;            // false
+  Math.abs((0.1 + 0.2) - 0.3) < Number.EPSILON; // true
+
+  Number.MAX_SAFE_INTEGER;      // 9007199254740991
+  Number.MAX_SAFE_INTEGER + 1;  // 9007199254740992
+  Number.MAX_SAFE_INTEGER + 2;  // 9007199254740992, tidak bertambah
+  Number.isSafeInteger(9007199254740993); // false
+
+  // Pembulatan tampilan bukan perbaikan nilai
+  (1.005).toFixed(2);           // "1.00", bukan "1.01"
+  Math.round(1.005 * 100) / 100; // 1, masih punya masalah serupa`} />
+</div>
+
+<div class="lab" id="lab-safe">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 09</p>
+    <h3>Lihat titik saat Number berhenti bisa dipercaya.</h3>
+    <p>Masukkan bilangan bulat. Lab menampilkan nilai Number, nilai BigInt setelah ditambah satu, dan selisih pembulatan. Coba `9007199254740993`, lalu tambah digit.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field"> <label for="safe-input">Bilangan bulat</label> <input id="safe-input" type="text" inputmode="numeric" value="9007199254740993" autocomplete="off" spellcheck="false" /> </div>
+    <div class="safe-grid" aria-live="polite">
+      <div class="safe-cell"> <span>Nilai Number</span> <strong id="safe-number">-</strong> </div>
+      <div class="safe-cell"> <span>BigInt + 1</span> <strong id="safe-bigint">-</strong> </div>
+      <div class="safe-cell"> <span>Status safe integer</span> <strong id="safe-check">-</strong> </div>
+      <div class="safe-cell"> <span>Selisih Number dan BigInt</span> <strong id="safe-diff">-</strong> </div>
+    </div>
+    <p class="status" id="safe-status" role="status" aria-live="polite"></p>
+    <aside class="note">
+      <span class="note-label">Contoh batas</span>
+      <p>`2^53 - 1 = 9007199254740991` adalah integer terbesar yang dijamin tepat. Di atasnya, dua bilangan berbeda bisa menjadi Number yang sama. BigInt tidak punya batas praktis seperti ini.</p>
+    </aside>
+  </div>
+</div>
+
+### Uang: integer, bukan float
+
+Untuk uang fiat, simpan dalam satuan terkecil, misalnya sen. Untuk kripto, simpan wei atau unit terkecil token. Jangan menyimpan `12.34` sebagai float lalu berharap penjumlahan seratus kali tetap tepat. Konversi ke tampilan hanya di lapisan presentasi.
+
+<div class="code-block">
+  <div class="code-head"><span>money.js</span><button class="copy-btn" type="button" data-copy-target="code-11-money">Salin</button></div>
+  <Snippet id="code-11-money" lang="js" code={`// Buruk: float untuk uang
+  const price = 12.34;
+  const total = price * 100; // 1234.0000000000002
+
+  // Lebih baik: integer sen
+  const priceCents = 1234n;
+  const totalCents = priceCents * 100n; // 123400n
+  const display = (Number(totalCents) / 100).toFixed(2);
+
+  // Untuk nilai besar, jangan Number-kan totalCents.
+  // Format BigInt ke string dengan pembagian dan sisa.
+  function formatCents(cents, decimals = 2) {
+    const base = 10n ** BigInt(decimals);
+    const whole = cents / base;
+    const fraction = (cents % base).toString().padStart(decimals, "0");
+    return \`\${whole}.\${fraction}\`;
+  }`} />
+</div>
+
+### Format tampilan
+
+`Intl.NumberFormat` bagus untuk angka yang memang aman sebagai Number. Untuk BigInt, ia juga bisa memformat BigInt secara langsung di browser modern. Jika ragu, format manual dari string agar tidak pernah melewati Number.
+
+<div class="code-block">
+  <div class="code-head"><span>format.js</span><button class="copy-btn" type="button" data-copy-target="code-11-format">Salin</button></div>
+  <Snippet id="code-11-format" lang="js" code={`new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0
+  }).format(1234000); // "Rp 1.234.000"
+
+  new Intl.NumberFormat("en-US", {
+    maximumFractionDigits: 18
+  }).format(1500000000000000000n); // "1,500,000,000,000,000,000"
+
+  // Untuk token, bulatkan hanya di tampilan.
+  const display = new Intl.NumberFormat("id-ID", {
+    maximumFractionDigits: 4
+  }).format(Number(formatUnits(wei, 18)));`} />
+</div>
+
+<aside class="warn">
+  <span class="note-label">Jangan parse ulang tampilan</span>
+  <p>String berformat seperti "1.234,56" bergantung pada locale dan pemisah ribuan. Jangan menyimpannya kembali sebagai sumber data. Simpan nilai mentah dalam BigInt atau integer, lalu format setiap kali ditampilkan.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Kamu menerima `saldo = "9007199254740993"` dari API. Apa yang terjadi jika kamu menulis `Number(saldo) + 1`? Bagaimana cara yang benar?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Number membulatkan nilai menjadi 9007199254740992, lalu ditambah 1 tetap 9007199254740992. Gunakan `BigInt(saldo) + 1n` dan kirim hasilnya sebagai string. Jangan pernah melewati Number untuk nilai wei.</p>
+  </details>
+</div>

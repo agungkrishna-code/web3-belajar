@@ -1,0 +1,171 @@
+---
+order: 8
+title: "Mapping dan struct"
+group: "Dasar Solidity"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 06<span class="chapter-type">DASAR</span></p>
+  <h2>Mapping dan struct.</h2>
+  <p class="chapter-lead">Mapping adalah laci tanpa daftar isi. Kamu bisa membuka laci dengan kunci yang tepat, tetapi tidak bisa bertanya "ada berapa laci" atau "tunjukkan semuanya" tanpa menyimpan daftarnya sendiri.</p>
+  <ul class="goals">
+    <li>Menyimpan data berdasarkan key dengan mapping.</li>
+    <li>Membuat struktur data dengan struct dan array of struct.</li>
+    <li>Menjelaskan kenapa mapping tidak bisa diiterasi.</li>
+    <li>Menghapus data dan membedakan kosong dari nol.</li>
+  </ul>
+</header>
+
+### Mapping: key ke value
+
+Mapping dideklarasikan dengan tipe key dan tipe value. Key harus value type atau `bytes`/`string`; value bisa apa saja, termasuk mapping lain atau struct. Semua key yang belum pernah ditulis mengembalikan nilai default, bukan error.
+
+Tidak ada `length`, tidak ada iterasi, dan tidak ada cara menemukan key yang pernah dipakai. Mapping tidak menyimpan daftar key. Kalau kamu butuh enumerasi, simpan array key terpisah dan jaga konsistensinya sendiri.
+
+<div class="code-block">
+  <div class="code-head"><span>Mapping.sol</span><button class="copy-btn" type="button" data-copy-target="code-06a">Salin</button></div>
+  <Snippet id="code-06a" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  contract Mapping {
+      mapping(address => uint256) public saldo;
+      mapping(address => mapping(address => uint256)) public izin;
+      mapping(uint256 => bool) public terdaftar;
+
+      function isi(uint256 jumlah) external {
+          saldo[msg.sender] += jumlah;
+      }
+
+      function setIzin(address pemakai, uint256 batas) external {
+          izin[msg.sender][pemakai] = batas;
+      }
+
+      function cek(address pemilik, address pemakai)
+          external
+          view
+          returns (uint256)
+      {
+          return izin[pemilik][pemakai]; // 0 kalau belum pernah diset
+      }
+
+      function hapus() external {
+          delete saldo[msg.sender]; // mengembalikan ke nilai default
+      }
+  }`} />
+</div>
+
+Mapping dengan tipe value `uint256` bisa dibuat `public`. Compiler menghasilkan getter yang menerima key dan mengembalikan value. Getter otomatis ini tidak bisa dipakai untuk mapping bersarang dengan dua level sekaligus; kamu perlu fungsi eksplisit seperti `cek` di atas.
+
+### Struct: mengelompokkan field
+
+Struct mendefinisikan tipe baru dengan beberapa field. Ia berguna saat data selalu bergerak bersama, misalnya profil pengguna, item, atau proposal. Struct bisa disimpan di storage, memory, atau calldata.
+
+Struct yang berisi field kecil bisa dipaketkan dalam storage, tetapi struct di memory selalu memakai slot 32 byte per field. Ini memengaruhi biaya dan cara kamu mendesain parameter fungsi.
+
+<div class="code-block">
+  <div class="code-head"><span>Struct.sol</span><button class="copy-btn" type="button" data-copy-target="code-06b">Salin</button></div>
+  <Snippet id="code-06b" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  contract DataPengguna {
+      struct Profil {
+          string nama;
+          uint64 poin;
+          bool aktif;
+      }
+
+      mapping(address => Profil) public profil;
+      address[] public pengguna;
+
+      event ProfilDibuat(address indexed akun, string nama);
+
+      function buat(string calldata nama) external {
+          require(bytes(nama).length > 0, "nama kosong");
+          require(bytes(profil[msg.sender].nama).length == 0, "sudah ada");
+
+          profil[msg.sender] = Profil({nama: nama, poin: 0, aktif: true});
+          pengguna.push(msg.sender);
+          emit ProfilDibuat(msg.sender, nama);
+      }
+
+      function tambahPoin(address akun, uint64 jumlah) external {
+          Profil storage p = profil[akun]; // pointer ke storage
+          require(p.aktif, "tidak aktif");
+          p.poin += jumlah;                // mengubah data asli
+      }
+
+      function nonaktifkan(address akun) external {
+          profil[akun].aktif = false;
+      }
+
+      function jumlahPengguna() external view returns (uint256) {
+          return pengguna.length; // daftar key disimpan manual
+      }
+  }`} />
+</div>
+
+Perhatikan `Profil storage p = profil[akun]`. Kata `storage` membuat `p` menjadi referensi, bukan salinan. Mengubah `p.poin` mengubah storage kontrak. Kalau kamu menulis `Profil memory p`, kamu mendapat salinan dan perubahan itu hilang setelah fungsi selesai. Perbedaan ini dibahas lebih dalam di Bab 07.
+
+### Array of struct dan penghapusan
+
+Untuk daftar yang perlu diiterasi, kamu bisa memakai `Profil[]` atau `mapping(uint256 => Profil)` plus array id. Yang kedua lebih umum karena id tetap stabil dan penghapusan tidak menggeser indeks.
+
+`delete` mengembalikan semua field ke nilai default. Untuk struct, setiap field direset. Untuk elemen array dinamis, `delete arr[i]` mengosongkan elemen tetapi tidak memperpendek array. Untuk menghapus dan memperpendek, tukar elemen terakhir ke posisi yang dihapus lalu `pop()`, atau pakai pola mapping plus id.
+
+<div class="code-block">
+  <div class="code-head"><span>HapusDenganTukar.sol</span><button class="copy-btn" type="button" data-copy-target="code-06c">Salin</button></div>
+  <Snippet id="code-06c" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  contract Daftar {
+      uint256[] public nilai;
+
+      function tambah(uint256 x) external {
+          nilai.push(x);
+      }
+
+      // hapus indeks i tanpa meninggalkan lubang
+      function hapus(uint256 i) external {
+          require(i < nilai.length, "indeks salah");
+          nilai[i] = nilai[nilai.length - 1];
+          nilai.pop();
+      }
+  }`} />
+</div>
+
+Pola tukar-lalu-pop mengubah urutan. Kalau urutan penting, jangan pakai pola ini. Kalau urutan tidak penting dan kamu ingin hemat gas, ini pilihan yang baik. Untuk daftar besar, iterasi tetap mahal; jangan menjadikan fungsi publik yang mengiterasi seluruh daftar sebagai satu-satunya cara membaca data.
+
+<div class="lab" id="lab-todo">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 04</p>
+    <h3>Mapping plus struct di browser</h3>
+    <p>Tambahkan todo, tandai selesai, dan hapus. Setiap aksi mengubah state simulasi dan mencatat event, seperti kontrak yang menyimpan mapping id ke struct.</p>
+  </div>
+  <div class="lab-body">
+    <div class="inline-form">
+      <div class="field"> <label for="todo-input">Teks todo</label> <input id="todo-input" type="text" maxlength="80" placeholder="Belajar storage layout" autocomplete="off" /> </div>
+      <button class="btn btn-primary" id="todo-add" type="button">create()</button>
+    </div>
+    <div class="badge-row"> <span class="badge is-on" id="todo-count">nextId: 1</span> <span class="badge">owner: kamu</span> <span class="badge">mapping(uint256 =&gt; Todo)</span> </div>
+    <ul class="data-list" id="todo-list" aria-label="Daftar todo"></ul>
+    <ul class="event-log" id="todo-log" aria-label="Log event"></ul>
+    <p class="lab-note">Hapus memakai `delete todos[id]`. Karena id tidak dipakai ulang, daftar tidak perlu dirapatkan. Perhatikan bahwa mapping tidak bisa menampilkan semua isi tanpa array id.</p>
+  </div>
+</div>
+
+<aside class="warn">
+  <span class="note-label">Jebakan default value</span>
+  <p>Karena mapping mengembalikan nilai default, `todos[id].id == 0` bisa dipakai sebagai penanda "tidak ada" hanya jika id dimulai dari 1. Kalau id valid bisa 0, kamu butuh field `exists` terpisah. Selalu pilih konvensi yang eksplisit.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Kamu perlu menyimpan daftar alamat member dan bisa menampilkan semuanya. Apakah cukup satu mapping? Rancang struktur minimalnya.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Tidak cukup. Mapping menyimpan keanggotaan, misalnya `mapping(address => bool) isMember`, tetapi tidak bisa diiterasi. Tambahkan `address[] members` dan dorong alamat saat pertama kali bergabung. Saat keluar, tukar dengan elemen terakhir lalu `pop()`, atau biarkan lubang dan filter saat membaca. Jaga invariant bahwa array dan mapping selalu sinkron.</p>
+  </details>
+</div>

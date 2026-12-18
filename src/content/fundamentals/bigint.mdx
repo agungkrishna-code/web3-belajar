@@ -1,0 +1,140 @@
+---
+order: 12
+title: "BigInt dan wei"
+group: "Async dan data"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 10<span class="chapter-type">ANGKA</span></p>
+  <h2>Satu wei yang hilang tetap bug. BigInt menjaga digit terakhir.</h2>
+  <p class="chapter-lead">Ethereum menyimpan nilai dalam integer terkecil: wei. Satu ETH adalah 10 pangkat 18 wei. Angka sebesar itu tidak muat dengan aman di Number. BigInt memperlakukan nilai sebagai integer presisi arbitrer, tanpa pembulatan floating point.</p>
+  <ul class="goals">
+    <li>Menulis literal BigInt dan operasi aritmetika dasarnya.</li>
+    <li>Mengonversi string desimal ke unit terkecil dan sebaliknya.</li>
+    <li>Menjelaskan larangan mencampur BigInt dengan Number.</li>
+    <li>Mengirim BigInt lewat JSON sebagai string.</li>
+  </ul>
+</header>
+
+### Kenapa Number tidak cukup
+
+Number adalah floating point 64 bit. Integer yang aman hanya sampai 2 pangkat 53 minus 1, yaitu 9.007.199.254.740.991. Saldo token bisa jauh lebih besar. Bahkan satu wei adalah nilai yang harus utuh: kalau kamu membulatkan, saldo pengguna berubah.
+
+<div class="code-block">
+  <div class="code-head"><span>bigint.js</span><button class="copy-btn" type="button" data-copy-target="code-10-basic">Salin</button></div>
+  <Snippet id="code-10-basic" lang="js" code={`const satuEth = 10n ** 18n;        // 1000000000000000000n
+  const saldo = 1_500_000_000_000_000_000n;
+  const harga = 2_000_000_000_000_000_000n;
+
+  saldo + harga;                     // 3500000000000000000n
+  saldo * 2n;                        // 3000000000000000000n
+  saldo / 3n;                        // 500000000000000000n
+  saldo % 3n;                        // 0n
+
+  // Dilarang mencampur BigInt dan Number
+  // saldo + 1  // TypeError
+
+  // Math tidak menerima BigInt
+  // Math.max(saldo, harga) // TypeError
+
+  saldo > harga;                     // false
+  BigInt(10);                        // 10n
+  Number(10n);                       // 10, aman hanya untuk nilai kecil`} />
+</div>
+
+Pembagian BigInt memotong ke bawah. Tidak ada pecahan. Untuk nilai token, itu justru yang diinginkan: satuan terkecil tidak boleh pecah. Kalau kamu perlu menampilkan desimal, bagi untuk mendapatkan bagian bulat, lalu ambil sisanya untuk bagian pecahan.
+
+### Desimal token
+
+Setiap token punya jumlah desimal sendiri. ETH dan banyak token ERC-20 memakai 18. USDC memakai 6. Sebagian token memakai 0. Jangan pernah mengasumsikan 18. Baca `decimals()` dari kontrak atau metadata API, lalu gunakan nilai itu dalam konversi.
+
+<div class="code-block">
+  <div class="code-head"><span>units.js</span><button class="copy-btn" type="button" data-copy-target="code-10-units">Salin</button></div>
+  <Snippet id="code-10-units" lang="js" code={`function parseUnits(value, decimals) {
+    const text = String(value).trim();
+    if (!/^\\d+(\\.\\d*)?$/.test(text)) throw new Error("format tidak valid");
+
+    const [whole, fraction = ""] = text.split(".");
+    if (fraction.length > decimals) {
+      throw new Error("terlalu banyak desimal");
+    }
+
+    const padded = (fraction + "0".repeat(decimals)).slice(0, decimals);
+    return BigInt(whole) * 10n ** BigInt(decimals) + BigInt(padded || "0");
+  }
+
+  function formatUnits(value, decimals) {
+    const base = 10n ** BigInt(decimals);
+    const whole = value / base;
+    const fraction = (value % base).toString().padStart(decimals, "0");
+    return \`\${whole}.\${fraction}\`;
+  }
+
+  parseUnits("1.5", 18);    // 1500000000000000000n
+  formatUnits(1500000000000000000n, 18); // "1.500000000000000000"`} />
+</div>
+
+Fungsi di atas adalah versi sederhana dari `parseUnits` dan `formatUnits` di Viem. Untuk produksi, pakai library yang sudah diuji dan tangani tanda negatif, pembulatan tampilan, serta locale. Yang penting adalah prinsipnya: string masuk, BigInt dihitung, string keluar.
+
+<div class="lab" id="lab-wei">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 08</p>
+    <h3>Konversi ETH dan wei tanpa kehilangan satu digit.</h3>
+    <p>Ubah arah konversi dan jumlah desimal. Lab memakai BigInt dan validasi desimal yang ketat. Bandingkan hasil exact dengan representasi Number di bawahnya.</p>
+  </div>
+  <div class="lab-body">
+    <div class="wei-grid">
+      <div>
+        <div class="field"> <label for="wei-dir">Arah konversi</label> <select id="wei-dir"> <option value="eth2wei">ETH / token ke unit terkecil</option> <option value="wei2eth">Unit terkecil ke ETH / token</option> </select> </div>
+        <div class="field"> <label for="wei-input">Nilai</label> <input id="wei-input" type="text" inputmode="decimal" value="1.5" autocomplete="off" spellcheck="false" /> </div>
+        <div class="field"> <label for="wei-decimals">Desimal token</label> <select id="wei-decimals"> <option value="18" selected="">18 (ETH, banyak ERC-20)</option> <option value="9">9</option> <option value="6">6 (USDC, USDT)</option> <option value="0">0 (NFT atau token tanpa desimal)</option> </select> </div>
+        <div class="wei-samples" aria-label="Contoh nilai"> <button type="button" data-wei-sample="1">1</button> <button type="button" data-wei-sample="0.1">0.1</button> <button type="button" data-wei-sample="0.000000000000000001">1 wei</button> <button type="button" data-wei-sample="1234.5678">1234.5678</button> </div>
+      </div>
+      <div class="wei-output" aria-live="polite"> <span>Unit terkecil</span> <strong id="wei-wei">-</strong> <span>Nilai terformat</span> <strong id="wei-eth">-</strong> <span>Number (hanya perbandingan, jangan dipakai)</span> <strong id="wei-number">-</strong> </div>
+    </div>
+    <p class="status" id="wei-status" role="status" aria-live="polite"></p>
+    <aside class="note">
+      <span class="note-label">Coba ini</span>
+      <p>Masukkan `0.000000000000000001` dengan 18 desimal. Hasilnya tepat 1 wei. Ganti ke 6 desimal dan nilai itu ditolak karena melebihi presisi token. Itu bukan bug, itu aturan data.</p>
+    </aside>
+  </div>
+</div>
+
+### Batas uint256
+
+Ethereum menyimpan banyak nilai sebagai `uint256`, yaitu integer tanpa tanda 256 bit. Batas atasnya adalah 2 pangkat 256 minus 1. BigInt bisa menampungnya, tetapi kamu tetap harus memeriksa batas sebelum mengirim ke kontrak.
+
+<div class="code-block">
+  <div class="code-head"><span>uint256.js</span><button class="copy-btn" type="button" data-copy-target="code-10-uint">Salin</button></div>
+  <Snippet id="code-10-uint" lang="js" code={`const MAX_UINT256 = 2n ** 256n - 1n;
+
+  // 115792089237316195423570985008687907853269984665640564039457584007913129639935n
+
+  function assertUint256(value) {
+    if (value < 0n || value > MAX_UINT256) {
+      throw new Error("nilai di luar rentang uint256");
+    }
+    return value;
+  }
+
+  // BigInt.asUintN membungkus nilai ke lebar bit tertentu.
+  // Jangan memakainya untuk validasi diam-diam; ia memotong, bukan menolak.
+  BigInt.asUintN(8, 300n); // 44n`} />
+</div>
+
+<aside class="warn">
+  <span class="note-label">Jangan pernah JSON.stringify(BigInt)</span>
+  <p>JSON tidak mengenal BigInt. Kirim sebagai string desimal: `supplyWei: value.toString()`. Di penerima, validasi bahwa string hanya berisi digit, lalu `BigInt(text)`. Kalau kamu mengirim Number, presisi bisa hilang sebelum sempat diperiksa.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Token dengan 6 desimal mengirim saldo `2500000`. Berapa unit token yang ditampilkan? Berapa wei jika token itu dipasangkan 1:1 dengan ETH? Jelaskan mengapa jawabannya berbeda.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>`2500000 / 10^6 = 2.5` unit token. Itu bukan 2.5 wei. Wei adalah satuan ETH dengan 18 desimal. Token 6 desimal memakai unit terkecil sendiri. Jangan mencampur desimal antar aset.</p>
+  </details>
+</div>

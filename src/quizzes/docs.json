@@ -1,0 +1,167 @@
+[
+  {
+    "q": "Apa yang membuat riwayat blok sulit diubah?",
+    "options": [
+      "Setiap blok menyimpan hash blok sebelumnya",
+      "Blok disimpan di satu server pusat",
+      "Semua transaksi dienkripsi dengan password",
+      "Wallet meminta konfirmasi dua kali"
+    ],
+    "answer": 0,
+    "explain": "Hash blok sebelumnya mengikat blok menjadi rantai. Mengubah satu blok mengubah hash-nya dan mematahkan tautan ke blok berikutnya. Node lain memeriksa riwayat menurut aturan konsensus. Ethereum memakai suara validator, sedangkan Bitcoin memakai proof of work."
+  },
+  {
+    "q": "Apa fungsi utama public key?",
+    "options": [
+      "Menandatangani transaksi atas nama pemilik",
+      "Memverifikasi signature dan menurunkan address",
+      "Menyimpan saldo ETH di dalamnya",
+      "Menentukan harga gas"
+    ],
+    "answer": 1,
+    "explain": "Public key dipakai untuk memverifikasi signature. Address diturunkan dari public key. Yang menandatangani adalah private key, sedangkan saldo disimpan di state blockchain."
+  },
+  {
+    "q": "Siapa yang boleh mengetahui private key walletmu?",
+    "options": [
+      "Admin wallet resmi",
+      "Tim dukungan MetaMask",
+      "Hanya kamu",
+      "Block explorer"
+    ],
+    "answer": 2,
+    "explain": "Private key adalah kendali penuh atas akun. Tidak ada admin, dukungan, atau layanan resmi yang perlu mengetahui private key atau seed phrase. Siapa pun yang memintanya sedang mencoba menipu."
+  },
+  {
+    "q": "Saat situs meminta connect wallet, apa yang biasanya diberikan?",
+    "options": [
+      "Private key wallet",
+      "Alamat wallet",
+      "Seed phrase dua belas kata",
+      "Izin menarik semua token"
+    ],
+    "answer": 1,
+    "explain": "Connect wallet biasanya hanya membagikan alamat. Situs bisa membaca data publik, tetapi transaksi atau izin token tetap membutuhkan tanda tangan terpisah yang harus kamu setujui."
+  },
+  {
+    "q": "Sifat hash yang benar adalah?",
+    "options": [
+      "Hash bisa dibalik dengan kunci rahasia",
+      "Perubahan kecil pada input mengubah output secara total",
+      "Panjang output mengikuti panjang input",
+      "Dua input berbeda selalu mustahil memiliki hash sama"
+    ],
+    "answer": 1,
+    "explain": "Ini disebut avalanche effect. Panjang output hash tetap, dan fungsi hash bersifat satu arah. Tabrakan secara teori mungkin, tetapi sangat sulit ditemukan pada fungsi hash yang kuat."
+  },
+  {
+    "q": "Fungsi hash yang dipakai Ethereum untuk address dan hash transaksi adalah?",
+    "options": [
+      "SHA-256",
+      "MD5",
+      "Keccak-256",
+      "bcrypt"
+    ],
+    "answer": 2,
+    "explain": "Ethereum memakai Keccak-256. SHA-256 dipakai Bitcoin. Keduanya berbeda, meskipun Keccak menjadi dasar SHA-3. MD5 dan bcrypt bukan fungsi hash yang dipakai untuk address Ethereum."
+  },
+  {
+    "q": "Nonce pada transaksi Ethereum berfungsi untuk?",
+    "options": [
+      "Menentukan harga gas",
+      "Mencegah replay dan mengatur urutan transaksi akun",
+      "Menyimpan alamat tujuan",
+      "Membuat signature menjadi lebih pendek"
+    ],
+    "answer": 1,
+    "explain": "Nonce adalah penghitung transaksi per akun. Transaksi dengan nonce yang sama tidak bisa dipakai dua kali, dan transaksi berikutnya menunggu nonce sebelumnya selesai."
+  },
+  {
+    "q": "Transaksi gagal karena kehabisan gas. Apakah biayanya tetap dibayar?",
+    "options": [
+      "Tidak, semua gas dikembalikan",
+      "Ya, gas yang sudah terpakai tetap dibayar",
+      "Hanya jika transaksi berhasil",
+      "Hanya jika terjadi di Layer 2"
+    ],
+    "answer": 1,
+    "explain": "Validator sudah menjalankan komputasi dan memakai ruang blok. State dikembalikan saat revert, tetapi gas yang terpakai tetap dibayar. Karena itu gas limit harus cukup."
+  },
+  {
+    "q": "Pada EIP-1559, base fee diperlakukan bagaimana?",
+    "options": [
+      "Diberikan seluruhnya kepada validator",
+      "Dibakar",
+      "Dibayar oleh kontrak, bukan pengguna",
+      "Tidak pernah berubah"
+    ],
+    "answer": 1,
+    "explain": "Base fee dibakar. Validator menerima priority fee atau tip. Base fee menyesuaikan tingkat kepenuhan blok, sehingga bisa naik atau turun."
+  },
+  {
+    "q": "Apa yang membuat validator proof of stake terdorong untuk jujur?",
+    "options": [
+      "Biaya listrik yang tinggi",
+      "Stake yang bisa dipotong melalui slashing",
+      "Nama validator yang publik",
+      "Jumlah transaksi yang diproses"
+    ],
+    "answer": 1,
+    "explain": "Validator menaruh modal sebagai jaminan. Kalau melanggar aturan, sebagian stake bisa dipotong. Ini menggantikan biaya energi sebagai sumber keamanan ekonomi."
+  },
+  {
+    "q": "Apakah node RPC publik bisa menandatangani transaksi untukmu?",
+    "options": [
+      "Ya, asalkan diberi alamat wallet",
+      "Ya, asalkan diberi seed phrase",
+      "Tidak, node tidak memegang private key",
+      "Hanya di testnet"
+    ],
+    "answer": 2,
+    "explain": "Node bisa membaca, memvalidasi, dan menyiarkan transaksi, tetapi tidak memegang private key. Wallet yang menandatangani. Justru jangan pernah memberikan seed phrase atau private key kepada layanan RPC."
+  },
+  {
+    "q": "Kenapa rollup bisa lebih murah daripada transaksi langsung di L1?",
+    "options": [
+      "Karena rollup menghapus semua transaksi",
+      "Karena banyak transaksi dikompres dan dibagi dalam satu biaya L1",
+      "Karena rollup tidak memakai kriptografi",
+      "Karena rollup selalu gratis"
+    ],
+    "answer": 1,
+    "explain": "Rollup mengeksekusi transaksi di luar L1, lalu mengirim batch, data, atau bukti ke L1. Satu biaya L1 dibagi ke banyak transaksi, sehingga porsi per transaksi mengecil."
+  },
+  {
+    "q": "Apakah aplikasi Web3 masih boleh memakai database biasa?",
+    "options": [
+      "Tidak, semua data wajib on-chain",
+      "Ya, untuk data yang tidak perlu dipercaya bersama",
+      "Hanya untuk menyimpan private key",
+      "Hanya di testnet"
+    ],
+    "answer": 1,
+    "explain": "Aplikasi Web3 modern biasanya hybrid. Database dipakai untuk konten, pencarian, sesi, dan data pribadi. Blockchain dipakai untuk state yang harus dibagi, diaudit, atau dipercaya bersama."
+  },
+  {
+    "q": "Data mana yang paling masuk akal disimpan on-chain?",
+    "options": [
+      "Foto profil beresolusi tinggi",
+      "Kepemilikan aset dan pembayaran",
+      "Riwayat pencarian pribadi",
+      "Cache halaman"
+    ],
+    "answer": 1,
+    "explain": "Kepemilikan aset dan pembayaran butuh state bersama yang bisa diverifikasi tanpa satu admin. Foto, riwayat pencarian, dan cache lebih murah serta lebih pantas disimpan off-chain."
+  },
+  {
+    "q": "Address Ethereum diturunkan dari?",
+    "options": [
+      "Private key secara langsung, 20 byte pertama",
+      "Public key melalui Keccak-256, 20 byte terakhir",
+      "Seed phrase melalui SHA-256",
+      "Chain ID jaringan"
+    ],
+    "answer": 1,
+    "explain": "Address adalah 20 byte terakhir dari hash Keccak-256 public key, ditulis dengan awalan 0x. Private key tidak pernah diturunkan menjadi address secara langsung dan tidak boleh dibagikan."
+  }
+]

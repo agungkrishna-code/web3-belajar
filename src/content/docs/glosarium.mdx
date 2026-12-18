@@ -1,0 +1,194 @@
+---
+order: 16
+title: "Glosarium dan cheatsheet"
+group: "Latihan"
+tracked: false
+---
+
+<header class="chapter-head">
+  <p class="chapter-mark">Rujukan</p>
+  <h2>Glosarium dan cheatsheet.</h2>
+  <p class="chapter-lead">Tempat kembali ketika ada istilah yang lupa. Ringkas, bukan pengganti bab.</p>
+</header>
+
+<h3>Glosarium</h3>
+
+<dl class="glossary">
+  <div>
+    <dt>ABI</dt>
+    <dd>Deskripsi antarmuka kontrak: nama fungsi, argumen, dan tipe data. Dibutuhkan aplikasi untuk memanggil kontrak.</dd>
+  </div>
+  <div>
+    <dt>Address</dt>
+    <dd>Identitas publik 20 byte, biasanya ditulis 42 karakter dengan awalan 0x. Aman dibagikan.</dd>
+  </div>
+  <div>
+    <dt>Base fee</dt>
+    <dd>Biaya dasar per gas yang ditentukan protokol EIP-1559 dan dibakar.</dd>
+  </div>
+  <div>
+    <dt>Block</dt>
+    <dd>Paket transaksi beserta header yang ditambahkan ke rantai.</dd>
+  </div>
+  <div>
+    <dt>Bridge</dt>
+    <dd>Mekanisme memindahkan aset atau pesan antar chain. Sering menjadi target serangan.</dd>
+  </div>
+  <div>
+    <dt>Chain ID</dt>
+    <dd>Nomor identitas jaringan, misalnya 1 untuk Ethereum mainnet dan 11155111 untuk Sepolia.</dd>
+  </div>
+  <div>
+    <dt>Consensus</dt>
+    <dd>Aturan yang membuat node menyepakati blok dan urutan transaksi.</dd>
+  </div>
+  <div>
+    <dt>dApp</dt>
+    <dd>Aplikasi terdesentralisasi yang biasanya memakai wallet, kontrak, dan RPC.</dd>
+  </div>
+  <div>
+    <dt>EOA</dt>
+    <dd>Externally Owned Account, akun yang dikendalikan private key, bukan kontrak.</dd>
+  </div>
+  <div>
+    <dt>EVM</dt>
+    <dd>Ethereum Virtual Machine, mesin yang mengeksekusi bytecode kontrak.</dd>
+  </div>
+  <div>
+    <dt>Finality</dt>
+    <dd>Titik ketika pembatalan blok dianggap sangat tidak mungkin atau melanggar aturan finalitas.</dd>
+  </div>
+  <div>
+    <dt>Gas</dt>
+    <dd>Satuan komputasi. Biaya transaksi adalah gas terpakai dikali harga gas.</dd>
+  </div>
+  <div>
+    <dt>Gwei</dt>
+    <dd>Satuan harga gas. 1 gwei = 10 pangkat 9 wei.</dd>
+  </div>
+  <div>
+    <dt>Hash</dt>
+    <dd>Sidik jari data dengan panjang tetap. Tidak bisa dibalik dan berubah total bila input berubah.</dd>
+  </div>
+  <div>
+    <dt>JSON-RPC</dt>
+    <dd>Protokol request dan response yang dipakai aplikasi untuk berbicara dengan node.</dd>
+  </div>
+  <div>
+    <dt>Keccak-256</dt>
+    <dd>Fungsi hash yang dipakai Ethereum, berbeda dari SHA-256 dan SHA3-256 standar NIST.</dd>
+  </div>
+  <div>
+    <dt>Layer 1</dt>
+    <dd>Rantai dasar tempat konsensus dan keamanan terjadi, misalnya Ethereum.</dd>
+  </div>
+  <div>
+    <dt>Layer 2</dt>
+    <dd>Jaringan di atas L1 yang memindahkan eksekusi, tetapi tetap bersandar pada keamanan L1.</dd>
+  </div>
+  <div>
+    <dt>Mempool</dt>
+    <dd>Ruang tunggu transaksi yang sudah divalidasi tetapi belum masuk blok.</dd>
+  </div>
+  <div>
+    <dt>Merkle root</dt>
+    <dd>Hash tunggal yang merangkum seluruh transaksi dalam blok.</dd>
+  </div>
+  <div>
+    <dt>Node</dt>
+    <dd>Komputer yang menjalankan client dan memvalidasi aturan jaringan.</dd>
+  </div>
+  <div>
+    <dt>Nonce</dt>
+    <dd>Penghitung transaksi per akun. Mencegah replay dan menentukan urutan.</dd>
+  </div>
+  <div>
+    <dt>Oracle</dt>
+    <dd>Layanan yang memasukkan data dunia nyata ke blockchain. Sumber utama kesalahan data.</dd>
+  </div>
+  <div>
+    <dt>Private key</dt>
+    <dd>Angka rahasia untuk menandatangani. Tidak boleh dibagikan kepada siapa pun.</dd>
+  </div>
+  <div>
+    <dt>Public key</dt>
+    <dd>Kunci turunan yang dipakai untuk memverifikasi signature. Address diturunkan dari sini.</dd>
+  </div>
+  <div>
+    <dt>Rollup</dt>
+    <dd>Layer 2 yang mengeksekusi transaksi di luar L1 dan mengirim data atau bukti ke L1.</dd>
+  </div>
+  <div>
+    <dt>Seed phrase</dt>
+    <dd>Frasa master yang dapat memulihkan banyak akun. Kebocoran berarti kehilangan kendali.</dd>
+  </div>
+  <div>
+    <dt>Signature</dt>
+    <dd>Bukti kriptografis bahwa pemegang private key menyetujui pesan atau transaksi tertentu.</dd>
+  </div>
+  <div>
+    <dt>Slashing</dt>
+    <dd>Pemotongan stake validator karena melanggar aturan konsensus.</dd>
+  </div>
+  <div>
+    <dt>Smart contract</dt>
+    <dd>Kode yang berjalan di blockchain dan dapat mengubah state bila dipanggil.</dd>
+  </div>
+  <div>
+    <dt>Testnet</dt>
+    <dd>Jaringan uji dengan aset tanpa nilai nyata, misalnya Sepolia.</dd>
+  </div>
+  <div>
+    <dt>Validator</dt>
+    <dd>Peran yang mengusulkan dan mengesahkan blok pada proof of stake.</dd>
+  </div>
+  <div>
+    <dt>Wei</dt>
+    <dd>Satuan terkecil ETH. 1 ETH = 10 pangkat 18 wei.</dd>
+  </div>
+  <div>
+    <dt>Wallet</dt>
+    <dd>Aplikasi atau perangkat yang mengelola kunci dan menandatangani transaksi.</dd>
+  </div>
+</dl>
+
+### Cheatsheet satuan dan angka protokol
+
+<div class="table-wrap">
+  <table>
+    <caption>Angka protokol dapat berubah. Cek dokumentasi resmi sebelum memakainya untuk keputusan produksi.</caption>
+    <thead>
+      <tr><th scope="col">Besaran</th><th scope="col">Nilai</th><th scope="col">Catatan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>1 ETH</td><td>10<sup>18</sup> wei</td><td>Satuan terkecil adalah wei.</td></tr>
+      <tr><td>1 gwei</td><td>10<sup>9</sup> wei</td><td>1 ETH = 10<sup>9</sup> gwei.</td></tr>
+      <tr><td>Transfer ETH dasar</td><td>21.000 gas</td><td>Panggilan kontrak bisa jauh lebih banyak.</td></tr>
+      <tr><td>Slot Ethereum</td><td>sekitar 12 detik</td><td>Finality normal setelah dua epoch.</td></tr>
+      <tr><td>Stake validator</td><td>32 ETH</td><td>Syarat aktivasi validator Ethereum.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Cheatsheet keamanan
+
+<ul>
+  <li>Seed phrase dan private key tidak pernah dibagikan, difoto, atau disimpan di cloud.</li>
+  <li>Connect wallet bukan izin memindahkan dana. Baca setiap signature dan approval.</li>
+  <li>Batasi token allowance dan cabut izin yang tidak dipakai.</li>
+  <li>Periksa domain, chain ID, dan alamat kontrak sebelum bertransaksi.</li>
+  <li>Gunakan testnet untuk belajar, mainnet hanya setelah paham risikonya.</li>
+  <li>Jangan menandatangani pesan atau transaksi yang tidak bisa kamu jelaskan.</li>
+</ul>
+
+### Cheatsheet alur request
+
+<ol>
+  <li>Frontend membangun transaksi atau pesan.</li>
+  <li>Wallet menampilkan detail dan meminta persetujuan.</li>
+  <li>Wallet menandatangani dengan private key.</li>
+  <li>Transaksi dikirim ke RPC, lalu ke mempool.</li>
+  <li>Validator mengeksekusi dan memasukkan ke blok.</li>
+  <li>Receipt memberi status berhasil atau gagal.</li>
+  <li>Konfirmasi atau finality menentukan kapan aman dianggap selesai.</li>
+</ol>

@@ -1,0 +1,143 @@
+---
+order: 14
+title: "Siklus transaksi"
+group: "Bukti dan biaya"
+labs: 1
+---
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 12<span class="chapter-type">FONDASI</span></p>
+  <h2>Transaksi punya lebih dari dua keadaan.</h2>
+  <p class="chapter-lead">Banyak UI hanya punya "loading" dan "berhasil". Padahal transaksi bisa ditolak wallet, menunggu tanda tangan, pending di mempool, masuk blok tetapi revert, diganti dengan fee lebih tinggi, atau hilang dari mempool. Membedakan keadaan ini adalah dasar UX yang jujur.</p>
+  <ul class="goals">
+    <li>Memetakan perjalanan transaksi dari tanda tangan sampai final.</li>
+    <li>Membaca receipt dan membedakan mined dari finalized.</li>
+    <li>Menangani penolakan, revert, replacement, dan dropped.</li>
+    <li>Memilih polling atau langganan blok sesuai kebutuhan.</li>
+  </ul>
+</header>
+
+### Perjalanan satu transaksi
+
+<div class="pipeline" role="group" aria-label="Siklus transaksi">
+  <div class="pipe-step is-ok"><span class="pipe-dot">01</span><span><strong>Disusun</strong><small>calldata, gas, chain ID, nonce</small></span><span class="pipe-state">lokal</span></div>
+  <div class="pipe-step is-ok"><span class="pipe-dot">02</span><span><strong>Ditandatangani</strong><small>wallet menyetujui dan menandatangani</small></span><span class="pipe-state">wallet</span></div>
+  <div class="pipe-step is-wait"><span class="pipe-dot">03</span><span><strong>Pending</strong><small>dikirim ke RPC dan menunggu blok</small></span><span class="pipe-state">mempool</span></div>
+  <div class="pipe-step is-ok"><span class="pipe-dot">04</span><span><strong>Mined</strong><small>masuk blok, receipt tersedia</small></span><span class="pipe-state">receipt</span></div>
+  <div class="pipe-step is-ok"><span class="pipe-dot">05</span><span><strong>Final</strong><small>melewati finality protokol</small></span><span class="pipe-state">finalized</span></div>
+</div>
+
+Tanda tangan bukan pengiriman. Hash bukan bukti berhasil. Receipt dengan status sukses adalah bukti eksekusi. Finality adalah bukti bahwa blok tidak akan diganti oleh reorganisasi.
+
+### Apa yang ada di receipt
+
+<div class="table-wrap">
+  <table>
+    <caption>Field receipt yang perlu kamu baca.</caption>
+    <thead>
+      <tr><th scope="col">Field</th><th scope="col">Arti</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`status`</td><td>`0x1` sukses, `0x0` revert.</td></tr>
+      <tr><td>`blockNumber`</td><td>Blok tempat transaksi masuk.</td></tr>
+      <tr><td>`gasUsed`</td><td>Gas yang benar-benar dipakai.</td></tr>
+      <tr><td>`effectiveGasPrice`</td><td>Harga per gas yang dibayar.</td></tr>
+      <tr><td>`contractAddress`</td><td>Alamat kontrak baru jika transaksi adalah deploy.</td></tr>
+      <tr><td>`logs`</td><td>Event yang dipancarkan kontrak.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Kalau status `0x0`, transaksi tetap masuk blok dan gas tetap dibayar. State revert, tetapi jejak transaksi ada. Ini berbeda dari transaksi yang ditolak wallet: penolakan tidak pernah dikirim dan tidak punya hash on-chain.
+
+### Mined bukan final
+
+Ethereum bisa mengalami reorganisasi blok. Transaksi yang sudah masuk blok bisa berpindah atau hilang dari canonical chain. Finality protokol terjadi setelah dua epoch, sekitar 12,8 menit pada kondisi normal, ketika checkpoint diterima. Untuk demo testnet, satu atau dua konfirmasi biasanya cukup untuk menampilkan hasil. Untuk klaim yang melibatkan uang atau state penting, tunggu finality atau jumlah konfirmasi yang kamu tentukan sendiri.
+
+<div class="note">
+  <span class="note-label">Konfirmasi adalah kebijakan aplikasi</span>
+  <p>Tidak ada angka konfirmasi ajaib yang berlaku untuk semua aplikasi. Bursa sering meminta lebih banyak konfirmasi. Kontrak yang hanya menampilkan data bisa memakai satu blok. Tentukan berdasarkan risiko, lalu tulis di UI dan dokumentasi.</p>
+</div>
+
+### Polling dan langganan
+
+Cara paling sederhana menunggu transaksi adalah polling `eth_getTransactionReceipt` setiap beberapa detik. Wagmi membungkus ini dalam `useWaitForTransactionReceipt`. Alternatifnya, berlangganan blok baru lewat WebSocket atau `eth_subscribe` jika provider mendukung.
+
+Jangan memakai `setTimeout(12000)` lalu menganggap transaksi selesai. Blok bisa lebih lambat, provider bisa lag, dan transaksi bisa pending lebih lama. Tunggu receipt atau finality, bukan jam dinding.
+
+### Nonce, replacement, dan dropped
+
+<ul>
+  <li><strong>Replacement:</strong> transaksi dengan nonce yang sama dikirim ulang dengan fee lebih tinggi. Hanya satu yang akhirnya masuk. Wallet biasanya menawarkan "speed up".</li>
+  <li><strong>Cancellation:</strong> kirim transaksi dengan nonce yang sama ke diri sendiri dengan nilai 0 dan fee lebih tinggi. Ini menggantikan transaksi lama jika berhasil.</li>
+  <li><strong>Dropped:</strong> transaksi hilang dari mempool karena fee terlalu rendah, node restart, atau batas waktu. Nonce masih bisa dipakai ulang.</li>
+  <li><strong>Stuck:</strong> transaksi pending lama karena fee rendah atau nonce di belakangnya belum selesai.</li>
+</ul>
+
+<div class="warn">
+  <span class="note-label">Jangan mengirim ulang tanpa cek nonce</span>
+  <p>Mengirim transaksi baru dengan nonce yang sudah dipakai bisa menghasilkan "nonce too low". Mengirim dengan nonce berikutnya saat transaksi lama masih pending bisa membuat antrean. Cek hash dan nonce di explorer sebelum memperbaiki.</p>
+</div>
+
+### Status yang harus ditampilkan
+
+<div class="table-wrap">
+  <table>
+    <caption>Status UI dan pesan yang jujur.</caption>
+    <thead>
+      <tr><th scope="col">Status</th><th scope="col">Yang terjadi</th><th scope="col">Pesan UI</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Menunggu wallet</td><td>Popup terbuka, belum ada tanda tangan.</td><td>Setujui transaksi di wallet.</td></tr>
+      <tr><td>Ditolak</td><td>Pengguna menutup popup atau menolak.</td><td>Transaksi dibatalkan. Tidak ada biaya.</td></tr>
+      <tr><td>Pending</td><td>Hash ada, belum masuk blok.</td><td>Menunggu konfirmasi jaringan.</td></tr>
+      <tr><td>Sukses</td><td>Receipt status 1.</td><td>Transaksi berhasil. Tampilkan hash dan explorer.</td></tr>
+      <tr><td>Revert</td><td>Receipt status 0.</td><td>Transaksi gagal di kontrak. Gas tetap dibayar.</td></tr>
+      <tr><td>Diganti</td><td>Transaksi lain memakai nonce sama.</td><td>Transaksi diganti. Periksa hash baru.</td></tr>
+      <tr><td>Hilang</td><td>Tidak ada di mempool dan tidak masuk blok.</td><td>Transaksi tidak ditemukan. Coba lagi dengan nonce yang benar.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="lab" id="lab-konfirmasi">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 07</p>
+    <h3>Ikuti satu transaksi sampai final.</h3>
+    <p>Pilih hasil akhir, lalu jalankan. Lab memperlihatkan estado yang harus dibedakan UI. Semua hash dan blok adalah simulasi.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field-row">
+      <div class="field"> <label for="conf-outcome">Hasil transaksi</label> <select id="conf-outcome"> <option value="success">Sukses sampai final</option> <option value="revert">Masuk blok tetapi revert</option> <option value="reject">Ditolak di wallet</option> <option value="replace">Diganti transaksi lain</option> <option value="drop">Hilang dari mempool</option> </select> </div>
+      <div class="field"> <label for="conf-speed">Kecepatan simulasi</label> <select id="conf-speed"> <option value="normal">Normal</option> <option value="fast">Cepat</option> </select> </div>
+    </div>
+    <div class="conf-track" id="conf-track">
+      <div class="conf-step" data-conf-step="sign"><span class="conf-dot"></span><span>Tanda tangan</span></div>
+      <div class="conf-step" data-conf-step="pending"><span class="conf-dot"></span><span>Pending</span></div>
+      <div class="conf-step" data-conf-step="mined"><span class="conf-dot"></span><span>Mined</span></div>
+      <div class="conf-step" data-conf-step="receipt"><span class="conf-dot"></span><span>Receipt</span></div>
+      <div class="conf-step" data-conf-step="confirm"><span class="conf-dot"></span><span>Konfirmasi</span></div>
+      <div class="conf-step" data-conf-step="final"><span class="conf-dot"></span><span>Final</span></div>
+    </div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="conf-run" type="button">Jalankan transaksi</button> <button class="btn btn-quiet" id="conf-reset" type="button">Reset</button> </div>
+    <p class="status" id="conf-status" role="status" aria-live="polite">Belum ada transaksi.</p>
+    <dl class="readout-grid">
+      <div>
+        <dt>Hash</dt>
+        <dd id="conf-hash">belum ada</dd>
+      </div>
+      <div>
+        <dt>Blok</dt>
+        <dd id="conf-block">belum ada</dd>
+      </div>
+      <div>
+        <dt>Status</dt>
+        <dd id="conf-state">idle</dd>
+      </div>
+      <div>
+        <dt>Konfirmasi</dt>
+        <dd id="conf-count">0</dd>
+      </div>
+    </dl>
+    <p class="lab-note">Penolakan wallet tidak punya hash. Revert punya hash dan tetap membayar gas. Finality protokol lebih lama dari sekadar "mined"; UI boleh memakai satu konfirmasi untuk demo, tetapi sebutkan batasnya.</p>
+  </div>
+</div>

@@ -1,0 +1,232 @@
+---
+order: 4
+title: "Alat dan deploy pertama"
+group: "Dasar Solidity"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 02<span class="chapter-type">PRAKTIK</span></p>
+  <h2>Alat dan deploy pertama.</h2>
+  <p class="chapter-lead">Hari ini kamu akan menulis, mengompilasi, menguji, dan men-deploy satu kontrak kecil ke testnet. Tujuannya bukan kontraknya, tetapi memahami alurnya.</p>
+  <ul class="goals">
+    <li>Menjalankan alur compile dan deploy di Remix.</li>
+    <li>Menyiapkan proyek Foundry dan menjalankan test pertama.</li>
+    <li>Membedakan testnet, mainnet, dan jaringan lokal.</li>
+    <li>Menyimpan private key dan RPC URL dengan aman.</li>
+  </ul>
+</header>
+
+### Pilih alat, bukan agama
+
+<div class="table-wrap">
+  <table>
+    <caption>Ketiganya bisa menghasilkan kontrak yang sama. Pilih berdasarkan kebutuhan, bukan popularitas.</caption>
+    <thead>
+      <tr><th scope="col">Alat</th><th scope="col">Kelebihan</th><th scope="col">Cocok untuk</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Remix</td><td>Nol instalasi, editor dan deploy dalam browser</td><td>Belajar, eksperimen, kontrak satu file</td></tr>
+      <tr><td>Foundry</td><td>Test Solidity, cepat, fuzz, fork test, script deploy</td><td>Proyek serius, audit, CI</td></tr>
+      <tr><td>Hardhat</td><td>Ekosistem JavaScript, plugin, debugger</td><td>Tim JS, integrasi frontend, test TypeScript</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Jalur cepat: Remix
+
+<ol class="steps">
+  <li>
+    <strong>Buka Remix</strong>
+    <p>Kunjungi <a href="https://remix.ethereum.org" target="_blank" rel="noopener">remix.ethereum.org</a>. Buat file baru di folder `contracts/`, misalnya `Counter.sol`.</p>
+  </li>
+  <li>
+    <strong>Tempel kontrak dan compile</strong>
+    <p>Buka tab Solidity Compiler, pilih versi yang cocok dengan pragma, lalu tekan Compile. Perhatikan peringatan, bukan hanya error.</p>
+  </li>
+  <li>
+    <strong>Pilih environment</strong>
+    <p>Untuk latihan awal, pilih <em>Remix VM</em>. Saldo dan akun disimulasikan di browser. Setelah paham, ganti ke <em>Injected Provider - MetaMask</em> dan pilih Sepolia.</p>
+  </li>
+  <li>
+    <strong>Deploy dan panggil</strong>
+    <p>Deploy, lalu buka kontrak di panel Deployed Contracts. Panggil `increment`, lihat `count` berubah. Buka detail transaksi untuk melihat gas yang terpakai.</p>
+  </li>
+  <li>
+    <strong>Baca kegagalan</strong>
+    <p>Coba kirim `0` ke fungsi yang memakai `require`. Transaksi gagal, state kembali, tetapi gas tetap dibayar. Ini pengalaman pertama yang wajib kamu rasakan.</p>
+  </li>
+</ol>
+
+### Jalur proyek: Foundry
+
+Foundry memasang compiler, test runner, dan alat deploy dalam satu binary. Test ditulis dalam Solidity, sehingga kamu berlatih bahasa yang sama.
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-02a">Salin</button></div>
+  <Snippet id="code-02a" lang="bash" code={`# pasang foundryup lebih dulu: https://book.getfoundry.sh
+  foundryup
+
+  mkdir proyek-latihan && cd proyek-latihan
+  forge init
+
+  # struktur awal
+  # src/     kontrak
+  # test/    test Solidity
+  # script/  script deploy
+  # lib/     dependency
+
+  forge build
+  forge test -vvv`} />
+</div>
+
+Untuk OpenZeppelin, pasang sebagai dependency agar versinya terkunci:
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-02b">Salin</button></div>
+  <Snippet id="code-02b" lang="bash" code={`forge install OpenZeppelin/openzeppelin-contracts
+
+  # kalau remapping belum otomatis
+  # tambahkan di foundry.toml:
+  # remappings = ["@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/"]`} />
+</div>
+
+Kalau memakai Hardhat atau proyek JavaScript, padanannya:
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-02c">Salin</button></div>
+  <Snippet id="code-02c" lang="bash" code={`npm init -y
+  npm install --save-dev hardhat
+  npx hardhat init
+
+  npm install @openzeppelin/contracts
+  npx hardhat compile
+  npx hardhat test`} />
+</div>
+
+### Kontrak pertama dan test-nya
+
+Simpan sebagai `src/Counter.sol`. Perhatikan bahwa kontrak ini sudah memakai empat konsep yang akan dibahas: state, event, custom error, dan modifier.
+
+<div class="code-block">
+  <div class="code-head"><span>src/Counter.sol</span><button class="copy-btn" type="button" data-copy-target="code-02d">Salin</button></div>
+  <Snippet id="code-02d" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  contract Counter {
+      uint256 public count;
+      address public immutable owner;
+
+      event CountChanged(uint256 indexed newCount, address indexed by);
+      error NotOwner();
+
+      constructor() {
+          owner = msg.sender;
+      }
+
+      modifier onlyOwner() {
+          if (msg.sender != owner) revert NotOwner();
+          _;
+      }
+
+      function increment() external {
+          count += 1;
+          emit CountChanged(count, msg.sender);
+      }
+
+      function decrement() external onlyOwner {
+          require(count > 0, "Counter: sudah nol");
+          count -= 1;
+          emit CountChanged(count, msg.sender);
+      }
+
+      function reset() external onlyOwner {
+          count = 0;
+          emit CountChanged(0, msg.sender);
+      }
+  }`} />
+</div>
+
+<div class="code-block">
+  <div class="code-head"><span>test/Counter.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-02e">Salin</button></div>
+  <Snippet id="code-02e" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  import {Test} from "forge-std/Test.sol";
+  import {Counter} from "../src/Counter.sol";
+
+  contract CounterTest is Test {
+      Counter counter;
+      address pengguna = address(0xBEEF);
+
+      function setUp() public {
+          counter = new Counter();
+      }
+
+      function testIncrement() public {
+          counter.increment();
+          assertEq(counter.count(), 1);
+      }
+
+      function testDecrementRevertSaatNol() public {
+          vm.expectRevert("Counter: sudah nol");
+          counter.decrement();
+      }
+
+      function testHanyaOwnerBisaReset() public {
+          counter.increment();
+          vm.prank(pengguna);
+          vm.expectRevert(Counter.NotOwner.selector);
+          counter.reset();
+          assertEq(counter.count(), 1);
+      }
+  }`} />
+</div>
+
+Jalankan `forge test -vvv`. Kalau ketiga test lulus, kamu sudah punya fondasi yang lebih kuat daripada deploy manual tanpa test. Perhatikan `vm.prank`: ia mengubah `msg.sender` untuk panggilan berikutnya, sehingga kamu bisa menguji akses tanpa akun sungguhan.
+
+### Testnet, mainnet, dan jaringan lokal
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th scope="col">Jaringan</th><th scope="col">Uang</th><th scope="col">Kegunaan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Anvil / Remix VM</td><td>Palsu, instan</td><td>Test cepat, eksperimen tanpa biaya</td></tr>
+      <tr><td>Sepolia</td><td>ETH faucet</td><td>Uji integrasi wallet, frontend, dan explorer</td></tr>
+      <tr><td>Mainnet</td><td>ETH nyata</td><td>Produksi. Kesalahan berbiaya permanen</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Deploy ke testnet membutuhkan RPC URL dan private key akun uji. Jangan pernah menulis private key di file yang ikut Git. Pakai environment variable dan akun khusus yang tidak menyimpan aset berharga.
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-02f">Salin</button></div>
+  <Snippet id="code-02f" lang="bash" code={`# .env (jangan di-commit)
+  SEPOLIA_RPC_URL=https://sepolia.infura.io/v3/KEY_KAMU
+  PRIVATE_KEY=0x...        # akun uji, bukan akun utama
+
+  # deploy dengan Foundry
+  forge script script/Deploy.s.sol:Deploy \\
+    --rpc-url $SEPOLIA_RPC_URL \\
+    --private-key $PRIVATE_KEY \\
+    --broadcast \\
+    --verify`} />
+</div>
+
+<aside class="warn">
+  <span class="note-label">Kebiasaan yang mencegah bencana</span>
+  <p>Gunakan akun dan wallet terpisah untuk pengembangan. Simpan private key di password manager atau hardware wallet, bukan di catatan atau screenshot. Aktifkan `.gitignore` untuk `.env`, `broadcast/`, dan `cache/`. Kalau private key pernah muncul di terminal bersama atau repositori publik, anggap bocor dan pindahkan aset.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Deploy `Counter` ke Sepolia. Lalu panggil `decrement` dari akun lain. Apa yang terjadi, dan berapa gas yang tetap dibayar?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Transaksi revert dengan custom error `NotOwner()`. State tidak berubah, tetapi gas yang sudah dipakai untuk eksekusi tetap dibayar. Besarnya kecil karena kegagalan terjadi di awal fungsi, tetapi bukan nol. Ini alasan pengecekan murah sebaiknya diletakkan di depan.</p>
+  </details>
+</div>

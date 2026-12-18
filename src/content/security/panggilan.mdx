@@ -1,0 +1,100 @@
+---
+order: 5
+title: "Anatomi panggilan"
+group: "Model ancaman"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 03<span class="chapter-type">MODEL ANCAMAN</span></p>
+  <h2>Satu transaksi, tiga identitas yang sering tertukar.</h2>
+  <p class="chapter-lead">Banyak bug keamanan bukan berasal dari matematika yang rumit, melainkan dari salah membaca siapa yang berbicara. `msg.sender`, `tx.origin`, dan `address(this)` menjawab pertanyaan berbeda. Menukarnya bisa membuka pintu bagi siapa saja.</p>
+  <ul class="goals">
+    <li>Membedakan pemanggil langsung, pemrakarsa transaksi, dan kontrak itu sendiri.</li>
+    <li>Menjelaskan perilaku `call`, `staticcall`, dan `delegatecall`.</li>
+    <li>Mengenali mengapa external call adalah akar reentrancy.</li>
+    <li>Membaca alur state pada satu transaksi bertingkat.</li>
+  </ul>
+</header>
+
+### Tiga identitas
+
+<div class="table-wrap">
+  <table>
+    <caption>Siapa yang dimaksud di dalam kontrak.</caption>
+    <thead>
+      <tr><th scope="col">Ekspresi</th><th scope="col">Artinya</th><th scope="col">Bahaya umum</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`msg.sender`</td><td>Alamat yang memanggil fungsi ini, bisa wallet atau kontrak.</td><td>Kontrak perantara bisa menjadi pemanggil tak terduga.</td></tr>
+      <tr><td>`tx.origin`</td><td>Wallet yang memulai seluruh rantai transaksi.</td><td>Dipakai untuk otorisasi, lalu ditipu lewat kontrak perantara.</td></tr>
+      <tr><td>`address(this)`</td><td>Alamat kontrak yang sedang berjalan.</td><td>Pemeriksaan pemilik yang salah sasaran.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Bayangkan korban membuka situs jahat. Situs meminta korban memanggil kontrak jahat. Kontrak jahat lalu memanggil `Vault.withdraw()`. Di dalam Vault, `tx.origin` adalah wallet korban, tetapi `msg.sender` adalah kontrak jahat. Kalau Vault memakai `tx.origin` sebagai pengganti pemilik, kontrak jahat lolos.
+
+<div class="code-block">
+  <div class="code-head"><span>Otorisasi dengan tx.origin</span><button class="copy-btn" type="button" data-copy-target="code-03-origin">Salin</button></div>
+  <Snippet id="code-03-origin" lang="solidity" code={`function withdrawAll() external {
+      // SALAH: tx.origin adalah wallet yang memulai transaksi,
+      // bukan kontrak yang memanggil fungsi ini.
+      require(tx.origin == owner, "bukan owner");
+      payable(tx.origin).transfer(address(this).balance);
+  }
+
+  function withdrawAllSafe() external {
+      // BENAR: hanya owner yang boleh memanggil langsung.
+      require(msg.sender == owner, "bukan owner");
+      (bool ok, ) = owner.call{value: address(this).balance}("");
+      require(ok, "transfer gagal");
+  }`} />
+</div>
+
+Aturan praktisnya sederhana: jangan pernah memakai `tx.origin` untuk otorisasi. Gunakan `msg.sender`, dan jika kontrak perlu menerima panggilan dari kontrak lain, desain antarmuka yang eksplisit untuk itu.
+
+### Tiga cara memanggil
+
+<div class="table-wrap">
+  <table>
+    <caption>Perbedaan panggilan tingkat rendah.</caption>
+    <thead>
+      <tr><th scope="col">Panggilan</th><th scope="col">Konteks</th><th scope="col">Bisa mengubah state</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`call`</td><td>Menjalankan kode kontrak lain dengan storage kontrak lain, `msg.sender` menjadi kontrak pemanggil.</td><td>Ya.</td></tr>
+      <tr><td>`staticcall`</td><td>Sama seperti call, tetapi state tidak boleh berubah. Dipakai untuk fungsi view.</td><td>Tidak.</td></tr>
+      <tr><td>`delegatecall`</td><td>Menjalankan kode kontrak lain dengan storage dan alamat kontrak pemanggil.</td><td>Ya, pada storage pemanggil.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+`delegatecall` adalah dasar proxy dan juga sumber bug serius. Kode yang dijalankan bisa menulis ke slot storage yang tidak ia ketahui. Jika implementasi proxy bisa diganti tanpa batas, siapa pun yang memegang hak upgrade memegang seluruh dana protokol.
+
+### External call membuka pintu
+
+Saat kontrak mengirim ETH dengan `call`, penerima bisa menjalankan kode. Jika penerima adalah kontrak, ia bisa memanggil balik fungsi kontrak pengirim sebelum baris berikutnya dieksekusi. Inilah mekanisme dasar reentrancy.
+
+<div class="code-block">
+  <div class="code-head"><span>Urutan yang membuka celah</span><button class="copy-btn" type="button" data-copy-target="code-03-order">Salin</button></div>
+  <Snippet id="code-03-order" lang="solidity" code={`function withdraw(uint256 amount) external {
+      require(balanceOf[msg.sender] >= amount, "saldo kurang");
+
+      // 1. Kirim ETH. Penerima boleh menjalankan kode di sini.
+      (bool ok, ) = msg.sender.call{value: amount}("");
+      require(ok, "gagal");
+
+      // 2. Baru kurangi saldo. Terlambat: penerima bisa memanggil ulang
+      //    withdraw sebelum baris ini dijalankan.
+      balanceOf[msg.sender] -= amount;
+  }`} />
+</div>
+
+Bab berikutnya membedah serangan ini secara utuh. Untuk sekarang, ingat satu hal: setiap external call adalah titik di mana kendali berpindah ke kode yang tidak kamu tulis.
+
+<div class="note">
+  <span class="note-label">Baca dari sudut penyerang</span>
+  <p>Saat membaca fungsi, tanyakan: di baris mana kendali keluar dari kontrak ini, dan state apa yang belum konsisten saat kendali kembali? Jawaban pertanyaan itu menemukan lebih banyak bug daripada menghafal nama serangan.</p>
+</div>

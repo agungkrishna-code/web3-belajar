@@ -1,0 +1,121 @@
+---
+order: 6
+title: "Wallet development"
+group: "Persiapan jaringan"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 04<span class="chapter-type">PRAKTIK</span></p>
+  <h2>Wallet development bukan wallet kedua. Ia batas kerja.</h2>
+  <p class="chapter-lead">Wallet utama menyimpan aset yang tidak boleh hilang. Wallet development menyimpan kunci yang boleh dipakai untuk eksperimen, boleh bocor di lingkungan lokal, dan tidak pernah menyentuh uang nyata. Memisahkan keduanya melindungi aset dan melatih kebiasaan yang benar.</p>
+  <ul class="goals">
+    <li>Membuat akun khusus untuk deploy dan pengujian.</li>
+    <li>Menyimpan kunci di keystore atau environment, bukan di kode.</li>
+    <li>Memahami peran deployer dan owner kontrak.</li>
+    <li>Mengenali kebiasaan yang membuat kunci bocor tanpa disadari.</li>
+  </ul>
+</header>
+
+### Empat akun, empat pekerjaan
+
+<div class="table-wrap">
+  <table>
+    <caption>Jangan memakai satu akun untuk semuanya.</caption>
+    <thead>
+      <tr><th scope="col">Akun</th><th scope="col">Dipakai untuk</th><th scope="col">Dana</th><th scope="col">Boleh dipakai di testnet</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Wallet utama</td><td>Aset pribadi dan interaksi sehari-hari</td><td>Nyata</td><td>Tidak</td></tr>
+      <tr><td>Wallet development</td><td>Connect ke dApp latihan, klaim faucet, uji UI</td><td>Test ETH</td><td>Ya</td></tr>
+      <tr><td>Deployer</td><td>Menandatangani transaksi deploy</td><td>Test ETH secukupnya</td><td>Ya</td></tr>
+      <tr><td>Owner kontrak</td><td>Menerima hak admin dan konfigurasi</td><td>Tidak perlu saldo</td><td>Ya, tetapi pisahkan dari deployer bila mungkin</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Untuk latihan, satu wallet development bisa merangkap deployer dan owner. Untuk rilis yang lebih serius, pisahkan. Deployer cukup punya gas. Owner memegang hak admin. Kalau owner adalah alamat yang tidak kamu kendalikan, kontrak bisa terkunci.
+
+### Membuat wallet development
+
+Pilih satu jalur. Jangan mencampur seed wallet utama dengan profil development. Cara paling aman di browser adalah profil browser terpisah dengan ekstensi wallet baru, atau wallet baru di ekstensi yang sama dengan akun terpisah. Beri nama yang jelas, misalnya <strong>dev-sepolia-01</strong>.
+
+<ol class="steps">
+  <li>
+    <strong>Buat seed baru.</strong>
+    <p>Jangan mengimpor seed wallet utama. Seed baru berarti akun baru, riwayat baru, dan tidak ada hubungan dengan aset nyata.</p>
+  </li>
+  <li>
+    <strong>Simpan seed di tempat offline.</strong>
+    <p>Meski hanya testnet, seed tetap bisa dipakai untuk menandatangani. Jangan menempelkannya di catatan cloud atau chat.</p>
+  </li>
+  <li>
+    <strong>Tambahkan Sepolia.</strong>
+    <p>Gunakan chain ID 11155111 dan RPC Sepolia. Pastikan nama jaringan dan mata uangnya benar.</p>
+  </li>
+  <li>
+    <strong>Klaim test ETH.</strong>
+    <p>Ikuti Bab 05. Jangan membeli test ETH dari siapa pun.</p>
+  </li>
+  <li>
+    <strong>Beri label.</strong>
+    <p>Di wallet, tandai akun sebagai development. Di repositori, catat alamatnya, bukan kuncinya.</p>
+  </li>
+</ol>
+
+### Keystore untuk CLI
+
+Foundry bisa memakai akun yang disimpan sebagai keystore terenkripsi. Ini jauh lebih baik daripada menempelkan private key di perintah shell atau file teks. Kamu memasukkan password saat membuat keystore, lalu memakai nama akun pada perintah deploy.
+
+<div class="code-block">
+  <div class="code-head"><span>Membuat dan memakai keystore Foundry</span><button class="copy-btn" type="button" data-copy-target="code-04-keystore">Salin</button></div>
+  <Snippet id="code-04-keystore" lang="bash" code={`# membuat akun baru, lalu impor sebagai keystore
+  cast wallet new
+  cast wallet import deployer-dev --interactive
+
+  # melihat daftar akun dan alamatnya
+  cast wallet list
+  cast wallet address --account deployer-dev
+
+  # memakai akun pada transaksi
+  cast send 0xAlamatTujuan --value 0.001ether \\
+    --account deployer-dev \\
+    --rpc-url "$SEPOLIA_RPC_URL"`} />
+</div>
+
+`cast wallet import` meminta private key dan password. Private key tidak ditulis ke file proyek. Keystore tersimpan di folder Foundry di profil pengguna. Jangan menyalin folder itu ke repositori.
+
+<div class="warn">
+  <span class="note-label">Private key di environment bukan solusi ideal</span>
+  <p>`PRIVATE_KEY` di environment lebih baik daripada hard-code, tetapi tetap bisa bocor lewat log, screenshot, proses anak, atau shell history. Untuk latihan, keystore lebih aman. Untuk mainnet, gunakan hardware wallet atau signer terkelola.</p>
+</div>
+
+### Nonce dan satu deployer
+
+Setiap transaksi dari satu akun memakai nonce yang berurutan. Kalau kamu menjalankan dua deploy bersamaan dari akun yang sama, salah satunya bisa memakai nonce yang sudah dipakai, atau menunggu transaksi pertama selesai. Untuk deploy, jalankan berurutan. Kalau perlu paralel, pakai akun berbeda dan catat alamatnya per akun.
+
+<div class="code-block">
+  <div class="code-head"><span>Melihat nonce dan saldo</span><button class="copy-btn" type="button" data-copy-target="code-04-nonce">Salin</button></div>
+  <Snippet id="code-04-nonce" lang="bash" code={`cast nonce 0xAlamatDeployer --rpc-url "$SEPOLIA_RPC_URL"
+  cast balance 0xAlamatDeployer --rpc-url "$SEPOLIA_RPC_URL" --ether
+  cast chain-id --rpc-url "$SEPOLIA_RPC_URL"`} />
+</div>
+
+Nonce juga memengaruhi alamat kontrak dengan `CREATE`. Jika kamu mengirim transaksi lain dari akun yang sama sebelum deploy, alamat kontrak berubah. Ini bukan masalah selama kamu mencatat alamat hasil deploy, bukan menebaknya.
+
+### Kebiasaan yang membuat kunci bocor
+
+<ul>
+  <li>Menempel private key ke file `.env` yang ikut ter-commit.</li>
+  <li>Mengambil screenshot terminal yang menampilkan key atau seed.</li>
+  <li>Mengimpor seed utama ke situs faucet, airdrop, atau tools yang tidak dikenal.</li>
+  <li>Memakai ekstensi wallet palsu dari hasil pencarian iklan.</li>
+  <li>Menjalankan perintah `--private-key` di shell yang riwayatnya tersimpan.</li>
+  <li>Membagikan file keystore beserta passwordnya.</li>
+</ul>
+
+<div class="note">
+  <span class="note-label">Alamat boleh publik, kunci tidak</span>
+  <p>Alamat wallet aman dibagikan dan memang perlu untuk faucet. Private key, seed phrase, dan password keystore tidak boleh dibagikan ke siapa pun, termasuk orang yang mengaku dari tim support.</p>
+</div>

@@ -1,0 +1,39 @@
+---
+order: 1
+title: "Peta kurikulum"
+group: "Orientasi"
+kind: "home-block"
+tracked: false
+---
+
+<h2>Dari perintah pertama sampai kontrak yang bisa dipertanggungjawabkan.</h2>
+
+<p class="block-lead">Empat bagian. Fondasi alat dan proyek, lalu pengujian berlapis, lalu jaringan dan deploy, lalu debugging dan satu proyek utuh. Jangan lompat ke invariant test sebelum unit test dan fuzz test terasa biasa.</p>
+
+<ol class="curriculum">
+  <li><a href="#toolchain"><span class="curr-num">01</span><span><span class="curr-title">Toolchain kontrak</span><span class="curr-desc">Compiler, test runner, node, CLI, dan script dalam satu alur.</span></span></a></li>
+  <li><a href="#pasang"><span class="curr-num">02</span><span><span class="curr-title">Memasang Foundry</span><span class="curr-desc">foundryup, Git Bash di Windows, PATH, dan cek versi.</span></span></a></li>
+  <li><a href="#proyek"><span class="curr-num">03</span><span><span class="curr-title">Anatomi proyek</span><span class="curr-desc">src, test, script, lib, foundry.toml, remapping, profil.</span></span></a></li>
+  <li><a href="#compile"><span class="curr-num">04</span><span><span class="curr-title">Compile dan error</span><span class="curr-desc">forge build, artifact, inspect, dan triase pesan compiler.</span></span></a></li>
+  <li><a href="#remix"><span class="curr-num">05</span><span><span class="curr-title">Remix IDE</span><span class="curr-desc">Remix VM, compiler, deploy, debugger, dan batasnya.</span></span></a></li>
+  <li><a href="#openzeppelin"><span class="curr-num">06</span><span><span class="curr-title">OpenZeppelin</span><span class="curr-desc">Dependency bertag, remapping, komposisi, dan Contracts Wizard.</span></span></a></li>
+  <li><a href="#unit"><span class="curr-num">07</span><span><span class="curr-title">Unit test pertama</span><span class="curr-desc">setUp, assert, expectRevert, expectEmit, dan nama test.</span></span></a></li>
+  <li><a href="#cheatcode"><span class="curr-num">08</span><span><span class="curr-title">Cheatcode dan skenario</span><span class="curr-desc">Prank, deal, warp, roll, label, dan snapshot.</span></span></a></li>
+  <li><a href="#test-kuat"><span class="curr-num">09</span><span><span class="curr-title">Test yang kuat</span><span class="curr-desc">Batas, akses, event, table test, dan jebakan coverage.</span></span></a></li>
+  <li><a href="#fuzz"><span class="curr-num">10</span><span><span class="curr-title">Fuzz testing</span><span class="curr-desc">Input acak, bound, assume, seed, shrinking, dan corpus.</span></span></a></li>
+  <li><a href="#invariant"><span class="curr-num">11</span><span><span class="curr-title">Invariant testing</span><span class="curr-desc">Properti, handler, ghost variable, dan urutan panggilan.</span></span></a></li>
+  <li><a href="#kualitas"><span class="curr-num">12</span><span><span class="curr-title">Coverage, gas, lint</span><span class="curr-desc">Snapshot, laporan gas, ukuran kontrak, fmt, dan mutasi.</span></span></a></li>
+  <li><a href="#ci"><span class="curr-num">13</span><span><span class="curr-title">CI dan disiplin tim</span><span class="curr-desc">GitHub Actions, profil CI, secret, dan gate rilis.</span></span></a></li>
+  <li><a href="#anvil"><span class="curr-num">14</span><span><span class="curr-title">Anvil</span><span class="curr-desc">Node lokal, akun berisi ETH, state, dan fork.</span></span></a></li>
+  <li><a href="#script"><span class="curr-num">15</span><span><span class="curr-title">Forge script</span><span class="curr-desc">Simulasi, broadcast, resume, dan pembacaan artifact.</span></span></a></li>
+  <li><a href="#deploy"><span class="curr-num">16</span><span><span class="curr-title">Deploy dan verifikasi</span><span class="curr-desc">Sepolia, keystore, Etherscan, Sourcify, dan checklist.</span></span></a></li>
+  <li><a href="#cast"><span class="curr-num">17</span><span><span class="curr-title">Cast CLI</span><span class="curr-desc">Call, send, storage, logs, ABI, dan keystore.</span></span></a></li>
+  <li><a href="#fork"><span class="curr-num">18</span><span><span class="curr-title">Fork testing</span><span class="curr-desc">State nyata, blok tetap, impersonate, dan batas RPC.</span></span></a></li>
+  <li><a href="#debug"><span class="curr-num">19</span><span><span class="curr-title">Debugging transaksi</span><span class="curr-desc">Trace, console.log, debugger, dan pola kegagalan umum.</span></span></a></li>
+  <li><a href="#proyek-akhir"><span class="curr-num">20</span><span><span class="curr-title">Proyek MiniVault</span><span class="curr-desc">Kontrak, unit test, fuzz, invariant, script, dan deploy lokal.</span></span></a></li>
+</ol>
+
+<aside class="note">
+  <span class="note-label">Cara membaca</span>
+  <p>Bab 01 sampai 06 memasang meja kerja. Bab 07 sampai 13 membuat test yang layak dipercaya. Bab 14 sampai 18 membawa kontrak ke jaringan. Bab 19 dan 20 menggabungkan semuanya. Kalau kamu baru menyelesaikan Stage 3, mulai dari Bab 01 dan jangan menyalin proyek akhir sebelum menulis test sendiri.</p>
+</aside>

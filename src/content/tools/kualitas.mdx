@@ -1,0 +1,123 @@
+---
+order: 14
+title: "Coverage, gas, lint"
+group: "Pengujian"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 12<span class="chapter-type">KUALITAS</span></p>
+  <h2>Ukur yang penting, jangan mengejar angka yang mudah.</h2>
+  <p class="chapter-lead">Coverage, gas, ukuran kontrak, format, dan lint adalah alat bantu keputusan. Tidak satu pun boleh menjadi satu-satunya alasan sebuah kontrak dianggap siap.</p>
+  <ul class="goals">
+    <li>Menjalankan coverage dan membaca batasannya.</li>
+    <li>Membuat snapshot gas dan membandingkan perubahan.</li>
+    <li>Memeriksa ukuran runtime code terhadap batas EIP-170.</li>
+    <li>Memakai fmt, lint, dan mutation test secara proporsional.</li>
+  </ul>
+</header>
+
+### Coverage
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-12-coverage">Salin</button></div>
+  <Snippet id="code-12-coverage" lang="bash" code={`# ringkasan per file
+  forge coverage
+
+  # laporan lcov untuk tool lain
+  forge coverage --report lcov --report-file lcov.info
+
+  # batasi ke satu contract test
+  forge coverage --match-contract MiniVaultTest
+
+  # bantuan untuk proyek dengan via_ir / stack too deep
+  forge coverage --ir-minimum`} />
+</div>
+
+Coverage menjawab "baris mana yang pernah dieksekusi", bukan "apakah hasilnya benar". Fungsi yang dieksekusi tanpa assertion tetap dihitung. Cabang `else` yang tidak pernah masuk akan terlihat. Gunakan laporan untuk menemukan area yang belum kamu sentuh, lalu tulis test yang memeriksa perilaku di area itu.
+
+Untuk source map yang akurat, `forge coverage` mematikan optimizer dan `via_ir` secara default. Artinya bytecode coverage bisa berbeda dari build produksi. `--ir-minimum` adalah workaround saat muncul stack too deep, bukan baseline yang lebih baik. Jalankan `forge build` lagi setelah coverage jika langkah berikutnya membutuhkan artifact produksi.
+
+### Gas dan snapshot
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-12-gas">Salin</button></div>
+  <Snippet id="code-12-gas" lang="bash" code={`# laporan gas per test
+  forge test --gas-report
+
+  # simpan snapshot
+  forge snapshot
+
+  # bandingkan dengan snapshot sebelumnya
+  forge snapshot --diff
+
+  # gagal bila gas berubah dari snapshot
+  forge snapshot --check`} />
+</div>
+
+Snapshot gas berguna untuk melihat perubahan yang tidak disengaja. Tetapi gas dapat berubah karena compiler, optimizer, atau urutan test. Jangan memakai `--check` secara buta di CI tanpa memahami sumber variasi. Untuk kontrak yang sensitif biaya, tinjau perubahan besar secara manual.
+
+### Ukuran kontrak
+
+EIP-170 membatasi runtime code kontrak pada 24.576 byte. `forge build --sizes` menunjukkan ukuran setiap kontrak. Jika mendekati batas, pertimbangkan memindahkan logika ke library, memecah kontrak, atau meninjau dependency yang tidak terpakai. Mengaktifkan optimizer bisa mengurangi ukuran, tetapi bukan jaminan.
+
+<div class="term">
+  <div class="term-head"><span>forge build --sizes</span><span>contoh bentuk tabel</span></div>
+  <pre>{"Contract          Runtime Size  Init Size  Margin\nMiniVault         6.2 kB        6.5 kB     18.3 kB\nTokenKelas        8.4 kB        8.9 kB     16.1 kB\nBesar             24.1 kB       24.7 kB    0.4 kB"}</pre>
+</div>
+
+Angka di atas adalah ilustrasi, bukan hasil kontrak tertentu. Margin kecil berarti perubahan kecil bisa melewati batas. Ukur setelah build final, bukan setelah versi lama.
+
+### Format dan lint
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-12-fmt">Salin</button></div>
+  <Snippet id="code-12-fmt" lang="bash" code={`# format semua file
+  forge fmt
+
+  # cek tanpa menulis
+  forge fmt --check
+
+  # lint source
+  forge lint
+
+  # cek selector collision
+  forge selectors collision`} />
+</div>
+
+Format yang konsisten mengurangi noise di review. Lint menangkap pola berisiko seperti unchecked call, tx.origin, atau event yang tidak di-index. Jangan menganggap lint bersih sebagai audit. Lint hanya melihat pola yang dikenal, bukan desainmu.
+
+### Gate yang masuk akal
+
+<div class="table-wrap">
+  <table>
+    <caption>Contoh pembagian gate dan sinyal. Sesuaikan dengan risiko proyek.</caption>
+    <thead>
+      <tr><th scope="col">Pemeriksaan</th><th scope="col">Perlakukan sebagai</th><th scope="col">Alasan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`forge build`</td><td>Gate wajib</td><td>Tanpa build tidak ada artifact yang bisa diuji.</td></tr>
+      <tr><td>`forge test`</td><td>Gate wajib</td><td>Test yang gagal harus menghentikan rilis.</td></tr>
+      <tr><td>`forge fmt --check`</td><td>Gate wajib</td><td>Murah dan menghilangkan noise review.</td></tr>
+      <tr><td>`forge build --sizes`</td><td>Gate dengan ambang</td><td>Kontrak di atas batas tidak bisa deploy.</td></tr>
+      <tr><td>Coverage</td><td>Sinyal</td><td>Angka tinggi tidak membuktikan assertion benar.</td></tr>
+      <tr><td>Gas snapshot</td><td>Sinyal</td><td>Perubahan bisa disengaja atau berasal dari compiler.</td></tr>
+      <tr><td>Mutation score</td><td>Sinyal</td><td>Berguna, tetapi lambat dan belum menjadi gate umum.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<aside class="note">
+  <span class="note-label">Inti bab</span>
+  <p>Coverage menunjukkan area yang belum disentuh. Snapshot gas menunjukkan perubahan biaya. Ukuran kontrak menentukan apakah deploy mungkin. Format dan lint menjaga kebersihan. Semuanya sinyal, bukan pengganti test perilaku dan review.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Jalankan `forge coverage` pada proyek latihan. Temukan satu cabang yang belum pernah dieksekusi, lalu tulis test yang mengeksekusinya dan memeriksa hasilnya. Jangan berhenti pada menaikkan persentase.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Jawaban bergantung proyek. Cabang yang belum dieksekusi sering berupa jalur revert, pause, atau nilai nol. Test yang baik memakai `expectRevert` atau memeriksa state, bukan hanya memanggil fungsi agar barisnya berwarna hijau.</p>
+  </details>
+</div>

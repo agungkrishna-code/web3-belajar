@@ -1,0 +1,141 @@
+---
+order: 5
+title: "Fungsi dan closure"
+group: "Bahasa JavaScript"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 03<span class="chapter-type">BAHASA</span></p>
+  <h2>Fungsi adalah unit terkecil yang bisa kamu percaya.</h2>
+  <p class="chapter-lead">Fungsi bukan hanya pembungkus kode. Ia menentukan input, output, dan state yang boleh diingat. Closure memungkinkan state itu hidup tanpa variabel global. Arrow function mengubah perilaku `this`. Semuanya perlu dipilih dengan sengaja.</p>
+  <ul class="goals">
+    <li>Membedakan declaration, expression, dan arrow function.</li>
+    <li>Memakai parameter default, rest, dan spread dengan benar.</li>
+    <li>Menjelaskan closure dan kenapa ia berguna untuk state lokal.</li>
+    <li>Menulis fungsi murni dan mengenali efek samping.</li>
+  </ul>
+</header>
+
+### Tiga bentuk, satu tujuan
+
+Function declaration bisa dipanggil sebelum barisnya karena hoisting. Function expression dan arrow function tidak. Arrow function tidak punya `this` sendiri, tidak punya `arguments`, dan tidak bisa dipakai sebagai constructor. Di komponen React, arrow function nyaman untuk callback karena `this` tidak berubah.
+
+<div class="code-block">
+  <div class="code-head"><span>bentuk-fungsi.js</span><button class="copy-btn" type="button" data-copy-target="code-03-forms">Salin</button></div>
+  <Snippet id="code-03-forms" lang="js" code={`// Declaration: hoisted, bisa dipanggil lebih awal
+  function tambah(a, b) {
+    return a + b;
+  }
+
+  // Expression: disimpan di variabel
+  const kurang = function (a, b) {
+    return a - b;
+  };
+
+  // Arrow: ringkas, tidak punya this sendiri
+  const kali = (a, b) => a * b;
+
+  // Default, rest, dan spread
+  function total(harga, jumlah = 1, ...biayaLain) {
+    return harga * jumlah + biayaLain.reduce((sum, item) => sum + item, 0);
+  }
+
+  const angka = [2, 3, 4];
+  const hasil = tambah(...angka); // spread menjadi argumen terpisah
+
+  console.log(total(10, 2, 1, 1)); // 22`} />
+</div>
+
+### Closure: fungsi yang mengingat lingkupnya
+
+Closure terjadi ketika fungsi mengakses variabel dari lingkup luar setelah lingkup itu selesai. Contoh paling berguna adalah counter: setiap counter punya nilai sendiri, dan tidak ada yang bisa mengubahnya dari luar kecuali lewat fungsi yang disediakan.
+
+<div class="code-block">
+  <div class="code-head"><span>counter.js</span><button class="copy-btn" type="button" data-copy-target="code-03-closure">Salin</button></div>
+  <Snippet id="code-03-closure" lang="js" code={`function createCounter(start = 0) {
+    let value = start; // hidup selama fungsi yang memakainya hidup
+
+    return {
+      increment() {
+        value += 1;
+        return value;
+      },
+      reset() {
+        value = start;
+        return value;
+      },
+      read() {
+        return value;
+      }
+    };
+  }
+
+  const counterA = createCounter();
+  const counterB = createCounter(10);
+
+  counterA.increment(); // 1
+  counterA.increment(); // 2
+  counterB.increment(); // 11
+  counterA.read();      // 2, tidak terpengaruh counterB`} />
+</div>
+
+Closure juga dipakai di hook React. Nilai state yang dibaca di dalam callback adalah nilai pada render saat callback dibuat, bukan nilai terbaru. Itu bukan bug React; itu cara closure bekerja. Kalau kamu butuh nilai terbaru, pakai functional update atau ref.
+
+<div class="lab" id="lab-closure">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 02</p>
+    <h3>Buat counter, lalu buktikan state-nya terpisah.</h3>
+    <p>Setiap kartu di bawah dibuat oleh `createCounter(0)` yang sama. Tambah counter baru dan tekan tombolnya. Nilai tidak saling mengganggu karena setiap pemanggilan membuat closure sendiri.</p>
+  </div>
+  <div class="lab-body">
+    <div class="counter-toolbar"> <button class="btn btn-primary" id="counter-add" type="button">Buat counter baru</button> <span class="pill-list"><span class="mono">let value = start;</span></span> </div>
+    <div class="counter-list" id="counter-list"></div>
+    <p class="counter-empty" id="counter-empty" hidden="">Belum ada counter.</p>
+    <aside class="note">
+      <span class="note-label">Yang diamati</span>
+      <p>Counter tidak memakai variabel global. Setiap nilai hanya bisa diubah lewat metode yang dikembalikan fungsi. Itu pola yang sama dengan modul dan hook: state privat, akses terkontrol.</p>
+    </aside>
+  </div>
+</div>
+
+### Fungsi murni dan efek samping
+
+Fungsi murni hanya bergantung pada argumen dan tidak mengubah apa pun di luar dirinya. Ia mudah diuji dan mudah diprediksi. Fungsi yang menulis ke database, memanggil API, atau mengubah array global punya efek samping. Efek samping tidak jahat; aplikasi butuh efek samping. Yang penting adalah menempatkannya di batas yang jelas, bukan menyebar di setiap fungsi.
+
+<div class="grid-2">
+  <div>
+    <h4>Murni</h4>
+    <ul>
+      <li>Input sama, output sama.</li>
+      <li>Tidak membaca waktu, random, atau state global.</li>
+      <li>Mengembalikan nilai baru, tidak memutasi argumen.</li>
+      <li>Mudah diuji tanpa mock.</li>
+    </ul>
+  </div>
+  <div>
+    <h4>Efek samping</h4>
+    <ul>
+      <li>Menulis file, database, atau localStorage.</li>
+      <li>Mengirim request jaringan.</li>
+      <li>Mengubah DOM atau memutar audio.</li>
+      <li>Memutasi object yang dipakai pihak lain.</li>
+    </ul>
+  </div>
+</div>
+
+<aside class="note">
+  <span class="note-label">Inti bab</span>
+  <p>Fungsi yang baik punya nama yang menjelaskan niat, input yang jelas, dan satu alasan untuk berubah. Closure menyimpan state tanpa global. Arrow function bukan pengganti semua function; ia alat untuk callback yang tidak butuh `this` sendiri.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Buat fungsi `createRateLimiter(limit)` yang mengembalikan fungsi. Setiap pemanggilan menambah hitungan. Kalau hitungan melebihi limit, kembalikan `false`; jika belum, `true`. Jelaskan variabel mana yang tertutup closure.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>`function createRateLimiter(limit) { let used = 0; return () => { used += 1; return used <= limit; }; }`. Variabel `used` tertutup dan hanya bisa diakses oleh fungsi yang dikembalikan. Setiap limiter punya `used` sendiri.</p>
+  </details>
+</div>

@@ -1,0 +1,49 @@
+---
+order: 0
+title: "Mulai di sini"
+group: "Orientasi"
+kind: "hero"
+tracked: false
+---
+
+<div class="hero-copy">
+  <p class="chapter-mark">Tahap 5 / Frontend / Next.js</p>
+  <h1>Frontend Web3 dengan Next.js</h1>
+  <p class="hero-lead">Hubungkan wallet ke MiniVault dengan Wagmi dan Viem. Tampilkan saldo, kirim transaksi, dan beri tahu pengguna ketika jaringan mengonfirmasinya.</p>
+  <div class="hero-actions"> <a class="btn btn-primary" href="#nextjs">Mulai Bab 01</a> <a class="btn btn-quiet" href="#peta">Lihat peta kurikulum</a> </div>
+  <p class="hero-note">17 bab, 12 lab interaktif, 1 proyek akhir, 20 soal uji kompetensi. Tanpa akun, tanpa wallet nyata, tanpa dana.</p>
+</div>
+
+<div>
+  <div class="wallet-shell" id="hero-wallet">
+    <div class="wallet-top"> <span class="wallet-app"> <strong>MiniVault</strong> <small>jembatan-dapp.local</small> </span> <span class="wallet-chip" id="hero-chip">belum terhubung</span> </div>
+    <div class="wallet-body">
+      <div class="wallet-ident"> <span class="wallet-avatar" id="hero-avatar" aria-hidden="true">--</span> <span class="wallet-ident-text"> <strong id="hero-account">Belum ada akun</strong> <span class="wallet-address" id="hero-address">Klik hubungkan untuk memulai</span> </span> <span class="wallet-chip" id="hero-network">Sepolia</span> </div>
+      <dl class="wallet-balances">
+        <div>
+          <dt>Saldo wallet</dt>
+          <dd><span id="hero-eth">0.0000</span><small>ETH</small></dd>
+        </div>
+        <div>
+          <dt>Saldo vault</dt>
+          <dd><span id="hero-vault">0.0000</span><small>ETH</small></dd>
+        </div>
+      </dl>
+      <ul class="wallet-targets" aria-label="Delapan target tahap 5">
+        <li id="hero-target-connect"><span class="tick" aria-hidden="true">1</span>Connect wallet</li>
+        <li id="hero-target-address"><span class="tick" aria-hidden="true">2</span>Tampilkan address</li>
+        <li id="hero-target-balance"><span class="tick" aria-hidden="true">3</span>Baca saldo ETH</li>
+        <li id="hero-target-read"><span class="tick" aria-hidden="true">4</span>Baca data kontrak</li>
+        <li id="hero-target-write"><span class="tick" aria-hidden="true">5</span>Kirim transaksi</li>
+        <li id="hero-target-sign"><span class="tick" aria-hidden="true">6</span>Tanda tangan pesan</li>
+        <li id="hero-target-status"><span class="tick" aria-hidden="true">7</span>Status transaksi</li>
+        <li id="hero-target-event"><span class="tick" aria-hidden="true">8</span>Event blockchain</li>
+      </ul>
+    </div>
+    <div class="wallet-foot">
+      <p class="inst-note" id="hero-note">Simulasi. Tidak ada wallet nyata yang diminta.</p>
+      <div class="wallet-actions"> <button class="btn btn-primary btn-small" id="hero-connect" type="button">Hubungkan</button> <button class="btn btn-quiet btn-small" id="hero-send" type="button" disabled="">Kirim 0.01 ETH</button> </div>
+    </div>
+  </div>
+  <p class="hero-wallet-note">Panel ini memakai state simulasi yang sama dengan lab Lab 04 sampai 12. Apa yang kamu lakukan di sini terlihat di lab, dan sebaliknya.</p>
+</div>

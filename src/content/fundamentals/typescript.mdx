@@ -1,0 +1,180 @@
+---
+order: 14
+title: "TypeScript dasar"
+group: "TypeScript"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 12<span class="chapter-type">TIPE</span></p>
+  <h2>TypeScript bukan JavaScript yang lebih sulit. Ia compiler yang menolak tebakan.</h2>
+  <p class="chapter-lead">TypeScript menambahkan pemeriksaan statis di atas JavaScript. Tujuannya bukan membuat kode lebih panjang, tetapi membuat kesalahan bentuk data terlihat sebelum aplikasi berjalan. Compiler bisa membantu atau melawan, tergantung apakah tipenya mewakili kenyataan.</p>
+  <ul class="goals">
+    <li>Membedakan inferensi dan anotasi tipe.</li>
+    <li>Memilih `interface`, `type`, union, dan literal type.</li>
+    <li>Mempersempit union dengan typeof, in, instanceof, dan discriminant.</li>
+    <li>Membedakan `unknown`, `any`, dan `never`.</li>
+  </ul>
+</header>
+
+### Mulai dari inferensi
+
+TypeScript sudah bisa menebak tipe dari nilai awal. Kamu tidak perlu menulis anotasi di setiap baris. Anotasi berguna di batas modul: parameter fungsi publik, bentuk respons API, dan object yang sengaja kosong. Terlalu banyak anotasi membuat kode berisik; terlalu sedikit membuat tipe menjadi `any` tanpa disadari.
+
+<div class="code-block">
+  <div class="code-head"><span>dasar.ts</span><button class="copy-btn" type="button" data-copy-target="code-12-basic">Salin</button></div>
+  <Snippet id="code-12-basic" lang="ts" code={`// Inferensi: tipe diturunkan dari nilai
+  const symbol = "ETH";              // "ETH", literal type
+  let decimals = 18;                 // number
+  const tags = ["erc20", "testnet"]; // string[]
+
+  // Anotasi di batas fungsi
+  function formatUnits(value: bigint, decimals: number): string {
+    const base = 10n ** BigInt(decimals);
+    return \`\${value / base}.\${value % base}\`;
+  }
+
+  // Object dan interface
+  interface Token {
+    readonly id: string;
+    symbol: string;
+    decimals: number;
+    supplyWei: bigint;
+    verified?: boolean;
+  }
+
+  const eth: Token = {
+    id: "eth",
+    symbol: "ETH",
+    decimals: 18,
+    supplyWei: 120000000000000000000000000n
+  };`} />
+</div>
+
+`const symbol = "ETH"` mendapat literal type `"ETH"`, bukan `string`. Itu berguna untuk discriminant. `let decimals = 18` mendapat `number` karena nilainya bisa berubah. `readonly` mencegah penulisan properti setelah object dibuat, tetapi tidak membekukan object saat runtime.
+
+### interface atau type
+
+<div class="grid-2">
+  <div>
+    <h4>interface</h4>
+    <ul>
+      <li>Cocok untuk bentuk object dan API publik.</li>
+      <li>Bisa di-extends dan declaration merging.</li>
+      <li>Pesan error biasanya lebih mudah dibaca.</li>
+    </ul>
+  </div>
+  <div>
+    <h4>type</h4>
+    <ul>
+      <li>Bisa menjadi union, tuple, atau tipe primitif.</li>
+      <li>Bisa memakai intersection dan mapped type.</li>
+      <li>Tidak bisa dideklarasikan ulang dengan nama sama.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="code-block">
+  <div class="code-head"><span>union.ts</span><button class="copy-btn" type="button" data-copy-target="code-12-union">Salin</button></div>
+  <Snippet id="code-12-union" lang="ts" code={`type ChainId = 1 | 11155111 | 31337;
+
+  type Payment =
+    | { kind: "native"; amountWei: bigint }
+    | { kind: "token"; amountWei: bigint; token: \`0x\${string}\` };
+
+  type ApiState =
+    | { status: "idle" }
+    | { status: "loading" }
+    | { status: "success"; data: Token[] }
+    | { status: "error"; message: string };
+
+  // Intersection: semua properti harus ada
+  type VerifiedToken = Token & { verified: true };`} />
+</div>
+
+### Narrowing
+
+Union hanya berguna kalau kamu bisa mempersempitnya. TypeScript membaca `typeof`, perbandingan literal, operator `in`, `instanceof`, dan type predicate. Setelah narrowing, field yang tidak mungkin di cabang itu tidak bisa diakses.
+
+<div class="code-block">
+  <div class="code-head"><span>narrowing.ts</span><button class="copy-btn" type="button" data-copy-target="code-12-narrow">Salin</button></div>
+  <Snippet id="code-12-narrow" lang="ts" code={`function describe(payment: Payment): string {
+    if (payment.kind === "native") {
+      return \`\${payment.amountWei} wei\`;
+    }
+
+    // Di sini payment sudah pasti cabang token
+    return \`\${payment.token}: \${payment.amountWei} unit\`;
+  }
+
+  function isToken(value: unknown): value is Token {
+    if (value === null || typeof value !== "object") return false;
+    const candidate = value as Record<string, unknown>;
+    return typeof candidate.symbol === "string"
+      && typeof candidate.decimals === "number"
+      && typeof candidate.supplyWei === "string";
+  }`} />
+</div>
+
+`value is Token` adalah type predicate. Ia memberi tahu compiler bahwa fungsi mengembalikan boolean sekaligus mempersempit nilai. Predikat hanya boleh dipakai kalau pemeriksaannya benar-benar membuktikan bentuk tersebut. Kalau tidak, kamu berbohong kepada compiler.
+
+<div class="lab" id="lab-narrow">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 10</p>
+    <h3>Pilih guard yang benar untuk discriminated union.</h3>
+    <p>Gunakan tipe `Payment` di atas. Setiap pilihan punya konsekuensi: ada yang tidak valid secara sintaks, ada yang tidak cukup sempit.</p>
+  </div>
+  <div class="lab-body">
+    <div class="check-list" id="narrow-list">
+      <div class="check-row" data-answer="kind">
+        <p>Cara mempersempit union berdasarkan properti `kind` adalah?</p>
+        <select aria-label="Cara mempersempit union"> <option value="">Pilih</option> <option value="kind">if (payment.kind === "token")</option> <option value="typeof">if (typeof payment === "token")</option> <option value="instance">if (payment instanceof "token")</option> <option value="string">if (String(payment) === "token")</option> </select>
+        <p class="why" hidden="">Perbandingan literal pada properti discriminant membuat TypeScript tahu cabang mana yang aktif.</p>
+      </div>
+      <div class="check-row" data-answer="ya">
+        <p>Setelah `if (payment.kind === "token")`, apakah `payment.token` bisa diakses?</p>
+        <select aria-label="Akses field token setelah narrowing"> <option value="">Pilih</option> <option value="ya">Ya, karena cabang sudah token</option> <option value="tidak">Tidak, harus memakai any</option> <option value="runtime">Hanya saat runtime</option> </select>
+        <p class="why" hidden="">Narrowing membuat field khusus cabang tersedia. Casting ke any justru membuang pemeriksaan yang sudah kamu bayar.</p>
+      </div>
+      <div class="check-row" data-answer="never">
+        <p>Pada `switch` exhaustive, tipe apa yang tersisa di default jika semua kasus ditangani?</p>
+        <select aria-label="Tipe pada default exhaustive"> <option value="">Pilih</option> <option value="any">any</option> <option value="unknown">unknown</option> <option value="never">never</option> <option value="void">void</option> </select>
+        <p class="why" hidden="">`never` menandakan nilai yang tidak mungkin ada. Kalau kamu menambah cabang baru dan lupa menanganinya, compiler akan mengeluh.</p>
+      </div>
+    </div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="narrow-check" type="button">Periksa jawaban</button> <button class="btn btn-quiet" id="narrow-reset" type="button">Ulangi</button> </div>
+    <p class="status" id="narrow-status" role="status" aria-live="polite">Belum ada jawaban yang diperiksa.</p>
+  </div>
+</div>
+
+### unknown, any, dan never
+
+<div class="table-wrap">
+  <table>
+    <caption>Tiga tipe yang sering disalahpahami.</caption>
+    <thead>
+      <tr><th scope="col">Tipe</th><th scope="col">Arti</th><th scope="col">Kapan dipakai</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`unknown`</td><td>Nilai yang belum diketahui tipenya, harus dipersempit</td><td>Hasil `JSON.parse`, input eksternal, parameter generik</td></tr>
+      <tr><td>`any`</td><td>Matikan pemeriksaan untuk nilai ini</td><td>Hampir tidak pernah. Bisa dipakai saat migrasi darurat, lalu segera dihapus</td></tr>
+      <tr><td>`never`</td><td>Nilai yang tidak mungkin terjadi</td><td>Fungsi yang selalu melempar, default exhaustive, filter tipe</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<aside class="warn">
+  <span class="note-label">strict bukan opsional</span>
+  <p>Aktifkan `"strict": true`. Tanpa itu, `strictNullChecks` bisa mati dan `null` diperlakukan seperti nilai biasa. Error yang muncul saat strict biasanya bug nyata, bukan gangguan.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Buat tipe `ApiState` untuk request token dengan empat status: idle, loading, success, error. Pastikan field `data` hanya bisa diakses saat success dan `message` hanya saat error.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Gunakan discriminated union: `{ status: "idle" } | { status: "loading" } | { status: "success"; data: Token[] } | { status: "error"; message: string }`. Setelah memeriksa `state.status === "success"`, TypeScript hanya mengizinkan akses `data`.</p>
+  </details>
+</div>

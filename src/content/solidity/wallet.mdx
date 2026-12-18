@@ -1,0 +1,218 @@
+---
+order: 16
+title: "Proyek: Simple Wallet"
+label: "Simple Wallet"
+group: "Lima proyek"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 14<span class="chapter-type">PROYEK</span></p>
+  <h2>Proyek 4: Simple Wallet.</h2>
+  <p class="chapter-lead">Wallet kontrak adalah tempat menyimpan ETH dengan aturan. Di sinilah reentrancy berhenti menjadi teori dan menjadi saldo yang benar-benar bisa hilang.</p>
+  <ul class="goals">
+    <li>Menerima deposit dan melacak saldo per pengguna.</li>
+    <li>Menerapkan checks-effects-interactions dan guard.</li>
+    <li>Menangani kegagalan transfer ETH.</li>
+    <li>Memisahkan dana pengguna dari dana tak terduga.</li>
+  </ul>
+</header>
+
+<h3>Spesifikasi</h3>
+
+<ul>
+  <li>Setiap alamat bisa menyetor minimal 0,001 ETH.</li>
+  <li>Saldo per pengguna dicatat di kontrak.</li>
+  <li>Pengguna bisa menarik sebagian atau seluruh saldonya.</li>
+  <li>Penarikan mengikuti CEI dan dilindungi guard.</li>
+  <li>Owner bisa mengambil ETH yang masuk di luar akuntansi (forced ETH).</li>
+</ul>
+
+<div class="code-block">
+  <div class="code-head"><span>src/SimpleWallet.sol</span><button class="copy-btn" type="button" data-copy-target="code-14a">Salin</button></div>
+  <Snippet id="code-14a" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  contract SimpleWallet {
+      address public immutable owner;
+      uint256 public constant MIN_DEPOSIT = 0.001 ether;
+
+      mapping(address => uint256) public balanceOf;
+      uint256 public totalDeposits;
+
+      bool private locked;
+
+      event Deposited(address indexed from, uint256 amount);
+      event Withdrawn(address indexed to, uint256 amount);
+      event Swept(address indexed to, uint256 amount);
+
+      error BelowMinimum();
+      error InsufficientBalance();
+      error TransferFailed();
+      error ReentrantCall();
+      error NotOwner();
+
+      constructor() {
+          owner = msg.sender;
+      }
+
+      modifier nonReentrant() {
+          if (locked) revert ReentrantCall();
+          locked = true;
+          _;
+          locked = false;
+      }
+
+      modifier onlyOwner() {
+          if (msg.sender != owner) revert NotOwner();
+          _;
+      }
+
+      receive() external payable {
+          _deposit();
+      }
+
+      function deposit() external payable {
+          _deposit();
+      }
+
+      function _deposit() private {
+          if (msg.value < MIN_DEPOSIT) revert BelowMinimum();
+          balanceOf[msg.sender] += msg.value;
+          totalDeposits += msg.value;
+          emit Deposited(msg.sender, msg.value);
+      }
+
+      function withdraw(uint256 amount) external nonReentrant {
+          uint256 available = balanceOf[msg.sender];
+          if (amount == 0 || amount > available) revert InsufficientBalance();
+
+          // effects sebelum interaction
+          balanceOf[msg.sender] = available - amount;
+          totalDeposits -= amount;
+
+          (bool ok, ) = payable(msg.sender).call{value: amount}("");
+          if (!ok) revert TransferFailed();
+
+          emit Withdrawn(msg.sender, amount);
+      }
+
+      // ETH yang dipaksa masuk (selfdestruct / block reward) tidak masuk akuntansi.
+      // Owner boleh mengambil kelebihan, bukan dana pengguna.
+      function sweepExtra() external onlyOwner {
+          uint256 extra = address(this).balance - totalDeposits;
+          if (extra == 0) return;
+          (bool ok, ) = payable(owner).call{value: extra}("");
+          if (!ok) revert TransferFailed();
+          emit Swept(owner, extra);
+      }
+  }`} />
+</div>
+
+`sweepExtra` memakai selisih antara saldo kontrak dan total kewajiban. Kalau ada bug yang membuat `totalDeposits` lebih besar dari saldo, pengurangan akan underflow dan revert. Itu lebih baik daripada mengirim dana pengguna secara diam-diam. Namun invariant ini harus diuji dengan fuzz: saldo kontrak harus selalu setidaknya sebesar total deposit.
+
+### Kenapa tidak memakai `transfer`
+
+`transfer` hanya memberikan 2300 gas ke penerima. Kontrak penerima yang punya logika `receive` sedikit lebih berat akan gagal, sehingga pengguna tidak bisa menarik dananya. `call` meneruskan gas dan mengembalikan status, sehingga kamu bisa menangani kegagalan dengan jelas.
+
+Namun `call` membuka pintu reentrancy. Karena itu guard dan CEI wajib. Guard saja tidak cukup jika ada jalur lain yang tidak memakai guard. Urutan state-first adalah pertahanan utama.
+
+<div class="code-block">
+  <div class="code-head"><span>test/SimpleWallet.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-14b">Salin</button></div>
+  <Snippet id="code-14b" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  import {Test} from "forge-std/Test.sol";
+  import {SimpleWallet} from "../src/SimpleWallet.sol";
+
+  contract SimpleWalletTest is Test {
+      SimpleWallet wallet;
+      address alice = address(0xA11CE);
+
+      function setUp() public {
+          wallet = new SimpleWallet();
+          vm.deal(alice, 10 ether);
+      }
+
+      function testDepositDanWithdraw() public {
+          vm.prank(alice);
+          wallet.deposit{value: 1 ether}();
+
+          assertEq(wallet.balanceOf(alice), 1 ether);
+          assertEq(address(wallet).balance, 1 ether);
+
+          vm.prank(alice);
+          wallet.withdraw(0.4 ether);
+
+          assertEq(wallet.balanceOf(alice), 0.6 ether);
+          assertEq(alice.balance, 9.4 ether);
+      }
+
+      function testTidakBisaWithdrawLebih() public {
+          vm.prank(alice);
+          wallet.deposit{value: 1 ether}();
+
+          vm.prank(alice);
+          vm.expectRevert(SimpleWallet.InsufficientBalance.selector);
+          wallet.withdraw(2 ether);
+      }
+
+      function testDepositDiBawahMinimum() public {
+          vm.prank(alice);
+          vm.expectRevert(SimpleWallet.BelowMinimum.selector);
+          wallet.deposit{value: 0.0001 ether}();
+      }
+  }`} />
+</div>
+
+### Menguji reentrancy
+
+Untuk membuktikan guard bekerja, buat kontrak penyerang yang memanggil `withdraw` lagi di `receive`. Pada versi aman, panggilan kedua harus revert dengan `ReentrantCall`. Pada versi rentan, penyerang bisa menarik lebih dari saldonya. Test serangan adalah dokumentasi hidup tentang alasan desainmu.
+
+<div class="code-block">
+  <div class="code-head"><span>test/Attacker.sol</span><button class="copy-btn" type="button" data-copy-target="code-14c">Salin</button></div>
+  <Snippet id="code-14c" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  interface IWallet {
+      function deposit() external payable;
+      function withdraw(uint256 amount) external;
+  }
+
+  contract Attacker {
+      IWallet private wallet;
+      uint256 private amount;
+
+      constructor(address walletAddress) {
+          wallet = IWallet(walletAddress);
+      }
+
+      function attack() external payable {
+          amount = msg.value;
+          wallet.deposit{value: msg.value}();
+          wallet.withdraw(amount);
+      }
+
+      receive() external payable {
+          // pada versi aman, panggilan ini revert dan seluruh serangan batal
+          if (address(wallet).balance >= amount) {
+              wallet.withdraw(amount);
+          }
+      }
+  }`} />
+</div>
+
+<aside class="warn">
+  <span class="note-label">Batas proyek</span>
+  <p>Wallet ini bukan pengganti wallet produksi. Ia tidak punya upgrade, tidak mendukung token, tidak punya batas harian, dan tidak punya mekanisme pemulihan. Tujuannya melatih accounting dan reentrancy. Jangan menyimpan dana nyata di sini.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Kenapa `sweepExtra` tidak boleh mengirim seluruh `address(this).balance`?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Karena sebagian saldo adalah milik pengguna yang belum menarik. Mengirim seluruh saldo merampas dana mereka. `sweepExtra` hanya mengambil selisih antara saldo fisik dan total kewajiban. Ini juga alasan `address(this).balance` tidak boleh dipakai sebagai buku besar pengguna.</p>
+  </details>
+</div>

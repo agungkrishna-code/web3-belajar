@@ -1,0 +1,110 @@
+---
+order: 16
+title: "Struktur proyek"
+group: "Produksi"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 14<span class="chapter-type">PRODUKSI</span></p>
+  <h2>Pisahkan yang berubah karena chain dari yang berubah karena desain.</h2>
+  <p class="chapter-lead">Saat fitur bertambah, file besar menjadi tempat semua bug berkumpul. Struktur yang baik membuat alamat, ABI, konfigurasi, hook, dan tampilan punya rumah sendiri. Kamu bisa mengganti chain tanpa menyentuh markup, dan mengganti markup tanpa menyentuh ABI.</p>
+  <ul class="goals">
+    <li>Menyusun folder yang scalable untuk dApp kecil dan menengah.</li>
+    <li>Memisahkan konfigurasi chain, alamat kontrak, dan ABI.</li>
+    <li>Membuat hook domain untuk menggabungkan beberapa hook Wagmi.</li>
+    <li>Menjaga komponen server tetap bebas dari kode wallet.</li>
+  </ul>
+</header>
+
+### Struktur yang dipakai proyek akhir
+
+<div class="file-tree">{"jembatan-dapp/\n|-- app/\n|   |-- layout.tsx\n|   |-- providers.tsx\n|   |-- page.tsx\n|   `-- api/\n|       `-- verify/route.ts\n|-- components/\n|   |-- connect-button.tsx\n|   |-- account-card.tsx\n|   |-- balance-card.tsx\n|   |-- vault-panel.tsx\n|   |-- tx-status.tsx\n|   |-- sign-message.tsx\n|   `-- event-feed.tsx\n|-- contracts/\n|   |-- mini-vault.abi.ts\n|   `-- addresses.ts\n|-- lib/\n|   |-- wagmi.ts\n|   |-- public-client.ts\n|   |-- format.ts\n|   `-- errors.ts\n`-- types/\n    `-- vault.ts"}</div>
+
+### Alamat per chain
+
+Alamat kontrak berbeda di setiap chain. Jangan menyimpan satu alamat global tanpa chain id. Buat peta yang eksplisit dan gagal dengan jelas jika chain tidak didukung.
+
+<div class="code-block">
+  <div class="code-head"><span>contracts/addresses.ts</span><button class="copy-btn" type="button" data-copy-target="code-14-addresses">Salin</button></div>
+  <Snippet id="code-14-addresses" lang="ts" code={`import { sepolia, anvil } from "wagmi/chains";
+
+  export const vaultAddresses = {
+    [sepolia.id]: (process.env.NEXT_PUBLIC_VAULT_ADDRESS ??
+      "0x0000000000000000000000000000000000000000") as \`0x\${string}\`,
+    [anvil.id]: "0x5FbDB2315678afecb367f032d93F642f64180aa3" as \`0x\${string}\`,
+  } as const;
+
+  export function getVaultAddress(chainId?: number) {
+    if (!chainId) return undefined;
+    return vaultAddresses[chainId as keyof typeof vaultAddresses];
+  }`} />
+</div>
+
+Nilai default nol alamat berguna untuk mencegah crash saat env belum diisi, tetapi jangan sampai UI mengirim transaksi ke alamat nol tanpa peringatan. Validasi dengan `isAddress` dan tampilkan pesan konfigurasi jika kosong.
+
+### Hook domain, bukan hook di mana-mana
+
+Jika lima komponen memanggil `useReadContract` untuk data yang sama, pindahkan ke satu hook domain. Hook itu boleh memanggil beberapa hook Wagmi dan mengembalikan bentuk yang nyaman untuk UI. Ini mengurangi duplikasi query key dan memusatkan penanganan error.
+
+<div class="code-block">
+  <div class="code-head"><span>hooks/use-vault.ts</span><button class="copy-btn" type="button" data-copy-target="code-14-hook">Salin</button></div>
+  <Snippet id="code-14-hook" lang="ts" code={`"use client";
+
+  import { useAccount, useReadContract } from "wagmi";
+  import { formatEther } from "viem";
+  import { miniVaultAbi } from "@/contracts/mini-vault.abi";
+  import { getVaultAddress } from "@/contracts/addresses";
+
+  export function useVault() {
+    const { address, chainId } = useAccount();
+    const vault = getVaultAddress(chainId);
+
+    const balanceQuery = useReadContract({
+      address: vault,
+      abi: miniVaultAbi,
+      functionName: "balanceOf",
+      args: address ? [address] : undefined,
+      query: { enabled: Boolean(address && vault) },
+    });
+
+    return {
+      vault,
+      rawBalance: balanceQuery.data,
+      balance: balanceQuery.data === undefined
+        ? undefined
+        : formatEther(balanceQuery.data),
+      isLoading: balanceQuery.isLoading,
+      isError: balanceQuery.isError,
+      refetch: balanceQuery.refetch,
+    };
+  }`} />
+</div>
+
+Perhatikan `getVaultAddress(chainId)`. Jika pengguna berganti chain, hook membaca alamat yang berbeda dan query otomatis berubah. Jangan mengunci alamat di module scope jika aplikasi mendukung lebih dari satu chain.
+
+### Konfigurasi dan validasi environment
+
+Letakkan validasi env di satu file. Jangan menyebar `process.env` ke komponen. Untuk nilai publik, validasi saat modul dimuat. Untuk secret server, validasi di route atau modul server saja.
+
+<div class="code-block">
+  <div class="code-head"><span>lib/env.ts</span><button class="copy-btn" type="button" data-copy-target="code-14-env">Salin</button></div>
+  <Snippet id="code-14-env" lang="ts" code={`import { isAddress } from "viem";
+
+  const rawVault = process.env.NEXT_PUBLIC_VAULT_ADDRESS;
+
+  export const publicEnv = {
+    vaultAddress: rawVault && isAddress(rawVault) ? rawVault : null,
+    chainId: Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 11155111),
+  };
+
+  if (!publicEnv.vaultAddress) {
+    console.warn("NEXT_PUBLIC_VAULT_ADDRESS belum diisi atau tidak valid.");
+  }`} />
+</div>
+
+<aside class="note">
+  <span class="note-label">Jangan memvalidasi secret dengan NEXT&#95;PUBLIC&#95;</span>
+  <p>Jika kamu menaruh API key di variabel berprefix `NEXT_PUBLIC_`, nilainya masuk ke bundle dan bisa dibaca semua pengunjung. Gunakan route server sebagai proxy, atau endpoint RPC yang memang dirancang untuk akses publik.</p>
+</aside>

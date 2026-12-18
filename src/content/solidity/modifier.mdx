@@ -1,0 +1,221 @@
+---
+order: 10
+title: "Modifier, event, inheritance"
+group: "Dasar Solidity"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 08<span class="chapter-type">DASAR</span></p>
+  <h2>Modifier, event, dan inheritance.</h2>
+  <p class="chapter-lead">Tiga alat ini membuat kontrak bisa dipakai bersama: modifier menjaga pintu, event mencatat apa yang terjadi, dan inheritance menyusun perilaku dari bagian-bagian kecil.</p>
+  <ul class="goals">
+    <li>Menulis modifier dan memahami urutan eksekusinya.</li>
+    <li>Menggunakan event untuk data yang perlu dibaca aplikasi.</li>
+    <li>Mewarisi, menimpa, dan menggabungkan kontrak dengan benar.</li>
+    <li>Membedakan abstract contract dan interface.</li>
+  </ul>
+</header>
+
+### Modifier: penjaga sebelum dan sesudah
+
+Modifier adalah potongan kode yang dijalankan mengelilingi fungsi. Simbol `_` menandai tempat badan fungsi disisipkan. Kode sebelum `_` berjalan lebih dulu, kode sesudahnya berjalan setelah fungsi selesai.
+
+Modifier bisa menerima argumen dan bisa dirangkai. Urutan pemasangan penting: modifier yang ditulis lebih dulu dijalankan lebih luar, sehingga pre-check-nya berjalan lebih awal dan post-check-nya berjalan lebih akhir.
+
+<div class="code-block">
+  <div class="code-head"><span>Modifier.sol</span><button class="copy-btn" type="button" data-copy-target="code-08a">Salin</button></div>
+  <Snippet id="code-08a" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  contract Terkunci {
+      address public immutable owner;
+      bool public paused;
+
+      error NotOwner(address pemanggil);
+      error ContractPaused();
+
+      constructor() {
+          owner = msg.sender;
+      }
+
+      modifier onlyOwner() {
+          if (msg.sender != owner) revert NotOwner(msg.sender);
+          _;
+      }
+
+      modifier whenNotPaused() {
+          if (paused) revert ContractPaused();
+          _;
+      }
+
+      function ubahPesan(string calldata pesan)
+          external
+          onlyOwner
+          whenNotPaused
+      {
+          // hanya owner dan hanya saat tidak pause
+          emit PesanBaru(pesan, msg.sender);
+      }
+
+      function pause() external onlyOwner {
+          paused = true;
+      }
+
+      function unpause() external onlyOwner {
+          paused = false;
+      }
+
+      event PesanBaru(string pesan, address indexed oleh);
+  }`} />
+</div>
+
+Jangan memakai modifier untuk logika yang perlu mengembalikan nilai atau yang terlalu panjang. Modifier yang rumit menyulitkan pembaca melacak alur. Untuk pengecekan sederhana, modifier mengurangi duplikasi. Untuk logika kompleks, panggil fungsi internal.
+
+### Event: catatan untuk dunia luar
+
+Event dicatat dalam log transaksi. Kontrak tidak bisa membacanya kembali; event bukan storage. Aplikasi, indexer, dan block explorer membacanya dari receipt. Karena itu event jauh lebih murah daripada menyimpan riwayat di storage.
+
+Maksimal tiga parameter bisa diberi `indexed` pada event biasa. Parameter indexed bisa difilter oleh aplikasi, tetapi nilainya tidak bisa dibaca langsung dari data event tanpa log khusus. Parameter non-indexed disimpan di data dan lebih mudah dibaca utuh. String dan array indexed disimpan sebagai hash, bukan nilai aslinya.
+
+<div class="code-block">
+  <div class="code-head"><span>Event.sol</span><button class="copy-btn" type="button" data-copy-target="code-08b">Salin</button></div>
+  <Snippet id="code-08b" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  contract Catatan {
+      event Transfer(
+          address indexed from,
+          address indexed to,
+          uint256 value
+      );
+
+      event Pesan(string isi, address indexed pengirim);
+
+      function kirim(address to, uint256 value) external {
+          require(to != address(0), "alamat nol");
+          emit Transfer(msg.sender, to, value);
+      }
+
+      function tulis(string calldata isi) external {
+          emit Pesan(isi, msg.sender);
+      }
+  }`} />
+</div>
+
+Event tidak menggantikan return value. Transaksi tidak mengembalikan nilai ke pemanggil dengan cara yang bisa dibaca on-chain. Frontend membaca state setelah transaksi, atau membaca event dari receipt. Kalau kamu butuh nilai langsung, gunakan `view` atau `staticcall`, bukan event.
+
+### Inheritance: menyusun dari bagian kecil
+
+Satu kontrak bisa mewarisi beberapa kontrak. Fungsi dan state internal ikut diwarisi. Fungsi yang bisa ditimpa harus ditandai `virtual` di induk dan `override` di anak. `super` memanggil implementasi berikutnya dalam rantai pewarisan.
+
+Solidity memakai C3 linearization. Daftar `is A, B, C` ditulis dari yang paling dasar ke yang paling turunan: A paling dasar, C paling turunan. `super` bergerak dari kanan ke kiri dalam daftar, jadi ia mencoba C lebih dulu, lalu B, lalu A. Ini jarang menjadi masalah kalau hierarki dirancang dangkal, tetapi bisa membingungkan kalau terlalu dalam.
+
+<div class="code-block">
+  <div class="code-head"><span>Warisan.sol</span><button class="copy-btn" type="button" data-copy-target="code-08c">Salin</button></div>
+  <Snippet id="code-08c" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  abstract contract Hewan {
+      string public nama;
+
+      constructor(string memory namaAwal) {
+          nama = namaAwal;
+      }
+
+      function suara() public pure virtual returns (string memory);
+
+      function perkenalan() external view returns (string memory) {
+          return string.concat(nama, " bilang ", suara());
+      }
+  }
+
+  contract Anjing is Hewan {
+      constructor(string memory namaAwal) Hewan(namaAwal) {}
+
+      function suara() public pure override returns (string memory) {
+          return "guk";
+      }
+  }
+
+  interface IPeliharaan {
+      function beriMakan(uint256 jumlah) external;
+  }
+
+  contract Kucing is Hewan, IPeliharaan {
+      uint256 public porsi;
+
+      constructor(string memory namaAwal) Hewan(namaAwal) {}
+
+      function suara() public pure override returns (string memory) {
+          return "meong";
+      }
+
+      function beriMakan(uint256 jumlah) external override {
+          porsi += jumlah;
+      }
+  }`} />
+</div>
+
+<strong>Abstract contract</strong> punya setidaknya satu fungsi tanpa implementasi dan tidak bisa di-deploy. Ia berguna sebagai kerangka bersama. <strong>Interface</strong> tidak punya state, constructor, atau implementasi; semua fungsinya `external`. Interface adalah cara standar berkomunikasi dengan kontrak lain, dan inilah yang dipakai standar token.
+
+### Memanggil kontrak lain lewat interface
+
+<div class="code-block">
+  <div class="code-head"><span>Pemanggil.sol</span><button class="copy-btn" type="button" data-copy-target="code-08d">Salin</button></div>
+  <Snippet id="code-08d" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  interface IERC20Minimal {
+      function balanceOf(address akun) external view returns (uint256);
+      function transfer(address to, uint256 value) external returns (bool);
+  }
+
+  contract Pemanggil {
+      function kirimToken(
+          IERC20Minimal token,
+          address penerima,
+          uint256 jumlah
+      ) external {
+          bool ok = token.transfer(penerima, jumlah);
+          require(ok, "transfer gagal");
+      }
+  }`} />
+</div>
+
+Alamat kontrak bisa di-cast menjadi interface. Panggilan ini eksternal, berjalan di kontrak lain, dan bisa gagal atau menipu. Jangan percaya bahwa kontrak di alamat itu benar-benar mengimplementasikan interface yang kamu harapkan. Untuk token yang tidak standar, gunakan `SafeERC20` dari OpenZeppelin.
+
+<div class="lab" id="lab-access">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 06</p>
+    <h3>Akses, pause, dan event</h3>
+    <p>Bereksperimen dengan modifier. Pilih pemanggil, coba ubah pesan saat kontrak aktif atau pause, dan lihat event apa yang tercatat.</p>
+  </div>
+  <div class="lab-body">
+    <div class="account-bar" role="group" aria-label="Pilih pemanggil"> <button class="account-btn" type="button" data-mod-caller="owner" aria-pressed="true">owner</button> <button class="account-btn" type="button" data-mod-caller="lain" aria-pressed="false">akun lain</button> </div>
+    <div class="inline-form">
+      <div class="field"> <label for="mod-message">Pesan baru</label> <input id="mod-message" type="text" value="hello solidity" autocomplete="off" maxlength="60" /> </div>
+      <button class="btn btn-primary" id="mod-set" type="button">ubahPesan()</button>
+      <button class="btn btn-quiet" id="mod-pause" type="button">pause()</button>
+    </div>
+    <p class="status" id="mod-status" role="status" aria-live="polite">Kontrak aktif. Pemanggil: owner.</p>
+    <ul class="event-log" id="mod-log" aria-label="Log event"></ul>
+    <p class="lab-note">Custom error tidak masuk ke log karena transaksi revert membatalkan event. Hanya panggilan yang berhasil yang meninggalkan jejak.</p>
+  </div>
+</div>
+
+<aside class="warn">
+  <span class="note-label">Jangan terlalu dalam</span>
+  <p>Hierarki pewarisan yang dalam menyulitkan audit. Lebih baik komposisi: kontrak kecil yang jelas, diwariskan satu atau dua lapis. Hindari menyimpan state di kontrak dasar yang tidak perlu, karena semua state ikut menentukan storage layout.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Mengapa event lebih murah daripada menyimpan riwayat transfer di `mapping` atau array?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Event ditulis ke log transaksi, bukan ke storage kontrak. Log tidak bisa dibaca oleh kontrak dan tidak menambah state yang harus dipelihara. Menyimpan setiap transfer di array atau mapping berarti menulis storage setiap kali, yang jauh lebih mahal dan membuat state terus membesar. Untuk riwayat yang perlu dibaca kontrak, barulah storage diperlukan.</p>
+  </details>
+</div>

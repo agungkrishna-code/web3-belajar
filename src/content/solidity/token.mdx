@@ -1,0 +1,173 @@
+---
+order: 17
+title: "Proyek: Basic Token"
+label: "Basic Token"
+group: "Lima proyek"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 15<span class="chapter-type">PROYEK</span></p>
+  <h2>Proyek 5: Basic Token.</h2>
+  <p class="chapter-lead">Menulis ERC-20 dari nol adalah ritual wajib. Setelah kamu merasakan sendiri allowance dan event, kamu akan mengerti kenapa OpenZeppelin ada, dan apa yang sebenarnya kamu warisi.</p>
+  <ul class="goals">
+    <li>Menerapkan transfer, approve, dan transferFrom.</li>
+    <li>Menjaga invariant total supply.</li>
+    <li>Memancarkan event sesuai standar.</li>
+    <li>Mengetahui bagian mana yang tidak boleh ditulis ulang di produksi.</li>
+  </ul>
+</header>
+
+### Kontrak lengkap
+
+<div class="code-block">
+  <div class="code-head"><span>src/BasicToken.sol</span><button class="copy-btn" type="button" data-copy-target="code-15a">Salin</button></div>
+  <Snippet id="code-15a" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  contract BasicToken {
+      string public name;
+      string public symbol;
+      uint8 public constant decimals = 18;
+
+      uint256 public totalSupply;
+      mapping(address => uint256) public balanceOf;
+      mapping(address => mapping(address => uint256)) public allowance;
+
+      event Transfer(address indexed from, address indexed to, uint256 value);
+      event Approval(address indexed owner, address indexed spender, uint256 value);
+
+      error ZeroAddress();
+      error InsufficientBalance();
+      error InsufficientAllowance();
+
+      constructor(string memory nama, string memory simbol, uint256 supplyAwal) {
+          name = nama;
+          symbol = simbol;
+
+          uint256 supply = supplyAwal * (10 ** uint256(decimals));
+          totalSupply = supply;
+          balanceOf[msg.sender] = supply;
+
+          emit Transfer(address(0), msg.sender, supply);
+      }
+
+      function transfer(address to, uint256 value) external returns (bool) {
+          _transfer(msg.sender, to, value);
+          return true;
+      }
+
+      function approve(address spender, uint256 value) external returns (bool) {
+          allowance[msg.sender][spender] = value;
+          emit Approval(msg.sender, spender, value);
+          return true;
+      }
+
+      function transferFrom(
+          address from,
+          address to,
+          uint256 value
+      ) external returns (bool) {
+          uint256 allowed = allowance[from][msg.sender];
+          if (allowed < value) revert InsufficientAllowance();
+
+          if (allowed != type(uint256).max) {
+              allowance[from][msg.sender] = allowed - value;
+          }
+
+          _transfer(from, to, value);
+          return true;
+      }
+
+      function _transfer(address from, address to, uint256 value) private {
+          if (to == address(0)) revert ZeroAddress();
+
+          uint256 balance = balanceOf[from];
+          if (balance < value) revert InsufficientBalance();
+
+          unchecked {
+              balanceOf[from] = balance - value;
+          }
+          balanceOf[to] += value;
+
+          emit Transfer(from, to, value);
+      }
+  }`} />
+</div>
+
+Beberapa detail penting:
+
+<ul>
+  <li>`value` dalam unit terkecil. Karena `decimals = 18`, satu token adalah `10**18` unit. Jangan mencampur tampilan desimal dengan nilai on-chain.</li>
+  <li>`supplyAwal * 10 ** 18` bisa overflow untuk angka besar, tetapi pada 0.8 akan revert. Batasi supply agar masuk akal.</li>
+  <li>`type(uint256).max` dipakai sebagai allowance tak terbatas, sehingga `transferFrom` tidak perlu menulis ulang setiap kali. Ini penghematan gas yang umum, tetapi juga berarti izin tidak pernah berkurang.</li>
+  <li>Transfer ke `address(0)` ditolak. Standar ERC-20 tidak mewajibkan ini, tetapi banyak implementasi melakukannya untuk mencegah token terbakar tanpa event burn yang jelas.</li>
+  <li>Event `Transfer` dipancarkan saat mint awal dari `address(0)`, sesuai konvensi standar.</li>
+</ul>
+
+### Test standar
+
+<div class="code-block">
+  <div class="code-head"><span>test/BasicToken.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-15b">Salin</button></div>
+  <Snippet id="code-15b" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  import {Test} from "forge-std/Test.sol";
+  import {BasicToken} from "../src/BasicToken.sol";
+
+  contract BasicTokenTest is Test {
+      BasicToken token;
+      address alice = address(0xA11CE);
+      address bob = address(0xB0B);
+
+      function setUp() public {
+          token = new BasicToken("Belajar Token", "BLJ", 1_000_000);
+      }
+
+      function testSupplyAwal() public {
+          assertEq(token.totalSupply(), 1_000_000 * 1e18);
+          assertEq(token.balanceOf(address(this)), 1_000_000 * 1e18);
+      }
+
+      function testTransfer() public {
+          token.transfer(alice, 100 * 1e18);
+          assertEq(token.balanceOf(alice), 100 * 1e18);
+      }
+
+      function testApproveDanTransferFrom() public {
+          token.approve(alice, 50 * 1e18);
+          vm.prank(alice);
+          token.transferFrom(address(this), bob, 20 * 1e18);
+
+          assertEq(token.balanceOf(bob), 20 * 1e18);
+          assertEq(token.allowance(address(this), alice), 30 * 1e18);
+      }
+
+      function testTidakBisaTransferMelebihiSaldo() public {
+          vm.prank(alice);
+          vm.expectRevert(BasicToken.InsufficientBalance.selector);
+          token.transfer(bob, 1);
+      }
+  }`} />
+</div>
+
+### Kenapa produksi memakai OpenZeppelin
+
+Kontrak di atas cukup untuk belajar, tetapi belum memenuhi seluruh ekspektasi ekosistem. OpenZeppelin menyediakan implementasi yang sudah melalui audit, menangani kasus tepi, dan menambahkan ekstensi seperti burn, mint, cap, pause, permit, dan snapshot. Perbandingan lengkap ada di Bab 19.
+
+Yang tidak boleh kamu lakukan adalah menyalin ERC-20 dari tutorial dan menganggapnya aman. Bug pada token bisa mengunci dana di DEX, merusak integrasi, atau membuka celah allowance. Gunakan library, lalu tulis test untuk perilaku tambahanmu.
+
+<aside class="note">
+  <span class="note-label">Jembatan ke standar</span>
+  <p>Di Bab 16 kamu akan melihat spesifikasi ERC-20 dari sisi integrasi, bukan hanya sisi implementasi. Fokusnya: apa yang dijanjikan interface kepada wallet, DEX, dan kontrak lain, serta bagian mana yang sering disalahartikan.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Tambahkan fungsi `burn(uint256 value)` yang membakar token milik pemanggil. Event apa yang harus dipancarkan, dan bagaimana invariant supply berubah?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Kurangi `balanceOf[msg.sender]` dan `totalSupply` dengan jumlah yang sama, lalu pancarkan `Transfer(msg.sender, address(0), value)`. Invariant `totalSupply == jumlah semua balanceOf` harus tetap benar. Uji bahwa membakar lebih dari saldo revert dan bahwa supply berkurang tepat sebesar nilai yang dibakar.</p>
+  </details>
+</div>

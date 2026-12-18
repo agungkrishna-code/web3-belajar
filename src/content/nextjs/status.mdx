@@ -1,0 +1,101 @@
+---
+order: 13
+title: "Status transaksi"
+group: "Menulis chain"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 11<span class="chapter-type">PRAKTIK</span></p>
+  <h2>Hash bukan bukti sukses. Receipt yang menentukan.</h2>
+  <p class="chapter-lead">Ada banyak keadaan antara klik dan perubahan saldo. Transaksi bisa menunggu wallet, ditolak, masuk mempool, diganti dengan biaya lebih tinggi, hilang, masuk blok, lalu revert. UI yang baik menampilkan keadaan itu tanpa menyamakan semuanya menjadi "berhasil" atau "gagal".</p>
+  <ul class="goals">
+    <li>Memetakan siklus hidup transaksi dari wallet sampai receipt.</li>
+    <li>Memakai `useWaitForTransactionReceipt` dengan benar.</li>
+    <li>Membedakan revert, replaced, dropped, dan penolakan wallet.</li>
+    <li>Memperbarui saldo dan event setelah konfirmasi.</li>
+  </ul>
+</header>
+
+### Keadaan yang harus dibedakan
+
+<div class="table-wrap">
+  <table>
+    <caption>Status transaksi dan arti bagi pengguna.</caption>
+    <thead>
+      <tr><th scope="col">Keadaan</th><th scope="col">Arti</th><th scope="col">Yang ditampilkan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Menunggu wallet</td><td>Popup terbuka; belum ada tanda tangan.</td><td>Tombol nonaktif, pesan "periksa wallet".</td></tr>
+      <tr><td>Ditolak wallet</td><td>Pengguna membatalkan atau menolak.</td><td>Pesan netral, bukan error sistem.</td></tr>
+      <tr><td>Pending</td><td>Hash ada, transaksi di mempool.</td><td>Hash dan tautan explorer; saldo belum berubah.</td></tr>
+      <tr><td>Mined, sukses</td><td>Receipt status `success`.</td><td>Perbarui saldo, event, dan form.</td></tr>
+      <tr><td>Mined, revert</td><td>Receipt status `reverted`; gas tetap dibayar.</td><td>Alasan revert jika bisa didecode.</td></tr>
+      <tr><td>Replaced</td><td>Transaksi lain dengan nonce sama menggantikannya.</td><td>Hash lama tidak akan selesai; pantau hash baru.</td></tr>
+      <tr><td>Dropped</td><td>Hilang dari mempool karena timeout atau biaya.</td><td>Tawarkan kirim ulang, jangan mengulang otomatis.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Menunggu receipt
+
+<div class="code-block">
+  <div class="code-head"><span>Status yang bisa dibaca dari hook</span><button class="copy-btn" type="button" data-copy-target="code-11-receipt">Salin</button></div>
+  <Snippet id="code-11-receipt" lang="tsx" code={`"use client";
+
+  import { useWaitForTransactionReceipt } from "wagmi";
+
+  export function TxStatus({ hash }: { hash?: \`0x\${string}\` }) {
+    const { data: receipt, isLoading, isError, error } =
+      useWaitForTransactionReceipt({ hash });
+
+    if (!hash) return <p>Belum ada transaksi.</p>;
+    if (isLoading) return <p>Menunggu transaksi masuk blok...</p>;
+    if (isError) return <p role="alert">Gagal memantau: {error.message}</p>;
+
+    if (!receipt) return null;
+
+    return receipt.status === "success" ? (
+      <p>Berhasil di blok {receipt.blockNumber.toString()}.</p>
+    ) : (
+      <p role="alert">Transaksi revert. Gas tetap dibayar.</p>
+    );
+  }`} />
+</div>
+
+`isLoading` di sini berarti menunggu receipt, bukan menunggu wallet. Untuk menunggu wallet, pakai `isPending` dari `useWriteContract`. Menampilkan keduanya sebagai "loading" membuat pengguna tidak tahu harus melihat popup atau menunggu jaringan.
+
+### Konfirmasi dan finalitas
+
+Satu blok bukan finalitas absolut. Reorg bisa membatalkan blok terbaru. Untuk transaksi bernilai besar, tunggu beberapa konfirmasi atau gunakan finality check sesuai chain. Di L2, finalitas ke L1 punya waktu berbeda dan biaya berbeda; baca dokumentasi chain yang kamu pakai. Jangan menulis "selesai permanen" setelah satu blok.
+
+### Reorg dan log yang dihapus
+
+Event bisa memiliki field `removed: true` jika blok tempat ia berada dibatalkan. Indexer yang baik menangani ini. Frontend yang hanya menambahkan log ke array tanpa memeriksa `removed` bisa menampilkan riwayat yang tidak lagi ada di chain. Untuk saldo dan kepemilikan, tetap baca state kontrak; event adalah jejak, bukan pengganti state.
+
+<div class="lab" id="lab-status">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 09</p>
+    <h3>Baca empat akhir yang berbeda.</h3>
+    <p>Pilih skenario. Timeline menunjukkan di langkah mana transaksi berhenti, apa yang dilihat pengguna, dan data apa yang masih bisa dipercaya.</p>
+  </div>
+  <div class="lab-body">
+    <div class="account-picker"> <button class="btn btn-quiet btn-small" type="button" data-status-scenario="success">Sukses</button> <button class="btn btn-quiet btn-small" type="button" data-status-scenario="revert">Revert</button> <button class="btn btn-quiet btn-small" type="button" data-status-scenario="replaced">Replaced</button> <button class="btn btn-quiet btn-small" type="button" data-status-scenario="dropped">Dropped</button> </div>
+    <ul class="timeline" id="status-timeline">
+      <li><span class="tl-dot" aria-hidden="true">1</span><span class="tl-main"><strong>Wallet diminta</strong><span>Pengguna melihat popup dan biaya.</span></span><span class="tl-state">menunggu</span></li>
+    </ul>
+    <p class="status" id="status-detail" role="status" aria-live="polite">Pilih skenario untuk melihat detail.</p>
+    <div class="code-block">
+      <div class="code-head"><span>Pemetaan state di UI</span><button class="copy-btn" type="button" data-copy-target="code-11-map">Salin</button></div>
+      <Snippet id="code-11-map" lang="text" code={`isPending          -> "Menunggu wallet..."
+  hash && isLoading  -> "Menunggu konfirmasi..." + hash
+  receipt.success    -> "Berhasil" + refresh query
+  receipt.reverted   -> "Revert" + alasan jika ada
+  error 4001         -> "Dibatalkan di wallet"
+  replaced           -> tampilkan hash pengganti
+  dropped            -> tawarkan kirim ulang`} />
+    </div>
+  </div>
+</div>

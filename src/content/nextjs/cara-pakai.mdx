@@ -1,0 +1,79 @@
+---
+order: 2
+title: "Cara pakai dan versi"
+group: "Orientasi"
+kind: "home-block"
+tracked: false
+---
+
+<h2>Frontend Web3 adalah frontend biasa dengan satu sumber state yang tidak bisa dimanipulasi.</h2>
+
+<p class="block-lead">React mengatur tampilan. Wagmi mengubah state wallet dan chain menjadi hook. Viem meng-encode panggilan, membaca chain, dan mengembalikan tipe. MetaMask memegang kunci dan meminta persetujuan. Kontrak menegakkan aturan. Tidak ada satu lapisan pun yang boleh dipercaya untuk semuanya.</p>
+
+<div class="table-wrap">
+  <table>
+    <caption>Lapisan stack tahap 5 dan pekerjaannya.</caption>
+    <thead>
+      <tr><th scope="col">Lapisan</th><th scope="col">Pekerjaan</th><th scope="col">Yang perlu kamu pahami</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Next.js</td><td>Routing, render, server dan client component</td><td>Batas `"use client"` dan hidrasi</td></tr>
+      <tr><td>TypeScript</td><td>Tipe ABI, address, dan hasil panggilan</td><td>`as const`, union, dan `0x${string}`</td></tr>
+      <tr><td>Wagmi</td><td>Hook React untuk akun, chain, baca, tulis, tanda tangan</td><td>State loading, error, dan query cache</td></tr>
+      <tr><td>Viem</td><td>Client Ethereum, encoding, decoding, verifikasi</td><td>ABI, transport, dan tipe data chain</td></tr>
+      <tr><td>MetaMask</td><td>Menyimpan kunci dan meminta persetujuan pengguna</td><td>Popup, chain, akun aktif, dan penolakan</td></tr>
+      <tr><td>Solidity</td><td>Aturan, state, event, dan error kontrak</td><td>Fungsi mana yang mengubah state</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="diagram">
+  <svg viewBox="0 0 720 290" role="img" aria-labelledby="arsitektur-title arsitektur-desc"> <title id="arsitektur-title">Arsitektur frontend Web3</title> <desc id="arsitektur-desc">Browser menjalankan komponen React dari Next.js. Wagmi memakai Viem untuk menyusun panggilan. Viem berbicara dengan MetaMask atau RPC. MetaMask menandatangani transaksi, lalu RPC meneruskannya ke chain. Kontrak mengeksekusi aturan dan mengeluarkan event yang dibaca kembali oleh Viem.</desc> <rect class="svg-box-accent svg-box" x="12" y="30" width="150" height="66" rx="2"></rect> <text class="svg-label" x="26" y="57">React + Next.js</text> <text class="svg-small" x="26" y="76">komponen dan state tampilan</text> <rect class="svg-box" x="204" y="30" width="120" height="66" rx="2"></rect> <text class="svg-label" x="218" y="57">Wagmi</text> <text class="svg-small" x="218" y="76">hook React</text> <rect class="svg-box" x="366" y="30" width="120" height="66" rx="2"></rect> <text class="svg-label" x="380" y="57">Viem</text> <text class="svg-small" x="380" y="76">encode dan decode</text> <rect class="svg-box" x="528" y="30" width="180" height="66" rx="2"></rect> <text class="svg-label" x="542" y="57">MetaMask / RPC</text> <text class="svg-small" x="542" y="76">tanda tangan dan broadcast</text> <rect class="svg-box" x="528" y="178" width="180" height="66" rx="2"></rect> <text class="svg-label" x="542" y="205">Kontrak</text> <text class="svg-small" x="542" y="224">state, event, revert</text> <rect class="svg-box" x="204" y="178" width="282" height="66" rx="2"></rect> <text class="svg-label" x="218" y="205">Query cache</text> <text class="svg-small" x="218" y="224">data, loading, error, refetch</text> <line class="svg-arrow" x1="162" y1="63" x2="198" y2="63"></line> <path class="svg-arrow-head" d="M198 63l-7 -4v8z"></path> <line class="svg-arrow" x1="324" y1="63" x2="360" y2="63"></line> <path class="svg-arrow-head" d="M360 63l-7 -4v8z"></path> <line class="svg-arrow" x1="486" y1="63" x2="522" y2="63"></line> <path class="svg-arrow-head" d="M522 63l-7 -4v8z"></path> <path class="svg-line" d="M618 96v76" stroke-dasharray="4 4"></path> <path class="svg-arrow-head" d="M618 178l-4 -8h8z"></path> <path class="svg-line" d="M528 211H492" stroke-dasharray="4 4"></path> <path class="svg-arrow-head" d="M492 211l8 -4v8z"></path> <path class="svg-line" d="M486 178V96" stroke-dasharray="4 4"></path> <path class="svg-arrow-head" d="M486 96l-4 8h8z"></path> <text class="svg-small" x="12" y="130">Transaksi pergi ke kanan. Hasil dan event kembali ke kiri.</text> <text class="svg-small" x="12" y="152">Frontend tidak memegang private key. Ia meminta wallet menandatangani.</text> </svg>
+  <p class="diagram-caption">Wagmi tidak berbicara langsung ke kontrak. Ia memakai Viem untuk menyusun request, wallet untuk menandatangani, dan RPC untuk meneruskan. Membaca kontrak tidak memerlukan tanda tangan.</p>
+</div>
+
+<div class="file-tree">{"jembatan-dapp/               proyek Next.js yang kamu buat sendiri\n|-- app/\n|   |-- layout.tsx         server component\n|   |-- providers.tsx      client component\n|   `-- page.tsx           halaman dApp\n|-- components/\n|   |-- connect-button.tsx\n|   |-- balance-card.tsx\n|   |-- vault-panel.tsx\n|   `-- event-feed.tsx\n|-- lib/\n|   |-- wagmi.ts           config chain dan connector\n|   |-- contract.ts        address dan ABI\n|   `-- format.ts\n|-- .env.local             jangan di-commit\n`-- package.json\n\nweb3-belajar/src/content/nextjs/       docs yang sedang kamu baca"}</div>
+
+### Setelah selesai, kamu bisa:
+
+<ul class="outcomes">
+  <li>Membuat proyek Next.js dengan TypeScript dan memasang Wagmi, Viem, serta TanStack Query.</li>
+  <li>Menjelaskan mengapa provider wallet harus berada di client component.</li>
+  <li>Mengonfigurasi chain, transport RPC, dan connector MetaMask.</li>
+  <li>Menghubungkan wallet, menampilkan address, dan menangani disconnect serta ganti akun.</li>
+  <li>Membaca saldo ETH dan data kontrak dengan hook Wagmi.</li>
+  <li>Mengirim transaksi, menampilkan hash, dan menunggu receipt.</li>
+  <li>Menandatangani pesan dan memverifikasinya di server.</li>
+  <li>Membedakan transaksi pending, confirmed, reverted, replaced, dan dropped.</li>
+  <li>Menampilkan event kontrak secara live dan membaca log historis.</li>
+  <li>Menangani penolakan wallet, chain salah, dan error kontrak dengan pesan yang jelas.</li>
+  <li>Menjelaskan batas keamanan frontend dan kenapa signature bukan login otomatis.</li>
+  <li>Menjalankan dApp terhadap Anvil dan Sepolia tanpa memakai dana nyata.</li>
+</ul>
+
+### Asumsi versi
+
+<div class="grid-3">
+  <div>
+    <h4>Next.js App Router</h4>
+    <p>Contoh memakai folder `app/`, React Server Component default, dan `"use client"` hanya di komponen yang memakai hook. Page Router tidak dibahas mendalam, tetapi konsep provider dan hook tetap sama.</p>
+  </div>
+  <div>
+    <h4>Wagmi 2 dan Viem 2</h4>
+    <p>API yang dipakai adalah `createConfig`, `useAccount`, `useReadContract`, `useWriteContract`, dan `useWatchContractEvent`. Nama hook bisa berubah di versi mayor berikutnya; periksa dokumentasi versi yang kamu pasang.</p>
+  </div>
+  <div>
+    <h4>MetaMask dan Anvil</h4>
+    <p>MetaMask dipakai sebagai wallet injected. Anvil dipakai untuk latihan lokal. Sepolia dipakai untuk testnet. Jangan memakai private key Anvil di mainnet karena kuncinya publik.</p>
+  </div>
+</div>
+
+<aside class="warn">
+  <span class="note-label">Batas simulasi</span>
+  <p>Lab di docs ini tidak memanggil MetaMask, RPC, atau kontrak sungguhan. Angka saldo, hash, gas, dan event adalah simulasi yang diberi label. Untuk mencoba sungguhan, ikuti Bab 15 dan jalankan proyek Next.js di komputermu sendiri dengan Anvil atau Sepolia.</p>
+</aside>
+
+<aside class="note">
+  <span class="note-label">Satu aturan yang tidak berubah</span>
+  <p>Frontend tidak boleh menjadi satu-satunya penjaga aturan. Apa pun yang kamu sembunyikan di tombol, orang bisa memanggil kontrak langsung. Validasi di UI berguna untuk pengalaman, tetapi kontrak harus tetap menolak input yang tidak sah.</p>
+</aside>

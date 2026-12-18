@@ -1,0 +1,108 @@
+---
+order: 8
+title: "Transaksi dan blok"
+group: "Fondasi"
+labs: 1
+---
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 06</p>
+  <h2>Transaction dan block.</h2>
+  <p class="chapter-lead">Transaksi adalah instruksi bertanda tangan. Blok adalah halaman tempat instruksi itu dicatat. Di antara keduanya ada antrean, validasi, dan biaya.</p>
+  <ul class="goals">
+    <li>Membaca field penting pada transaksi Ethereum.</li>
+    <li>Mengikuti perjalanan transaksi dari wallet sampai blok.</li>
+    <li>Memahami nonce, konfirmasi, dan reorg.</li>
+    <li>Melihat sendiri bagaimana perubahan data mematahkan rantai.</li>
+  </ul>
+</header>
+
+### Anatomi transaksi Ethereum
+
+<div class="table-wrap">
+  <table>
+    <caption>Field yang sering kamu lihat di wallet atau block explorer. Nama field bisa berbeda tergantung jenis transaksi.</caption>
+    <thead>
+      <tr><th scope="col">Field</th><th scope="col">Artinya</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`from`</td><td>Alamat pengirim. Transaksi harus ditandatangani kunci privat alamat ini.</td></tr>
+      <tr><td>`to`</td><td>Alamat tujuan. Bisa wallet biasa atau kontrak. Kosong saat membuat kontrak baru.</td></tr>
+      <tr><td>`value`</td><td>Jumlah ETH yang dikirim, dalam wei. Bisa nol untuk panggilan kontrak.</td></tr>
+      <tr><td>`data`</td><td>Data tambahan. Untuk kontrak, ini berisi selector fungsi dan argumen yang di-encode.</td></tr>
+      <tr><td>`nonce`</td><td>Jumlah transaksi yang sudah dikirim akun ini. Mencegah replay dan mengatur urutan.</td></tr>
+      <tr><td>`gasLimit`</td><td>Batas maksimum gas yang boleh dipakai. Sisa gas dikembalikan.</td></tr>
+      <tr><td>`maxFeePerGas`</td><td>Batas harga gas per unit untuk transaksi EIP-1559.</td></tr>
+      <tr><td>`maxPriorityFeePerGas`</td><td>Tip untuk validator agar transaksi diprioritaskan.</td></tr>
+      <tr><td>`chainId`</td><td>Identitas jaringan. Mencegah transaksi yang ditandatangani untuk satu chain dipakai di chain lain.</td></tr>
+      <tr><td>`v, r, s`</td><td>Bagian dari signature. Membuktikan transaksi dibuat oleh pemilik kunci.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Dari tombol sampai blok
+
+<ol>
+  <li><strong>Susun:</strong> wallet atau library menyusun transaksi, mengambil nonce, dan memperkirakan gas.</li>
+  <li><strong>Tandatangani:</strong> wallet meminta persetujuanmu, lalu menandatangani dengan private key.</li>
+  <li><strong>Kirim:</strong> transaksi mentah dikirim ke node lewat RPC, biasanya dengan `eth_sendRawTransaction`.</li>
+  <li><strong>Antre:</strong> node memvalidasi dan menaruh transaksi di mempool. Harga gas terlalu rendah bisa membuatnya menunggu lama.</li>
+  <li><strong>Masuk blok:</strong> validator memilih transaksi, mengeksekusinya, dan menyebarkan blok baru.</li>
+  <li><strong>Konfirmasi:</strong> blok berikutnya menumpuk di atasnya. Setelah cukup banyak blok, biaya untuk membatalkan semakin besar.</li>
+</ol>
+
+Hash transaksi muncul segera setelah transaksi disiarkan, tetapi itu belum berarti transaksi berhasil. Hash hanya identitas. Status sebenarnya ada di <em>receipt</em>: berhasil atau gagal, berapa gas terpakai, dan log apa yang dihasilkan.
+
+### Blok berisi apa
+
+<ul>
+  <li><strong>Header:</strong> nomor blok, timestamp, hash blok sebelumnya, state root, transaction root, receipt root, base fee, dan field konsensus.</li>
+  <li><strong>Daftar transaksi:</strong> transaksi yang dieksekusi dalam urutan tertentu.</li>
+  <li><strong>State root:</strong> komitmen terhadap seluruh state setelah blok dieksekusi. Node menyimpan state secara terpisah; root adalah ringkasannya.</li>
+  <li><strong>Receipt:</strong> hasil eksekusi tiap transaksi, termasuk status dan log. Receipt tidak disimpan di dalam daftar transaksi, tetapi root-nya tercatat di header.</li>
+</ul>
+
+### Nonce dan transaksi yang macet
+
+Nonce adalah penghitung per akun. Transaksi dengan nonce 5 tidak akan diproses sebelum nonce 4 selesai. Kalau transaksi nonce 4 macet karena gas terlalu rendah, transaksi berikutnya ikut menunggu. Solusinya bukan mengirim transaksi baru dengan nonce 6, tetapi mengganti transaksi nonce 4 dengan biaya lebih tinggi atau menunggu.
+
+### Finality dan reorg
+
+Blok terbaru bisa saja ditinggalkan kalau ada rantai lain yang lebih berat atau lebih didukung. Peristiwa ini disebut <em>reorg</em>. Di Ethereum proof of stake, finality dicapai lewat checkpoint setelah dua epoch dalam kondisi normal. Sebelum final, aplikasi biasanya menunggu beberapa konfirmasi sebelum menganggap pembayaran selesai.
+
+Jangan menukar barang digital hanya berdasarkan hash transaksi. Tunggu receipt berstatus berhasil dan, untuk nilai besar, tunggu finality.
+
+<div class="lab" id="lab-rantai">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 05</p>
+    <h3>Rusak rantai, lalu tambang ulang</h3>
+    <p>Ubah isi blok dan lihat tautan hash patah. Tambang ulang untuk memperbaiki rantai. Ini memakai hash sungguhan di browser dengan kesulitan kecil.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field-row">
+      <div class="field"> <label for="chain-difficulty">Kesulitan penambangan</label> <select id="chain-difficulty"> <option value="2">2 nol di depan (cepat)</option> <option value="3">3 nol di depan (lebih lambat)</option> </select> <span class="hint">Jaringan nyata memakai target yang jauh lebih sulit. Angka ini hanya untuk demonstrasi.</span> </div>
+      <div class="field">
+        <span class="field-label">Fungsi hash</span>
+        <p class="inst-note" style="margin: 0;">SHA-256, dihitung langsung di browser. Bukan Keccak-256.</p>
+      </div>
+    </div>
+    <div class="chain" id="chain-blocks"></div>
+    <div class="lab-actions"> <button class="btn btn-primary btn-small" id="chain-mine-all" type="button">Tambang semua blok</button> <button class="btn btn-quiet btn-small" id="chain-reset" type="button">Reset contoh</button> </div>
+    <p class="status" id="chain-status" role="status" aria-live="polite">Rantai valid. Coba ubah data di salah satu blok.</p>
+    <p class="readout" id="chain-result" aria-live="polite"></p>
+  </div>
+</div>
+
+<aside class="note">
+  <span class="note-label">Yang perlu diperhatikan</span>
+  <p>Menambang ulang blok pertama tidak cukup. Blok berikutnya masih menyimpan prev hash lama. Kamu harus menambang ulang seluruh rantai setelah titik perubahan, sesuai aturan proof of work dalam simulasi ini. Ethereum saat ini memakai proof of stake.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Kamu mengubah data di Blok 1 tanpa menambang ulang. Apa yang terjadi pada Blok 2 dan mengapa?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Hash Blok 1 berubah, sehingga field prevHash di Blok 2 tidak lagi cocok. Validasi menandai Blok 2 tidak sah, begitu juga blok setelahnya. Untuk memperbaiki, semua blok setelah perubahan harus ditambang ulang agar prevHash dan hash-nya kembali konsisten.</p>
+  </details>
+</div>

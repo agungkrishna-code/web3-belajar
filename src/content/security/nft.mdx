@@ -1,0 +1,64 @@
+---
+order: 19
+title: "NFT"
+group: "Eksplorasi"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 17<span class="chapter-type">EKSPLORASI</span></p>
+  <h2>NFT adalah token dengan metadata dan izin yang lebih rumit.</h2>
+  <p class="chapter-lead">ERC-721 dan ERC-1155 menambahkan dimensi baru: keunikan token, metadata off-chain, royalti, dan approval marketplace. Setiap dimensi membawa pertanyaan keamanan sendiri. Banyak kerugian NFT tidak berasal dari bug mint, melainkan dari tanda tangan dan izin yang diberikan pengguna kepada situs atau marketplace.</p>
+  <ul class="goals">
+    <li>Mengamankan mint: akses, batas supply, dan harga.</li>
+    <li>Memahami metadata on-chain dan off-chain.</li>
+    <li>Membedakan `approve` dan `setApprovalForAll`.</li>
+    <li>Mengenali signature mint dan replay.</li>
+  </ul>
+</header>
+
+### Mint yang aman
+
+<div class="code-block">
+  <div class="code-head"><span>Batas supply dan pembayaran</span><button class="copy-btn" type="button" data-copy-target="code-17-mint">Salin</button></div>
+  <Snippet id="code-17-mint" lang="solidity" code={`function mint(uint256 quantity) external payable {
+      require(quantity > 0 && quantity <= MAX_PER_TX, "jumlah salah");
+      require(totalSupply() + quantity <= MAX_SUPPLY, "habis");
+      require(msg.value == quantity * PRICE, "pembayaran salah");
+      require(!paused, "mint berhenti");
+
+      for (uint256 i = 0; i < quantity; i++) {
+          _safeMint(msg.sender, _nextTokenId());
+      }
+  }`} />
+</div>
+
+`_safeMint` memanggil `onERC721Received` pada penerima. Jika penerima adalah kontrak, ia bisa menjalankan kode. Ini bukan masalah selama state sudah konsisten sebelum mint dan tidak ada logika withdrawal di dalam callback.
+
+### Metadata dan janji permanen
+
+`tokenURI` biasanya menunjuk ke IPFS, Arweave, atau server biasa. Jika menunjuk ke server, pemilik domain bisa mengubah atau menghapus gambar. Jika menunjuk ke IPFS, file tetap ada selama ada yang menyimpan salinannya. Content addressing membuktikan kecocokan file, bukan menjamin ketersediaan selamanya.
+
+### Approval marketplace
+
+<div class="table-wrap">
+  <table>
+    <caption>Izin yang sering diminta marketplace.</caption>
+    <thead>
+      <tr><th scope="col">Izin</th><th scope="col">Cakupan</th><th scope="col">Risiko</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`approve(address, tokenId)`</td><td>Satu token.</td><td>Terbatas pada token itu.</td></tr>
+      <tr><td>`setApprovalForAll(address, true)`</td><td>Semua token koleksi.</td><td>Jika alamat jahat, seluruh koleksi bisa dipindahkan.</td></tr>
+      <tr><td>Signature listing</td><td>Harga dan masa berlaku untuk satu token.</td><td>Tanda tangan tanpa nonce atau deadline bisa dipakai ulang.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Drainer NFT bekerja dengan meminta `setApprovalForAll` ke alamat penyerang. Setelah izin diberikan, penyerang memindahkan semua token tanpa tanda tangan tambahan. Pengguna tidak perlu menandatangani transaksi jual untuk kehilangan koleksi.
+
+<div class="warn">
+  <span class="note-label">Periksa alamat, bukan tampilan</span>
+  <p>Marketplace palsu bisa menampilkan tombol "List" yang sebenarnya meminta approval. Baca detail permintaan di wallet: operator, token, dan cakupan. Cabut approval lama secara berkala, terutama setelah berinteraksi dengan situs yang tidak dikenal.</p>
+</div>

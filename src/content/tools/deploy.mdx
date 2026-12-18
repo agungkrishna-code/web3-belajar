@@ -1,0 +1,139 @@
+---
+order: 18
+title: "Deploy dan verifikasi"
+group: "Jaringan dan deploy"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 16<span class="chapter-type">DEPLOY</span></p>
+  <h2>Testnet adalah latihan dengan konsekuensi sosial.</h2>
+  <p class="chapter-lead">ETH testnet tidak punya nilai ekonomi, tetapi kebiasaan yang kamu bangun di sana berpindah ke mainnet. Gunakan keystore, verifikasi source, dan catat setiap alamat.</p>
+  <ul class="goals">
+    <li>Menyiapkan RPC, faucet, dan akun testnet.</li>
+    <li>Menyimpan private key di keystore, bukan file teks.</li>
+    <li>Men-deploy dan memverifikasi kontrak di Sepolia.</li>
+    <li>Menangani kegagalan verifikasi dan constructor args.</li>
+  </ul>
+</header>
+
+### Persiapan Sepolia
+
+<ol class="steps">
+  <li>
+    <strong>Dapatkan RPC</strong>
+    <p>Pakai provider seperti Alchemy, Infura, atau RPC publik yang kamu percaya. Simpan URL di environment `SEPOLIA_RPC_URL`. Jangan menempelkan URL yang mengandung API key ke repository.</p>
+  </li>
+  <li>
+    <strong>Dapatkan ETH uji</strong>
+    <p>Gunakan faucet Sepolia. Satu deploy kecil biasanya cukup dengan sedikit ETH. Jangan meminta lebih dari yang kamu butuhkan; faucet punya batas.</p>
+  </li>
+  <li>
+    <strong>Buat akun deploy khusus</strong>
+    <p>Buat wallet baru yang hanya dipakai untuk testnet. Jangan memakai akun utama. Simpan private key di keystore Foundry, bukan di file teks atau catatan.</p>
+  </li>
+  <li>
+    <strong>Konfigurasi RPC alias</strong>
+    <p>Tambahkan `[rpc_endpoints] sepolia = "${SEPOLIA_RPC_URL}"` agar perintah memakai nama, bukan URL panjang.</p>
+  </li>
+</ol>
+
+### Keystore, bukan private key di shell
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-16-keystore">Salin</button></div>
+  <Snippet id="code-16-keystore" lang="bash" code={`# impor key secara interaktif, lalu buat password kuat
+  cast wallet import deployer --interactive
+
+  # lihat daftar keystore
+  cast wallet list
+
+  # cek alamat dari keystore
+  cast wallet address --keystore ~/.foundry/keystores/deployer`} />
+</div>
+
+Perintah `forge script ... --account deployer` memakai keystore dan meminta password saat dibutuhkan. Ini lebih aman daripada `--private-key` yang bisa tersimpan di history shell dan log proses. Untuk mainnet, pertimbangkan hardware wallet atau multisig, bukan keystore di laptop kerja.
+
+### Deploy dan verifikasi
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-16-deploy">Salin</button></div>
+  <Snippet id="code-16-deploy" lang="bash" code={`forge script script/DeployMiniVault.s.sol:DeployMiniVault \\
+    --rpc-url sepolia \\
+    --account deployer \\
+    --broadcast \\
+    --verify \\
+    --etherscan-api-key "$ETHERSCAN_API_KEY"`} />
+</div>
+
+<p>`--verify` meminta Foundry mengirim source dan pengaturan compiler ke verifier setelah deploy. Etherscan memakai API key tunggal untuk banyak chain di API v2; pilih chain lewat RPC atau `--chain sepolia`. Kalau kamu tidak punya API key, Sourcify bisa menjadi verifier alternatif tanpa key.</p>
+
+<div class="code-block">
+  <div class="code-head"><span>Verifikasi terpisah</span><button class="copy-btn" type="button" data-copy-target="code-16-verify">Salin</button></div>
+  <Snippet id="code-16-verify" lang="bash" code={`# verifikasi dengan Etherscan
+  forge verify-contract \\
+    --chain sepolia \\
+    0xAlamatKontrak \\
+    src/MiniVault.sol:MiniVault \\
+    --watch
+
+  # verifikasi lewat Sourcify
+  forge verify-contract \\
+    0xAlamatKontrak \\
+    src/MiniVault.sol:MiniVault \\
+    --verifier sourcify
+
+  # kalau constructor punya argumen
+  forge verify-contract \\
+    --chain sepolia \\
+    0xAlamatKontrak \\
+    src/Token.sol:Token \\
+    --constructor-args $(cast abi-encode "constructor(address)" 0xOwner)`} />
+</div>
+
+Verifikasi bukan formalitas. Ia memungkinkan orang lain membaca source yang benar-benar berjalan, membandingkan bytecode, dan berinteraksi lewat ABI. Kontrak tanpa verifikasi lebih sulit dipercaya, meskipun tidak otomatis jahat.
+
+### Kalau verifikasi gagal
+
+<div class="table-wrap">
+  <table>
+    <caption>Penyebab umum dan cara memeriksanya.</caption>
+    <thead>
+      <tr><th scope="col">Gejala</th><th scope="col">Penyebab</th><th scope="col">Perbaikan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Bytecode tidak cocok</td><td>Versi compiler, optimizer, atau via&#95;ir berbeda</td><td>Cocokkan pengaturan build dengan yang dipakai saat deploy.</td></tr>
+      <tr><td>Constructor args salah</td><td>Argumen tidak di-encode atau urutannya salah</td><td>Gunakan `cast abi-encode` dan tempel hasilnya.</td></tr>
+      <tr><td>API key ditolak</td><td>Key salah, chain tidak didukung, atau rate limit</td><td>Cek dashboard, gunakan chain yang benar, atau coba Sourcify.</td></tr>
+      <tr><td>File source tidak ditemukan</td><td>Path kontrak salah</td><td>Gunakan format `src/Nama.sol:Nama`.</td></tr>
+      <tr><td>Verifikasi tertunda</td><td>Explorer masih memproses</td><td>Tambahkan `--watch` atau cek manual di explorer.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Checklist setelah deploy
+
+<ul>
+  <li>Catat alamat, chain id, transaction hash, dan blok deploy.</li>
+  <li>Verifikasi source dan bandingkan ABI dengan artifact lokal.</li>
+  <li>Panggil satu fungsi baca lewat cast untuk memastikan kontrak merespons.</li>
+  <li>Periksa owner, admin, dan alamat yang diberi izin.</li>
+  <li>Pastikan tidak ada dana tersangkut atau fungsi yang tidak sengaja terbuka.</li>
+  <li>Simpan catatan deploy di repository, tanpa private key.</li>
+  <li>Kalau ini mainnet, jangan lewati audit dan rencana insiden.</li>
+</ul>
+
+<aside class="note">
+  <span class="note-label">Inti bab</span>
+  <p>Deploy testnet melatih alur yang sama dengan mainnet: RPC, akun, gas, verifikasi, dan pencatatan. Gunakan keystore, API key di environment, dan verifikasi source. Testnet bukan tempat untuk private key utama.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Deploy MiniVault ke Sepolia dan verifikasi source-nya. Lalu panggil `owner()` lewat cast. Simpan alamat dan hash transaksi di README proyek.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Jawaban bergantung deploy. Yang dinilai: kontrak terverifikasi, owner sesuai, dan catatan deploy bisa dilacak. Kalau verifikasi gagal, cocokkan versi compiler dan optimizer sebelum menyerah.</p>
+  </details>
+</div>

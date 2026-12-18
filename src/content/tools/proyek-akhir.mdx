@@ -1,0 +1,306 @@
+---
+order: 22
+title: "Proyek MiniVault"
+group: "Debug dan produksi"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 20<span class="chapter-type">PROYEK</span></p>
+  <h2>Proyek akhir: vault yang diuji, bukan hanya dikompilasi.</h2>
+  <p class="chapter-lead">Kita akan menyatukan semuanya pada satu kontrak kecil: deposit ETH, withdraw dengan guard, pause oleh owner, unit test, fuzz test, invariant test, script deploy, dan interaksi cast. Kontraknya sederhana; prosesnya yang penting.</p>
+  <ul class="goals">
+    <li>Menulis kontrak dengan Ownable, Pausable, dan ReentrancyGuard.</li>
+    <li>Menguji jalur sukses, gagal, batas, akses, dan pause.</li>
+    <li>Menambahkan fuzz dan invariant test.</li>
+    <li>Men-deploy ke Anvil dan memanggilnya lewat cast.</li>
+    <li>Menjalankan checklist sebelum menganggap proyek selesai.</li>
+  </ul>
+</header>
+
+### Kontrak
+
+MiniVault menyimpan saldo per pengguna dan total kewajiban. Penarikan memakai pola checks-effects-interactions dan `nonReentrant`. Owner bisa mempause kontrak. Kontrak menerima ETH langsung sebagai donasi, sehingga invariant memakai `>=`, bukan `==`.
+
+<div class="code-block">
+  <div class="code-head"><span>src/MiniVault.sol</span><button class="copy-btn" type="button" data-copy-target="code-20-vault">Salin</button></div>
+  <Snippet id="code-20-vault" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+  import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
+  import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+
+  contract MiniVault is Ownable, Pausable, ReentrancyGuard {
+      mapping(address => uint256) public balanceOf;
+      uint256 public totalDeposits;
+
+      error ZeroAmount();
+      error InsufficientBalance();
+      error TransferFailed();
+
+      event Deposited(address indexed akun, uint256 jumlah);
+      event Withdrawn(address indexed akun, uint256 jumlah);
+
+      constructor() Ownable(msg.sender) {}
+
+      receive() external payable {}
+
+      function deposit() external payable whenNotPaused {
+          if (msg.value == 0) revert ZeroAmount();
+
+          balanceOf[msg.sender] += msg.value;
+          totalDeposits += msg.value;
+
+          emit Deposited(msg.sender, msg.value);
+      }
+
+      function withdraw(uint256 jumlah) external nonReentrant whenNotPaused {
+          if (jumlah == 0) revert ZeroAmount();
+
+          uint256 saldo = balanceOf[msg.sender];
+          if (jumlah > saldo) revert InsufficientBalance();
+
+          // effects sebelum interaction
+          balanceOf[msg.sender] = saldo - jumlah;
+          totalDeposits -= jumlah;
+
+          (bool ok,) = msg.sender.call{value: jumlah}("");
+          if (!ok) revert TransferFailed();
+
+          emit Withdrawn(msg.sender, jumlah);
+      }
+
+      function pause() external onlyOwner {
+          _pause();
+      }
+
+      function unpause() external onlyOwner {
+          _unpause();
+      }
+  }`} />
+</div>
+
+### Mengapa kontrak ini disusun begini
+
+<ul>
+  <li><strong>CEI.</strong> Saldo dan total diperbarui sebelum ETH dikirim, sehingga penerima yang memanggil balik melihat state yang sudah benar.</li>
+  <li><strong>nonReentrant.</strong> Guard menolak pemanggilan ulang selama eksekusi withdraw. CEI dan guard saling memperkuat.</li>
+  <li><strong>whenNotPaused.</strong> Owner bisa menghentikan deposit dan withdraw saat ada insiden. Pause bukan pengganti audit.</li>
+  <li><strong>Custom error.</strong> Lebih murah dan lebih jelas daripada string panjang.</li>
+  <li><strong>receive.</strong> Donasi langsung menambah saldo kontrak tanpa menambah kewajiban. Karena itu invariant memakai `>=`.</li>
+  <li><strong>Ownable(msg.sender).</strong> Deployer menjadi owner. Untuk produksi, pertimbangkan memindahkan ownership ke multisig atau timelock.</li>
+</ul>
+
+<aside class="warn">
+  <span class="note-label">Kekuatan owner</span>
+  <p>`pause()` menghentikan deposit dan withdraw. Artinya owner bisa mencegah pengguna menarik dana. Ini tradeoff kepercayaan yang harus dijelaskan, bukan fitur netral. Untuk produksi, batasi owner dengan multisig atau timelock, dan siapkan prosedur unpause serta insiden.</p>
+</aside>
+
+### Unit test
+
+<div class="code-block">
+  <div class="code-head"><span>test/MiniVault.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-20-unit">Salin</button></div>
+  <Snippet id="code-20-unit" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  import {Test} from "forge-std/Test.sol";
+  import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
+  import {MiniVault} from "../src/MiniVault.sol";
+
+  contract MiniVaultTest is Test {
+      MiniVault internal vault;
+      address internal alice = makeAddr("alice");
+      address internal bob = makeAddr("bob");
+
+      function setUp() public {
+          vault = new MiniVault();
+          vm.label(address(vault), "MiniVault");
+      }
+
+      function test_DepositUpdatesAccounting() public {
+          hoax(alice, 1 ether);
+          vault.deposit{value: 1 ether}();
+
+          assertEq(vault.balanceOf(alice), 1 ether);
+          assertEq(vault.totalDeposits(), 1 ether);
+          assertEq(address(vault).balance, 1 ether);
+      }
+
+      function test_WithdrawMengirimETH() public {
+          hoax(alice, 1 ether);
+          vault.deposit{value: 1 ether}();
+
+          vm.prank(alice);
+          vault.withdraw(1 ether);
+
+          assertEq(vault.balanceOf(alice), 0);
+          assertEq(vault.totalDeposits(), 0);
+          assertEq(alice.balance, 1 ether);
+      }
+
+      function test_RevertWhen_DepositNol() public {
+          vm.deal(alice, 1 ether);
+          vm.prank(alice);
+          vm.expectRevert(MiniVault.ZeroAmount.selector);
+          vault.deposit{value: 0}();
+      }
+
+      function test_RevertWhen_WithdrawMelebihiSaldo() public {
+          hoax(alice, 1 ether);
+          vault.deposit{value: 1 ether}();
+
+          vm.prank(alice);
+          vm.expectRevert(MiniVault.InsufficientBalance.selector);
+          vault.withdraw(2 ether);
+      }
+
+      function test_PauseMenolakDeposit() public {
+          vault.pause();
+          vm.deal(alice, 1 ether);
+
+          vm.prank(alice);
+          vm.expectRevert(Pausable.EnforcedPause.selector);
+          vault.deposit{value: 1 ether}();
+      }
+
+      function test_RevertWhen_NonOwnerPause() public {
+          vm.prank(bob);
+          vm.expectRevert();
+          vault.pause();
+      }
+
+      function testFuzz_Deposit(uint96 jumlah) public {
+          jumlah = uint96(bound(jumlah, 1, 100 ether));
+          vm.deal(alice, jumlah);
+
+          vm.prank(alice);
+          vault.deposit{value: jumlah}();
+
+          assertEq(vault.balanceOf(alice), jumlah);
+          assertEq(vault.totalDeposits(), jumlah);
+      }
+  }`} />
+</div>
+
+Test di atas belum menguji penolakan ETH oleh penerima. Untuk itu, buat kontrak penolong yang `receive()`-nya revert, lalu coba withdraw ke alamat itu. Pastikan saldo tidak berubah dan transaksi revert dengan `TransferFailed`.
+
+### Invariant test
+
+Gunakan handler dari Bab 11. Tambahkan invariant solvensi dan pemeriksaan ghost variable. Jalankan dengan profil CI untuk kampanye yang lebih dalam.
+
+<div class="code-block">
+  <div class="code-head"><span>test/MiniVault.invariant.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-20-invariant">Salin</button></div>
+  <Snippet id="code-20-invariant" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  import {Test} from "forge-std/Test.sol";
+  import {MiniVault} from "../src/MiniVault.sol";
+  import {VaultHandler} from "./handlers/VaultHandler.sol";
+
+  contract MiniVaultInvariantTest is Test {
+      MiniVault internal vault;
+      VaultHandler internal handler;
+
+      function setUp() public {
+          vault = new MiniVault();
+          handler = new VaultHandler(vault);
+          targetContract(address(handler));
+      }
+
+      function invariant_Solvency() public view {
+          assertGe(address(vault).balance, vault.totalDeposits());
+      }
+
+      function afterInvariant() public view {
+          assertEq(
+              handler.ghost_depositSum() - handler.ghost_withdrawSum(),
+              vault.totalDeposits()
+          );
+      }
+  }`} />
+</div>
+
+Kalau invariant gagal, jangan hanya menaikkan runs atau memperkecil depth. Cari urutan panggilan yang dilaporkan, ubah menjadi unit test, lalu perbaiki kontrak. Invariant test yang gagal adalah hadiah, bukan gangguan.
+
+### Script dan deploy lokal
+
+<div class="code-block">
+  <div class="code-head"><span>script/DeployMiniVault.s.sol</span><button class="copy-btn" type="button" data-copy-target="code-20-script">Salin</button></div>
+  <Snippet id="code-20-script" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  import {Script} from "forge-std/Script.sol";
+  import {console} from "forge-std/console.sol";
+  import {MiniVault} from "../src/MiniVault.sol";
+
+  contract DeployMiniVault is Script {
+      function run() external returns (MiniVault vault) {
+          vm.startBroadcast();
+          vault = new MiniVault();
+          vm.stopBroadcast();
+
+          console.log("MiniVault:", address(vault));
+          console.log("owner:", vault.owner());
+      }
+  }`} />
+</div>
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-20-run">Salin</button></div>
+  <Snippet id="code-20-run" lang="bash" code={`# terminal 1
+  anvil
+
+  # terminal 2
+  forge build
+  forge test -vvv
+  forge coverage
+
+  forge script script/DeployMiniVault.s.sol:DeployMiniVault \\
+    --rpc-url localhost \\
+    --broadcast \\
+    --unlocked \\
+    --sender 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
+
+  # ganti alamat dengan hasil deploy
+  cast call $VAULT "totalDeposits()(uint256)" --rpc-url localhost
+  cast send $VAULT "deposit()" --value 1ether \\
+    --unlocked --from 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266 \\
+    --rpc-url localhost
+  cast call $VAULT "totalDeposits()(uint256)" --rpc-url localhost`} />
+</div>
+
+### Checklist sebelum menyebut proyek selesai
+
+<ul class="outcomes">
+  <li>Kontrak compile tanpa warning yang tidak dijelaskan.</li>
+  <li>Unit test mencakup deposit, withdraw, nol, saldo kurang, pause, dan akses owner.</li>
+  <li>Fuzz test mencakup rentang nilai yang masuk akal.</li>
+  <li>Invariant test mencakup solvensi dan konservasi akuntansi.</li>
+  <li>Coverage ditinjau, bukan hanya dikejar.</li>
+  <li>Script deploy disimulasikan sebelum broadcast.</li>
+  <li>Kontrak berjalan di Anvil dan bisa dipanggil lewat cast.</li>
+  <li>Alamat, owner, dan hash deploy dicatat.</li>
+  <li>Tidak ada private key atau API key di repository.</li>
+  <li>Ada catatan batas: belum diaudit, belum diuji di mainnet, dan tidak memegang dana nyata.</li>
+</ul>
+
+<aside class="warn">
+  <span class="note-label">Batas proyek ini</span>
+  <p>MiniVault adalah proyek latihan. Ia tidak memiliki strategi yield, upgrade, fee, batas deposit, atau mekanisme insiden selain pause. Jangan memakai kode ini untuk mengelola dana orang lain tanpa audit independen dan desain ekonomi yang matang.</p>
+</aside>
+
+<aside class="note">
+  <span class="note-label">Inti bab</span>
+  <p>Satu kontrak kecil bisa mengajarkan seluruh siklus: desain, unit test, fuzz, invariant, script, deploy lokal, dan interaksi. Yang membuatnya layak bukan jumlah fitur, tetapi kejelasan perilaku dan bukti bahwa perilaku itu diuji.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Tambahkan fungsi `depositFor(address penerima)` yang mencatat saldo untuk alamat lain. Tulis unit test, fuzz test, dan satu invariant baru. Apakah perubahan ini membuka risiko baru?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Risiko baru: siapa yang boleh memakai `depositFor`, apakah penerima alamat nol, dan apakah event mencatat pengirim serta penerima dengan benar. Invariant total deposits harus tetap sama dengan jumlah saldo semua penerima. Fuzz test harus memeriksa penerima yang berbeda dari pengirim.</p>
+  </details>
+</div>

@@ -1,0 +1,122 @@
+---
+order: 18
+title: "GitHub dan kolaborasi"
+group: "Kerja dan proyek"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 16<span class="chapter-type">KERJA</span></p>
+  <h2>Git mencatat di komputermu. GitHub membuat catatan itu bisa dibaca orang lain.</h2>
+  <p class="chapter-lead">GitHub adalah hosting untuk repository Git, ditambah alat kolaborasi: pull request, review, issue, dan automation. Kamu tidak perlu memakai GitHub untuk memakai Git, tetapi hampir semua proyek terbuka memakainya.</p>
+  <ul class="goals">
+    <li>Menghubungkan repository lokal ke remote.</li>
+    <li>Memilih alur push, pull, dan pull request.</li>
+    <li>Menulis deskripsi perubahan yang bisa direview.</li>
+    <li>Menjaga secret dan branch utama tetap aman.</li>
+  </ul>
+</header>
+
+### Remote dan alur dasar
+
+<div class="code-block">
+  <div class="code-head"><span>terminal</span><button class="copy-btn" type="button" data-copy-target="code-16-remote">Salin</button></div>
+  <Snippet id="code-16-remote" lang="bash" code={`git remote add origin git@github.com:username/pondasi-lab.git
+  git branch -M main
+  git push -u origin main
+
+  # Mulai fitur
+  git switch -c feat/token-filter
+  git add .
+  git commit -m "feat: tambah filter status token"
+  git push -u origin feat/token-filter
+
+  # Setelah pull request digabung
+  git switch main
+  git pull --ff-only
+  git branch -d feat/token-filter`} />
+</div>
+
+`git push -u` menyimpan remote dan branch sebagai upstream, sehingga push berikutnya cukup `git push`. `git pull --ff-only` menolak merge otomatis yang tidak bisa di-fast-forward, sehingga kamu bisa memeriksa riwayat sebelum menggabungkan.
+
+### Pull request yang mudah direview
+
+<ol class="steps">
+  <li data-step="01">
+    <strong>Satu tujuan</strong>
+    <p>PR berisi satu perubahan yang bisa dijelaskan. Jangan mencampur refactor besar, fitur, dan formatting dalam satu PR.</p>
+  </li>
+  <li data-step="02">
+    <strong>Jelaskan konteks</strong>
+    <p>Tulis masalah, pendekatan, dan cara menguji. Sertakan screenshot bila perubahan terlihat di UI.</p>
+  </li>
+  <li data-step="03">
+    <strong>Periksa sendiri</strong>
+    <p>Baca diff sebelum meminta review. Cari file yang tidak sengaja ikut, `console.log`, dan secret.</p>
+  </li>
+  <li data-step="04">
+    <strong>Tanggapi review</strong>
+    <p>Balas komentar, ubah kode, lalu minta review ulang. Jangan menandai selesai tanpa menjelaskan.</p>
+  </li>
+  <li data-step="05">
+    <strong>Gabungkan dengan aman</strong>
+    <p>Pilih squash atau merge sesuai kebiasaan tim. Hapus branch setelah digabung.</p>
+  </li>
+</ol>
+
+### Issue, Actions, dan secret
+
+Issue menyimpan pekerjaan dan keputusan yang perlu diingat. GitHub Actions menjalankan test dan build saat push atau pull request. Secret Actions disimpan terenkripsi dan hanya tersedia di workflow, bukan di kode. Untuk proyek Next.js, workflow minimal menjalankan `npm ci`, `npm run typecheck`, dan `npm run build`.
+
+<div class="code-block">
+  <div class="code-head"><span>.github/workflows/ci.yml</span><button class="copy-btn" type="button" data-copy-target="code-16-ci">Salin</button></div>
+  <Snippet id="code-16-ci" lang="yaml" code={`name: CI
+
+  on:
+    push:
+      branches: [main]
+    pull_request:
+
+  jobs:
+    build:
+      runs-on: ubuntu-latest
+      steps:
+        - uses: actions/checkout@v4
+        - uses: actions/setup-node@v4
+          with:
+            node-version: 22
+            cache: npm
+        - run: npm ci
+        - run: npm run typecheck
+        - run: npm run build`} />
+</div>
+
+### Branch protection dan review
+
+Untuk repository penting, lindungi branch `main`: wajib pull request, wajib status check lulus, dan wajib review. Ini mencegah push langsung yang tidak direview. Untuk proyek belajar, aturan ini bisa terasa berat, tetapi membiasakan alur PR sejak kecil membuat kolaborasi nanti lebih tenang.
+
+<div class="grid-2">
+  <div>
+    <h4>HTTPS atau SSH</h4>
+    <p>HTTPS memakai token akses. SSH memakai pasangan kunci. Keduanya bisa aman. Jangan pernah menempelkan token di URL atau menyimpannya di file yang di-commit.</p>
+  </div>
+  <div>
+    <h4>Fork atau branch</h4>
+    <p>Untuk repository yang tidak kamu miliki, fork lalu buat branch di fork. Untuk repository tim, cukup branch di repository yang sama. Jangan memberi akses tulis kalau kontribusi bisa lewat fork.</p>
+  </div>
+</div>
+
+<aside class="note">
+  <span class="note-label">README adalah pintu masuk</span>
+  <p>Tulis apa yang dilakukan proyek, cara menjalankan, variabel environment yang dibutuhkan (tanpa nilainya), dan cara menguji. README yang baik mengurangi pertanyaan dan membuat proyek bisa dilanjutkan orang lain, termasuk dirimu sendiri.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Kamu menemukan API key di commit lama. Apa tiga tindakan pertama yang harus dilakukan?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Pertama, cabut dan ganti key tersebut. Kedua, hapus dari kode saat ini dan dari riwayat dengan alat seperti `git filter-repo` jika repository publik atau dibagikan. Ketiga, periksa log akses untuk penyalahgunaan. Menghapus file di commit baru saja tidak cukup.</p>
+  </details>
+</div>

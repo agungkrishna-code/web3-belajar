@@ -1,0 +1,111 @@
+---
+order: 12
+title: "Alamat dan artefak"
+group: "Deploy"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 10<span class="chapter-type">FONDASI</span></p>
+  <h2>Alamat adalah hasil, bukan tebakan.</h2>
+  <p class="chapter-lead">Setelah deploy, kamu punya lebih dari satu alamat: wallet deployer, kontrak, dan mungkin owner. Kamu juga punya ABI, bytecode, dan catatan transaksi. Menyimpan semuanya dengan rapi adalah bagian dari rilis, bukan pekerjaan tambahan.</p>
+  <ul class="goals">
+    <li>Membedakan address wallet, address kontrak, dan owner.</li>
+    <li>Memahami ABI, runtime bytecode, dan creation bytecode.</li>
+    <li>Membaca artefak broadcast dan mencatat deployment manifest.</li>
+    <li>Memakai alamat yang benar di frontend dan explorer.</li>
+  </ul>
+</header>
+
+### Tiga alamat yang berbeda
+
+<div class="table-wrap">
+  <table>
+    <caption>Jangan menukar peran alamat.</caption>
+    <thead>
+      <tr><th scope="col">Alamat</th><th scope="col">Apa itu</th><th scope="col">Bisa menerima ETH?</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Deployer</td><td>Wallet yang menandatangani transaksi deploy.</td><td>Ya, sebagai akun biasa.</td></tr>
+      <tr><td>Kontrak</td><td>Akun kontrak hasil deploy, punya code dan storage.</td><td>Hanya jika ada `receive` atau `fallback` payable.</td></tr>
+      <tr><td>Owner</td><td>Alamat yang diberi hak admin oleh kontrak.</td><td>Tergantung apakah alamatnya wallet atau kontrak.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Mengirim ETH ke alamat kontrak yang tidak punya fungsi payable akan revert. Ini kesalahan umum saat orang mengira alamat kontrak adalah wallet. Sebaliknya, mengirim ETH ke owner tidak otomatis menyetor ke kontrak.
+
+### ABI, bytecode, dan creation code
+
+<ul>
+  <li><strong>ABI</strong> adalah deskripsi antarmuka: nama fungsi, tipe argumen, nama event, dan error. Frontend memakai ABI untuk meng-encode panggilan dan men-decode hasil.</li>
+  <li><strong>Runtime bytecode</strong> adalah code yang disimpan di alamat kontrak dan dijalankan saat ada panggilan.</li>
+  <li><strong>Creation bytecode</strong> adalah bytecode yang dikirim saat deploy. Ia berisi runtime code ditambah logika constructor dan argumen constructor.</li>
+</ul>
+
+Verifikasi mencocokkan source dan pengaturan kompilasi dengan creation bytecode yang tersimpan di chain. Kalau ABI berbeda, frontend bisa mengirim calldata yang salah. Kalau bytecode berbeda, explorer tidak bisa memverifikasi.
+
+<div class="code-block">
+  <div class="code-head"><span>Mengambil artefak dari Foundry</span><button class="copy-btn" type="button" data-copy-target="code-10-inspect">Salin</button></div>
+  <Snippet id="code-10-inspect" lang="bash" code={`forge inspect MiniVault abi
+  forge inspect MiniVault bytecode
+  forge inspect MiniVault deployedBytecode
+  forge inspect MiniVault storageLayout
+
+  # cek code yang benar-benar ada di chain
+  cast code 0xAlamatKontrak --rpc-url sepolia`} />
+</div>
+
+`cast code` mengembalikan runtime code. Kalau hasilnya `0x`, tidak ada kontrak di alamat itu pada chain tersebut. Periksa chain dan alamat sebelum menyalahkan frontend.
+
+### Deployment manifest
+
+Simpan satu file JSON per deployment. Ini menjadi sumber kebenaran untuk frontend, dokumentasi, dan audit nanti. Nilai di bawah adalah placeholder. Ganti dengan hasil deploy sungguhan.
+
+<div class="code-block">
+  <div class="code-head"><span>deployments/11155111-minivault.json</span><button class="copy-btn" type="button" data-copy-target="code-10-manifest">Salin</button></div>
+  <Snippet id="code-10-manifest" lang="json" code={`{
+    "network": "sepolia",
+    "chainId": 11155111,
+    "contract": "MiniVault",
+    "address": "0xALAMAT_KONTRAK_HASIL_DEPLOY",
+    "deployer": "0xALAMAT_DEPLOYER",
+    "owner": "0xALAMAT_OWNER",
+    "txHash": "0xHASH_TRANSAKSI_DEPLOY",
+    "blockNumber": 0,
+    "compiler": "0.8.24",
+    "optimizer": true,
+    "optimizerRuns": 200,
+    "constructorArgs": [],
+    "verified": false,
+    "sourceCommit": "GANTI_DENGAN_COMMIT",
+    "explorer": "https://sepolia.etherscan.io/address/0xALAMAT_KONTRAK_HASIL_DEPLOY"
+  }`} />
+</div>
+
+Di Foundry, data mentah ada di `broadcast/DeployMiniVault.s.sol/11155111/run-latest.json`. File ini berisi transaksi, receipt, dan alamat kontrak. Kamu tidak perlu menyalin semuanya ke manifest, tetapi manifest harus bisa ditelusuri kembali ke file itu.
+
+### Alamat di frontend
+
+Frontend sebaiknya membaca alamat dari konfigurasi per chain, bukan dari satu konstanta global. Kalau aplikasi hanya mendukung Sepolia, tolak chain lain dengan pesan yang jelas. Kalau nanti ada mainnet, alamatnya berbeda dan ABI bisa berubah.
+
+<div class="code-block">
+  <div class="code-head"><span>Address registry</span><button class="copy-btn" type="button" data-copy-target="code-10-registry">Salin</button></div>
+  <Snippet id="code-10-registry" lang="ts" code={`export const contracts = {
+    11155111: {
+      miniVault: "0xALAMAT_KONTRAK_SEPOLIA" as const
+    }
+  } satisfies Record<number, { miniVault: \`0x\${string}\` }>;
+
+  export function getMiniVault(chainId: number) {
+    const entry = contracts[chainId as keyof typeof contracts];
+    if (!entry) throw new Error("Chain belum didukung: " + chainId);
+    return entry.miniVault;
+  }`} />
+</div>
+
+<div class="warn">
+  <span class="note-label">Jangan menebak alamat</span>
+  <p>Alamat kontrak dengan `CREATE` bergantung pada deployer dan nonce. Kalau kamu mengirim transaksi lain sebelum deploy, alamat berubah. Selalu ambil alamat dari receipt, bukan dari perhitungan manual atau tutorial.</p>
+</div>

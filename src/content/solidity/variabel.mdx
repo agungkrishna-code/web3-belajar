@@ -1,0 +1,177 @@
+---
+order: 5
+title: "Variabel dan tipe data"
+group: "Dasar Solidity"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 03<span class="chapter-type">DASAR</span></p>
+  <h2>Variabel dan tipe data.</h2>
+  <p class="chapter-lead">Solidity tidak punya tipe `number` yang longgar. Setiap bit harus kamu pilih, karena ukuran tipe menentukan biaya, jangkauan, dan bug yang mungkin terjadi.</p>
+  <ul class="goals">
+    <li>Membedakan value type dan reference type.</li>
+    <li>Memilih ukuran integer dan alamat dengan sadar.</li>
+    <li>Memakai satuan ETH dan waktu tanpa salah hitung.</li>
+    <li>Menghindari bug casting dan overflow.</li>
+  </ul>
+</header>
+
+### Value type: disalin, bukan ditunjuk
+
+Value type menyimpan nilainya langsung. Saat kamu menugaskan ke variabel lain, nilainya disalin. Perubahan pada salinan tidak memengaruhi aslinya.
+
+<div class="table-wrap">
+  <table>
+    <caption>Ukuran dalam byte menentukan berapa banyak slot storage yang dipakai dan seberapa besar jangkauan nilainya.</caption>
+    <thead>
+      <tr><th scope="col">Tipe</th><th scope="col">Ukuran</th><th scope="col">Jangkauan atau contoh</th><th scope="col">Catatan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`bool`</td><td>1 byte</td><td>`true`, `false`</td><td>Default `false`</td></tr>
+      <tr><td>`uint8` sampai `uint256`</td><td>1 sampai 32 byte</td><td>0 sampai 2^n - 1</td><td>Tanpa tanda. `uint256` native EVM</td></tr>
+      <tr><td>`int8` sampai `int256`</td><td>1 sampai 32 byte</td><td>-2^(n-1) sampai 2^(n-1)-1</td><td>Bisa negatif</td></tr>
+      <tr><td>`address`</td><td>20 byte</td><td>`0x...` 42 karakter</td><td>Punya checksum</td></tr>
+      <tr><td>`address payable`</td><td>20 byte</td><td>Sama seperti address</td><td>Bisa dikirimi ETH</td></tr>
+      <tr><td>`bytes1` sampai `bytes32`</td><td>1 sampai 32 byte</td><td>Data biner tetap</td><td>Lebih murah dari `string`</td></tr>
+      <tr><td>`enum`</td><td>1 byte (biasanya)</td><td>Angka 0 sampai jumlah anggota - 1</td><td>Membatasi nilai yang valid</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Nilai default tidak pernah `null`. Variabel yang belum diisi bernilai nol: `0`, `false`, `address(0)`, atau string kosong. Karena itu, `mapping` tidak bisa membedakan "belum ada" dan "ada dengan nilai nol" tanpa penanda tambahan.
+
+<div class="code-block">
+  <div class="code-head"><span>TipeDasar.sol</span><button class="copy-btn" type="button" data-copy-target="code-03a">Salin</button></div>
+  <Snippet id="code-03a" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  contract TipeDasar {
+      // value type
+      bool public aktif = true;
+      uint256 public total;              // default 0
+      uint8 public kecil;                // 0..255
+      int256 public suhu = -12;
+      address public pemilik;
+      bytes32 public hashData;
+
+      // satuan
+      uint256 public satuEther = 1 ether;        // 10**18 wei
+      uint256 public satuGwei = 1 gwei;          // 10**9 wei
+      uint256 public satuHari = 1 days;          // 86400 detik
+      uint256 public satuMinggu = 1 weeks;       // 604800 detik
+
+      // compile-time, tidak memakai slot storage
+      uint256 public constant BATAS = 100;
+      address public immutable deployer;
+
+      constructor() {
+          deployer = msg.sender;
+          pemilik = msg.sender;
+      }
+
+      function contohCast() external pure returns (uint256, uint8, address) {
+          uint256 besar = 300;
+          uint8 kecilKan = uint8(besar);   // 300 % 256 = 44, terpotong!
+          address nol = address(0);
+          return (besar, kecilKan, nol);
+      }
+  }`} />
+</div>
+
+### Reference type: menunjuk ke data
+
+Reference type menyimpan data di tempat lain dan variabelnya menyimpan referensi atau offset. Yang termasuk di sini adalah `array`, `bytes`, `string`, `struct`, dan `mapping`. Perilaku penyalinan bergantung pada lokasi data: `storage`, `memory`, atau `calldata`, yang dibahas di Bab 07.
+
+`string` sebenarnya adalah `bytes` yang diinterpretasikan sebagai UTF-8. Untuk data biner sembarang, pakai `bytes`. Untuk teks pendek yang jarang diubah, `bytes32` bisa lebih murah, tetapi lebih repot dibaca.
+
+<div class="code-block">
+  <div class="code-head"><span>Reference.sol</span><button class="copy-btn" type="button" data-copy-target="code-03b">Salin</button></div>
+  <Snippet id="code-03b" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  contract Reference {
+      struct Profil {
+          string nama;
+          uint256 poin;
+      }
+
+      uint256[] public daftar;
+      mapping(address => Profil) public profil;
+      string public pesan = "halo";
+
+      function tambah(uint256 nilai) external {
+          daftar.push(nilai);
+      }
+
+      function setProfil(string calldata nama) external {
+          profil[msg.sender] = Profil(nama, 0); // struct literal
+      }
+
+      function poinNaik() external {
+          Profil storage p = profil[msg.sender]; // pointer, bukan salinan
+          p.poin += 1;
+      }
+  }`} />
+</div>
+
+### Memilih ukuran integer
+
+Gunakan `uint256` sebagai default. Ia native, tidak memerlukan konversi, dan paling aman untuk perhitungan umum. `uint8` atau `uint128` hanya menghemat storage kalau beberapa variabel kecil dideklarasikan berurutan sehingga bisa dipaketkan dalam satu slot 32 byte. Di dalam memori dan stack, EVM tetap memakai 256 bit, jadi tidak ada penghematan gas dari tipe kecil.
+
+Sejak Solidity 0.8, overflow dan underflow pada integer <em>checked</em> dan otomatis revert. Kamu bisa mematikan pemeriksaan dengan `unchecked` hanya ketika kamu yakin secara matematis, misalnya pada pengurangan yang sudah dicek sebelumnya. Jangan memakai `unchecked` untuk mengejar gas sebelum ada bukti bahwa itu hotspot.
+
+### Satuan ETH dan waktu
+
+Blockchain menyimpan nilai dalam wei. `1 ether` adalah literal untuk `10**18 wei`. Satuan waktu juga literal: `1 seconds`, `1 minutes`, `1 hours`, `1 days`, `1 weeks`. Tidak ada bulan atau tahun karena panjangnya tidak tetap.
+
+Jangan mengandalkan `block.timestamp` untuk presisi tinggi. Validator punya ruang geser beberapa detik. Untuk batas waktu yang longgar, timestamp cukup. Untuk lelang presisi milidetik, mekanisme on-chain murni adalah pilihan yang salah.
+
+<div class="lab" id="lab-tipe">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 01</p>
+    <h3>Konversi satuan dan batas integer</h3>
+    <p>Masukkan jumlah ETH. Lab menghitung wei dan gwei dengan BigInt, bukan floating point, lalu menunjukkan batas tipe yang kamu pilih.</p>
+  </div>
+  <div class="lab-body">
+    <div class="inline-form">
+      <div class="field"> <label for="unit-eth">Jumlah ETH</label> <input id="unit-eth" type="text" inputmode="decimal" value="0.05" autocomplete="off" spellcheck="false" /> </div>
+      <div class="field"> <label for="unit-type">Tipe integer</label> <select id="unit-type"> <option value="8">uint8</option> <option value="16">uint16</option> <option value="64">uint64</option> <option value="256" selected="">uint256</option> </select> </div>
+    </div>
+    <dl class="kv">
+      <dt>wei</dt>
+      <dd id="unit-wei">-</dd>
+      <dt>gwei</dt>
+      <dd id="unit-gwei">-</dd>
+      <dt>hex</dt>
+      <dd id="unit-hex">-</dd>
+      <dt>batas tipe</dt>
+      <dd id="unit-range">-</dd>
+      <dt>status</dt>
+      <dd id="unit-status">-</dd>
+    </dl>
+    <p class="lab-note">Perhitungan memakai string dan BigInt agar tidak kehilangan presisi. Contoh `0.1 + 0.2` pada floating point tidak sama dengan `0.3`; di Solidity semua nilai integer, jadi tidak ada masalah itu, tetapi konversi desimal ke wei harus eksak.</p>
+  </div>
+</div>
+
+### Bug casting yang sering terjadi
+
+Konversi ke tipe lebih kecil memotong bit atas tanpa peringatan. `uint8(300)` menghasilkan `44`. Konversi `uint256` ke `int256` di atas `type(int256).max` akan revert pada 0.8. Sebaliknya, `int256(-1)` ke `uint256` menjadi angka maksimum. Selalu periksa jangkauan sebelum cast, atau gunakan library seperti `SafeCast` dari OpenZeppelin.
+
+Alamat juga punya jebakan. `address(uint160(...))` memotong 20 byte terakhir. Jangan pernah mengubah angka menjadi alamat tanpa memahami asal angkanya. Alamat nol bukan alamat yang valid untuk menerima aset, dan banyak token akan revert atau membakar token jika dikirim ke sana.
+
+<aside class="warn">
+  <span class="note-label">Jangan simpan rahasia</span>
+  <p>Tipe `private` dan `string` tidak membuat data rahasia. Semua storage bisa dibaca dari node. Untuk data sensitif, simpan hash atau commitment on-chain, dan simpan isi aslinya off-chain.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Kamu butuh menyimpan jumlah pengguna (maksimum 10.000), harga dalam wei, dan status aktif. Tipe apa yang kamu pilih, dan mengapa?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Jumlah pengguna bisa `uint32` (maksimum sekitar 4,29 miliar) atau `uint64`. Harga sebaiknya `uint256` karena nilai wei bisa sangat besar dan perhitungannya native. Status `bool`. Kalau ketiganya disimpan berurutan sebagai state variable, `uint32` dan `bool` bisa berbagi satu slot dengan field lain yang kecil, tetapi jangan mengorbankan kejelasan hanya demi packing sebelum mengukur gas.</p>
+  </details>
+</div>

@@ -1,0 +1,222 @@
+[
+  {
+    "q": "Apa akar penyebab reentrancy pada fungsi withdraw?",
+    "options": [
+      "Saldo tidak pernah diperiksa",
+      "External call terjadi sebelum state diperbarui",
+      "Gas terlalu rendah",
+      "Fungsi tidak diberi modifier view"
+    ],
+    "answer": 1,
+    "explain": "Penerima bisa memanggil ulang sebelum saldo dikurangi. State yang belum konsisten itulah yang dipakai ulang, bukan sekadar adanya external call."
+  },
+  {
+    "q": "Urutan checks-effects-interactions menempatkan transfer ETH di mana?",
+    "options": [
+      "Sebelum validasi agar gas lebih murah",
+      "Setelah semua perubahan state selesai",
+      "Di dalam constructor",
+      "Sebelum event dicatat"
+    ],
+    "answer": 1,
+    "explain": "Checks memvalidasi, effects memperbarui state, interactions baru memanggil pihak luar. Event dicatat setelah state konsisten."
+  },
+  {
+    "q": "Mengapa tx.origin tidak boleh dipakai untuk otorisasi?",
+    "options": [
+      "Nilainya selalu nol",
+      "Kontrak perantara bisa membuat wallet korban terlihat sebagai pemanggil",
+      "Hanya bekerja di testnet",
+      "Tidak bisa dibandingkan dengan address"
+    ],
+    "answer": 1,
+    "explain": "tx.origin adalah pemrakarsa transaksi. Jika korban memanggil kontrak jahat yang memanggil kontrakmu, tx.origin tetap wallet korban. Gunakan msg.sender."
+  },
+  {
+    "q": "Fungsi setOracle eksternal tanpa modifier termasuk kategori OWASP apa?",
+    "options": [
+      "SC01 Access control",
+      "SC03 Oracle manipulation",
+      "SC08 Reentrancy",
+      "SC10 Proxy"
+    ],
+    "answer": 0,
+    "explain": "Akar masalahnya adalah tidak ada pembatasan siapa yang boleh memanggil. Oracle manipulation adalah dampak yang mungkin terjadi setelahnya."
+  },
+  {
+    "q": "Apa hasil uint8(300) di Solidity?",
+    "options": [
+      "300",
+      "255",
+      "44",
+      "Revert"
+    ],
+    "answer": 2,
+    "explain": "Casting ke uint8 memotong bit di atas 8 bit. 300 modulo 256 adalah 44. Casting eksplisit tidak otomatis revert."
+  },
+  {
+    "q": "Saat pengguna menarik aset dari vault share, ke arah mana pembulatan yang aman untuk protokol?",
+    "options": [
+      "Ke atas",
+      "Ke bawah",
+      "Ke angka genap terdekat",
+      "Tidak dibulatkan"
+    ],
+    "answer": 1,
+    "explain": "Membulatkan aset yang dibayarkan ke bawah membuat protokol tidak membayar lebih dari kewajiban. Saat mencetak share, juga bulatkan ke bawah."
+  },
+  {
+    "q": "Apa inti serangan inflasi share pertama?",
+    "options": [
+      "Mencuri private key owner",
+      "Menaikkan harga share agar korban menerima nol share",
+      "Mengubah chain ID",
+      "Memanipulasi gas price"
+    ],
+    "answer": 1,
+    "explain": "Penyerang menyetor sangat kecil lalu menyumbang aset langsung untuk menaikkan harga share. Korban yang menyetor kemudian bisa menerima nol share karena pembulatan."
+  },
+  {
+    "q": "Mengapa harga spot dari pool tipis berbahaya sebagai oracle?",
+    "options": [
+      "Harganya selalu lebih rendah",
+      "Bisa digeser dalam satu transaksi dengan modal sementara",
+      "Tidak bisa dibaca kontrak",
+      "Hanya tersedia di Layer 2"
+    ],
+    "answer": 1,
+    "explain": "Cadangan pool bisa diubah dengan swap besar, termasuk lewat flash loan. Harga kembali setelah transaksi, tetapi keputusan protokol sudah diambil."
+  },
+  {
+    "q": "Apa keunggulan utama TWAP dibanding harga spot?",
+    "options": [
+      "Selalu lebih akurat untuk semua aset",
+      "Lebih sulit digeser karena memakai rata-rata beberapa blok",
+      "Tidak membutuhkan likuiditas",
+      "Tidak bisa dibaca on-chain"
+    ],
+    "answer": 1,
+    "explain": "TWAP menyebarkan pengaruh harga selama jendela waktu, sehingga manipulasi satu blok tidak langsung mengubah nilai secara penuh."
+  },
+  {
+    "q": "Field apa yang dipakai untuk menolak harga Chainlink yang sudah terlalu lama?",
+    "options": [
+      "roundId",
+      "updatedAt",
+      "decimals",
+      "phaseId"
+    ],
+    "answer": 1,
+    "explain": "Bandingkan block.timestamp dengan updatedAt memakai ambang staleness. Periksa juga answer positif dan answeredInRound."
+  },
+  {
+    "q": "Parameter apa yang membatasi harga terburuk pada swap?",
+    "options": [
+      "amountIn",
+      "amountOutMin",
+      "gasLimit",
+      "nonce"
+    ],
+    "answer": 1,
+    "explain": "amountOutMin adalah jumlah minimum output yang mau diterima. Jika hasil eksekusi lebih rendah, transaksi revert."
+  },
+  {
+    "q": "Apa definisi flash loan?",
+    "options": [
+      "Pinjaman dengan bunga rendah selama satu tahun",
+      "Pinjaman tanpa jaminan yang harus dikembalikan dalam transaksi yang sama",
+      "Pinjaman yang dijamin NFT",
+      "Transfer antar chain tanpa bridge"
+    ],
+    "answer": 1,
+    "explain": "Flash loan bersifat atomik. Jika pokok dan biaya tidak dikembalikan sebelum transaksi selesai, seluruh transaksi revert."
+  },
+  {
+    "q": "Mengapa flash loan sering muncul dalam laporan eksploit?",
+    "options": [
+      "Karena flash loan selalu melanggar hukum",
+      "Karena ia menghilangkan kendala modal pada bug yang sudah ada",
+      "Karena ia mengubah bytecode kontrak",
+      "Karena ia mematikan oracle"
+    ],
+    "answer": 1,
+    "explain": "Flash loan bukan kerentanan protokol yang diserang. Ia memperbesar dampak bug seperti oracle manipulation atau logika kolateral."
+  },
+  {
+    "q": "Apa yang harus dilakukan jika ecrecover mengembalikan address(0)?",
+    "options": [
+      "Terima sebagai pemilik default",
+      "Tolak signature karena tidak valid",
+      "Ulangi transaksi dengan gas lebih tinggi",
+      "Ganti chain ID"
+    ],
+    "answer": 1,
+    "explain": "address(0) berarti pemulihan gagal. Tanpa pemeriksaan, fungsi bisa menganggap signature tidak valid sebagai sah. Gunakan ECDSA.recover dan tolak alamat nol."
+  },
+  {
+    "q": "Apa yang harus ada di domain separator EIP-712?",
+    "options": [
+      "Hanya nama token",
+      "Nama, versi, chain ID, dan alamat verifying contract",
+      "Private key penandatangan",
+      "Saldo pengguna"
+    ],
+    "answer": 1,
+    "explain": "Domain separator mengikat tanda tangan ke aplikasi dan chain. Tanpa chain ID dan alamat kontrak, tanda tangan bisa dipakai di tempat lain."
+  },
+  {
+    "q": "Mekanisme apa yang mencegah signature dipakai dua kali?",
+    "options": [
+      "Deadline",
+      "Nonce yang bertambah dan ditandai terpakai",
+      "Gas limit",
+      "ABI encoding"
+    ],
+    "answer": 1,
+    "explain": "Deadline membatasi waktu, tetapi nonce yang mencegah replay. Simpan nonce yang sudah dipakai atau naikkan nonce per akun."
+  },
+  {
+    "q": "Apa risiko utama paymaster pada ERC-4337?",
+    "options": [
+      "Tidak bisa membayar gas",
+      "Depositnya bisa dikuras jika validasi dan batas sponsor lemah",
+      "Menghapus private key pengguna",
+      "Mengubah chain ID"
+    ],
+    "answer": 1,
+    "explain": "Paymaster membayar gas untuk operasi yang lolos validasi. Tanpa batas per pengguna, per operasi, dan per hari, penyerang bisa menguras deposit."
+  },
+  {
+    "q": "Mengapa proxy yang bisa di-upgrade menambah risiko keamanan?",
+    "options": [
+      "Karena storage selalu kosong",
+      "Karena pemegang hak upgrade bisa mengganti logika yang menguasai dana",
+      "Karena proxy tidak bisa memakai events",
+      "Karena proxy menghapus ABI"
+    ],
+    "answer": 1,
+    "explain": "Upgrade adalah access control terhadap seluruh kode. Lindungi dengan multisig dan timelock, dan pastikan initializer tidak bisa dipanggil ulang."
+  },
+  {
+    "q": "Apa yang dijamin IPFS dan apa yang tidak?",
+    "options": [
+      "Menjamin file tersedia selamanya",
+      "Menjamin integritas isi lewat CID, tetapi tidak menjamin ketersediaan",
+      "Menjamin data privat",
+      "Menjamin biaya penyimpanan nol"
+    ],
+    "answer": 1,
+    "explain": "CID berubah jika isi berubah, jadi integritas bisa diperiksa. Ketersediaan bergantung pada pinning dan node yang menyimpan salinan."
+  },
+  {
+    "q": "Kapan snapshot suara sebaiknya diambil pada DAO?",
+    "options": [
+      "Pada blok yang sama saat voting dibuka",
+      "Sebelum proposal dibuat atau pada blok lampau",
+      "Setelah proposal dieksekusi",
+      "Hanya saat quorum tercapai"
+    ],
+    "answer": 1,
+    "explain": "Snapshot pada blok lampau mencegah penyerang meminjam token, memakai hak suara, lalu mengembalikannya dalam transaksi yang sama."
+  }
+]

@@ -1,0 +1,142 @@
+---
+order: 15
+title: "Verifikasi kontrak"
+group: "Bukti dan biaya"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 13<span class="chapter-type">PRAKTIK</span></p>
+  <h2>Verifikasi membuat bytecode bisa dibaca manusia.</h2>
+  <p class="chapter-lead">Tanpa verifikasi, explorer hanya menampilkan bytecode dan alamat. Dengan verifikasi, siapa pun bisa membaca source, ABI, dan constructor args yang dipakai. Verifikasi tidak membuktikan kontrak bebas bug. Ia membuktikan bahwa source yang ditampilkan cocok dengan bytecode yang berjalan.</p>
+  <ul class="goals">
+    <li>Menjelaskan apa yang dicocokkan saat verifikasi.</li>
+    <li>Memverifikasi kontrak dengan Foundry, Etherscan V2, dan Sourcify.</li>
+    <li>Menangani constructor args dan perbedaan pengaturan compiler.</li>
+    <li>Membaca hasil verifikasi dan menolak klaim keamanan yang salah.</li>
+  </ul>
+</header>
+
+### Enam hal yang harus cocok
+
+<div class="table-wrap">
+  <table>
+    <caption>Kalau salah satu berbeda, bytecode tidak akan cocok.</caption>
+    <thead>
+      <tr><th scope="col">Pengaturan</th><th scope="col">Contoh</th><th scope="col">Sumber umum kesalahan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Source</td><td>File dan isi yang sama persis</td><td>File diubah setelah deploy</td></tr>
+      <tr><td>Compiler</td><td>0.8.24</td><td>Remix memakai versi lain</td></tr>
+      <tr><td>Optimizer</td><td>Aktif, runs 200</td><td>Deploy dengan runs 1, verifikasi dengan 200</td></tr>
+      <tr><td>EVM version</td><td>cancun atau target lain</td><td>Default tool berbeda</td></tr>
+      <tr><td>Constructor args</td><td>Alamat owner, supply</td><td>Lupa meng-encode atau urutan salah</td></tr>
+      <tr><td>Library</td><td>Alamat library yang di-link</td><td>Library di-deploy di alamat berbeda</td></tr>
+    </tbody>
+  </table>
+</div>
+
+`viaIR`, metadata hash, dan pengaturan lain juga memengaruhi bytecode. Kalau kamu mengubah konfigurasi kompilasi setelah deploy, verifikasi bisa gagal walau source terlihat sama. Catat pengaturan saat deploy, bukan setelahnya.
+
+### Verifikasi dengan Foundry
+
+Foundry bisa memverifikasi saat deploy dengan `--verify`, atau setelah deploy dengan `forge verify-contract`. Untuk Etherscan V2, gunakan chain Sepolia dan API key yang sesuai.
+
+<div class="code-block">
+  <div class="code-head"><span>Verifikasi MiniVault</span><button class="copy-btn" type="button" data-copy-target="code-13-verify">Salin</button></div>
+  <Snippet id="code-13-verify" lang="bash" code={`forge verify-contract \\
+    0xALAMAT_KONTRAK \\
+    src/MiniVault.sol:MiniVault \\
+    --chain sepolia \\
+    --watch \\
+    --etherscan-api-key "$ETHERSCAN_API_KEY"`} />
+</div>
+
+<p>`--watch` menunggu hasil verifikasi. Tanpa itu, Foundry mengirim request dan keluar. Kalau kamu memakai alias `sepolia` di `foundry.toml`, pastikan alias itu menunjuk chain yang benar.</p>
+
+<div class="code-block">
+  <div class="code-head"><span>Verifikasi dengan constructor args</span><button class="copy-btn" type="button" data-copy-target="code-13-args">Salin</button></div>
+  <Snippet id="code-13-args" lang="bash" code={`# contoh constructor(address admin, uint256 supply)
+  forge verify-contract \\
+    0xALAMAT_KONTRAK \\
+    src/Token.sol:Token \\
+    --chain sepolia \\
+    --constructor-args "$(cast abi-encode 'constructor(address,uint256)' \\
+      0xALAMAT_ADMIN 1000000000000000000000000)" \\
+    --watch \\
+    --etherscan-api-key "$ETHERSCAN_API_KEY"`} />
+</div>
+
+Di PowerShell, substitusi `$(...)` tidak berjalan seperti di bash. Jalankan `cast abi-encode` terpisah, salin hasilnya, lalu tempel sebagai nilai `--constructor-args`.
+
+### Etherscan V2 dan Sourcify
+
+Etherscan API V2 memakai satu API key untuk banyak chain. Chain dipilih dengan parameter `chainid`. Sepolia (11155111) tersedia di free tier menurut daftar chain Etherscan per November 2026. Kalau kamu memakai layanan lain, periksa dukungan API-nya.
+
+Sourcify adalah verifier independen yang tidak membutuhkan API key. Ia berguna sebagai pembanding dan untuk kontrak yang ingin diverifikasi di luar Etherscan. Foundry bisa memakai Sourcify langsung.
+
+<div class="code-block">
+  <div class="code-head"><span>Verifikasi Sourcify</span><button class="copy-btn" type="button" data-copy-target="code-13-sourcify">Salin</button></div>
+  <Snippet id="code-13-sourcify" lang="bash" code={`forge verify-contract \\
+    0xALAMAT_KONTRAK \\
+    src/MiniVault.sol:MiniVault \\
+    --chain sepolia \\
+    --verifier sourcify \\
+    --watch`} />
+</div>
+
+Verifikasi di dua tempat tidak saling menggantikan. Etherscan lebih sering dipakai pengguna, Sourcify memberi bukti tambahan. Untuk latihan, satu verifier sudah cukup. Untuk rilis publik, pertimbangkan keduanya.
+
+### Kalau verifikasi gagal
+
+<ol class="steps">
+  <li>
+    <strong>Bandingkan compiler dan optimizer.</strong>
+    <p>Lihat pengaturan yang benar-benar dipakai saat deploy. Jangan menebak dari file konfigurasi yang mungkin sudah berubah.</p>
+  </li>
+  <li>
+    <strong>Periksa constructor args.</strong>
+    <p>Urutan, tipe, dan nilai harus sama. Gunakan `cast abi-encode`, bukan string manual.</p>
+  </li>
+  <li>
+    <strong>Periksa source yang diunggah.</strong>
+    <p>Pastikan file import dan versi OpenZeppelin sama. File yang "mirip" tidak cukup.</p>
+  </li>
+  <li>
+    <strong>Periksa library dan viaIR.</strong>
+    <p>Library harus di-link di alamat yang sama. viaIR mengubah bytecode.</p>
+  </li>
+  <li>
+    <strong>Gunakan standard JSON input.</strong>
+    <p>`forge verify-contract --show-standard-json-input` membantu membandingkan input yang dikirim dengan yang dipakai deploy.</p>
+  </li>
+</ol>
+
+<div class="warn">
+  <span class="note-label">Terverifikasi bukan berarti aman</span>
+  <p>Source yang cocok dengan bytecode bisa tetap memiliki bug, backdoor admin, atau fungsi mint tanpa batas. Verifikasi hanya menjawab "apakah bytecode ini berasal dari source ini". Ia tidak menjawab "apakah kontrak ini aman".</p>
+</div>
+
+<div class="lab" id="lab-verifikasi">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 08</p>
+    <h3>Cari pengaturan yang membuat verifikasi gagal.</h3>
+    <p>Pilih kombinasi pengaturan. Lab membandingkannya dengan pengaturan deploy dan menunjukkan bagian yang tidak cocok. Tidak ada request ke Etherscan.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field-row-3">
+      <div class="field"> <label for="verify-compiler">Compiler</label> <select id="verify-compiler"> <option value="0.8.24">0.8.24</option> <option value="0.8.20">0.8.20</option> <option value="0.8.26">0.8.26</option> </select> </div>
+      <div class="field"> <label for="verify-optimizer">Optimizer</label> <select id="verify-optimizer"> <option value="200">Aktif, runs 200</option> <option value="1">Aktif, runs 1</option> <option value="off">Nonaktif</option> </select> </div>
+      <div class="field"> <label for="verify-args">Constructor args</label> <select id="verify-args"> <option value="none">Tidak ada argumen</option> <option value="wrong">Argumen tertukar</option> <option value="missing">Argumen tidak dikirim</option> </select> </div>
+    </div>
+    <div class="field"> <label for="verify-source">Source</label> <select id="verify-source"> <option value="same">File dan import sama</option> <option value="edited">File diedit setelah deploy</option> <option value="other">File kontrak lain</option> </select> </div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="verify-run" type="button">Cocokkan dengan deploy</button> <button class="btn btn-quiet" id="verify-reset" type="button">Ulangi</button> </div>
+    <ul class="verify-list" id="verify-list">
+      <li><span class="v-mark">-</span><span>Tekan tombol untuk membandingkan.</span><span class="v-state">menunggu</span></li>
+    </ul>
+    <p class="status" id="verify-status" role="status" aria-live="polite">Belum ada pemeriksaan.</p>
+    <p class="lab-note">Pengaturan deploy yang dipakai sebagai acuan: compiler 0.8.24, optimizer aktif runs 200, tanpa constructor args, source sama. Di proyek nyata, acuan ini harus datang dari artefak build, bukan ingatan.</p>
+  </div>
+</div>

@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 640 460" width="640" height="460">
+  <defs>
+    <pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path d="M1 0v4" stroke="#1748ef" stroke-width=".8"/>
+    </pattern>
+    <pattern id="holes" width="6" height="6" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="1" fill="#2151ea"/>
+    </pattern>
+    <pattern id="mesh" width="52" height="30" patternUnits="userSpaceOnUse">
+      <path d="M0 0 52 30M52 0 0 30" stroke="#5482ec" stroke-width=".65"/>
+    </pattern>
+    <radialGradient id="fade"><stop offset=".45" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+    <mask id="field"><ellipse cx="320" cy="236" rx="325" ry="230" fill="url(#fade)"/></mask>
+    <linearGradient id="tile" x2=".2" y2="1">
+      <stop stop-color="#ebf3ff"/><stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#5386ff"/><stop offset="1" stop-color="#1540f4"/>
+    </linearGradient>
+    <g id="block" stroke="#1645e8" stroke-width="1.4" stroke-linejoin="round">
+      <path fill="#fff" d="M0-42 37-21 0 0-37-21Z"/>
+      <path fill="#cddfff" d="M-37-21 0 0V42L-37 21Z"/>
+      <path fill="url(#hatch)" d="M-37-21 0 0V42L-37 21Z"/>
+      <path fill="#f4f8ff" d="M0 0 37-21V21L0 42Z"/>
+    </g>
+    <g id="chip" stroke="#1542d9" stroke-linejoin="round" stroke-width="1.4">
+      <path fill="#6998ff" d="M0-18 16-9 0 0-16-9Z"/>
+      <path fill="#1640ea" d="M-16-9 0 0V18L-16 9Z"/>
+      <path fill="#3569ff" d="M0 0 16-9V9L0 18Z"/>
+    </g>
+    <g id="pin" stroke="#386aff" stroke-width="1.3"><path d="M0-6V6M-6 0H6"/></g>
+    <g id="jack" fill="#fff" stroke="#1b4aef" stroke-width="1.5"><ellipse rx="5" ry="3.2"/></g>
+    <g id="slab" stroke-linejoin="round" stroke-width="1.65" stroke="#123be1">
+      <path d="M-137 0 0-79 137 0 0 79Z" fill="#adcaff"/>
+      <path d="M-137 0 0-79 137 0 0 79Z" fill="url(#mesh)"/>
+      <path d="M-137 0 0 79V120L-137 41Z" fill="#dceaff"/>
+      <path d="M-137 0 0 79V120L-137 41Z" fill="url(#hatch)"/>
+      <path d="M0 79 137 0V41L0 120Z" fill="#f7fbff"/>
+      <g transform="translate(15 92) skewY(-30)" stroke-width="1">
+        <rect width="7" height="7" fill="#154afe"/><rect x="12" width="7" height="7" fill="#2756ff"/>
+        <rect x="24" width="7" height="7" fill="#fff"/>
+        <path d="M77 6H106m-29-4H106"/>
+      </g>
+    </g>
+  </defs>
+  <path d="M0 0H640V460H0Z" fill="url(#mesh)" opacity=".34" mask="url(#field)"/>
+  <g fill="none" stroke="#608dff" stroke-width="1" stroke-dasharray="4 5">
+    <path d="M36 265 390 61 560 159 204 365ZM143 329 477 136M74 129 557 408M316 25V442M179 121V304M453 121V304"/>
+    <path d="M121 95V260M507 56V185M67 210V303L208 384M553 198V350L435 418"/>
+  </g>
+  <g fill="url(#holes)" opacity=".48">
+    <path d="M165 327 316 240 467 327 316 414Z"/>
+    <path d="M68 220 119 191 170 220 119 249ZM462 152 506 127 550 152 506 177ZM460 339 514 308 568 339 514 370Z"/>
+  </g>
+  <g stroke="#255bff" fill="none" stroke-width="1.75" stroke-linejoin="round">
+    <path d="m123 193 78 45m-52 102 72-42m-158-30 55 32 108-63m207-68 74-43m-86 86 86-50 65 37m-165 29 107 62m-85-23 84 49m-61 51 48 28 59-34"/>
+    <path d="m216 129-45-26V66M361 336l51 30v37M255 340l-52 30"/>
+  </g>
+  <use xlink:href="#jack" x="171" y="66"/><use xlink:href="#jack" x="412" y="403"/><use xlink:href="#jack" x="203" y="370"/>
+  <use xlink:href="#jack" x="507" y="162"/><use xlink:href="#jack" x="118" y="300"/>
+  <use xlink:href="#jack" x="559" y="361"/><use xlink:href="#jack" x="500" y="395"/>
+  <use xlink:href="#chip" x="63" y="262"/><use xlink:href="#chip" x="572" y="195"/>
+  <use xlink:href="#chip" x="142" y="337"/><use xlink:href="#chip" x="400" y="65"/>
+  <use xlink:href="#block" x="507" y="103"/>
+  <use xlink:href="#block" transform="translate(115 163) scale(1.16)"/>
+  <use xlink:href="#block" transform="translate(515 292) scale(1.14)"/>
+  <g fill="none" stroke="#1548e6" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+    <path transform="translate(136 174) skewY(-30)" d="M-8-7l-7 7 7 7M8-7l7 7-7 7M3-10l-6 20"/>
+    <path transform="translate(536 302) skewY(-30)" d="M0-13l11 4v8Q11 8 0 14Q-11 8-11-1v-8Z M-5 0l4 4 6-7"/>
+    <path transform="translate(525 113) skewY(-30)" d="M-7-6H7M-7 0H7M-7 6H2"/>
+  </g>
+  <g transform="translate(316 0)" stroke-linejoin="round">
+    <use xlink:href="#slab" y="259"/>
+    <path d="M-121 252 0 322 121 252 0 182Z" fill="#2553ef" opacity=".48"/>
+    <g stroke="#1038d3" stroke-width="1.6" fill="none">
+      <path d="M-137 202 0 123 137 202 0 281Z" fill="#699cff"/>
+      <path d="M-137 202 0 281v36l-137-79Z" fill="#123bde"/>
+      <path d="M0 281 137 202v36L0 317Z" fill="url(#edge)"/>
+      <path d="m-137 211 137 79 137-79m-274 18 137 79 137-79" stroke="#a4caff" stroke-width="1"/>
+      <path d="m-137 219 137 79 137-79" stroke="#699dff"/>
+    </g>
+    <g stroke="#123ee6" stroke-width="1.7">
+      <path d="M-137 126 0 205v52l-137-79Z" fill="#bfd7ff"/>
+      <path d="M-137 126 0 205v52l-137-79Z" fill="url(#hatch)"/>
+      <path d="M0 205 137 126v52L0 257Z" fill="#eff6ff"/>
+      <path d="M-137 126 0 47 137 126 0 205Z" fill="url(#tile)"/>
+      <path d="M-124 126 0 55 124 126 0 197Z" stroke-width=".85" stroke="#578bff" fill="none"/>
+      <g transform="translate(15 217) skewY(-30)">
+        <rect width="77" height="12" y="4" fill="#1946e5"/>
+        <path d="M5 10H56" stroke="#b5d6ff"/>
+        <circle cx="98" cy="10" r="5" fill="#306cff"/><circle cx="112" cy="10" r="5" fill="#fff"/>
+      </g>
+    </g>
+    <g transform="translate(0 124) matrix(.94 .16 -.56 .68 0 0)">
+      <path d="m0-82-42 76L0 18Z" fill="#578bff"/>
+      <path d="M0-82 42-6 0 18Z" fill="#1b4af4"/>
+      <path d="M0-28-42-6 0 18Z" fill="#214fed"/>
+      <path d="M0-28 42-6 0 18Z" fill="#082ab4"/>
+      <path d="M0 28-42 4 0 70Z" fill="#5185ff"/>
+      <path d="M0 28 42 4 0 70Z" fill="#1238de"/>
+    </g>
+  </g>
+  <use xlink:href="#pin" x="70" y="101"/><use xlink:href="#pin" x="248" y="52"/>
+  <use xlink:href="#pin" x="552" y="76"/><use xlink:href="#pin" x="598" y="265"/>
+  <use xlink:href="#pin" x="256" y="411"/><use xlink:href="#pin" x="65" y="343"/>
+</svg>

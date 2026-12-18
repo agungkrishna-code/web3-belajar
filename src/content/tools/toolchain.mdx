@@ -1,0 +1,121 @@
+---
+order: 3
+title: "Toolchain kontrak"
+group: "Fondasi"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 01<span class="chapter-type">FONDASI</span></p>
+  <h2>Toolchain adalah rangkaian, bukan satu aplikasi.</h2>
+  <p class="chapter-lead">Menulis kontrak hanya satu bagian kecil. Sebelum kontrak sampai ke jaringan, ia harus dikompilasi, diuji, di-deploy, dipanggil, dan diperiksa. Setiap langkah punya alat dan jenis kegagalan sendiri.</p>
+  <ul class="goals">
+    <li>Memetakan lima pekerjaan dalam siklus hidup kontrak.</li>
+    <li>Membedakan compiler, test runner, node lokal, CLI, dan script.</li>
+    <li>Menjelaskan peran forge, cast, anvil, chisel, Remix, dan OpenZeppelin.</li>
+    <li>Mengenali langkah mana yang mencegah bug paling mahal.</li>
+  </ul>
+</header>
+
+### Lima pekerjaan, bukan satu
+
+Pemula sering menyebut semuanya "deploy". Padahal satu kontrak melewati beberapa pekerjaan yang berbeda. Compiler mengubah source menjadi bytecode dan ABI. Test runner menjalankan fungsi di EVM sementara. Node lokal menyediakan chain untuk dicoba. Script menyusun transaksi deploy. CLI membaca dan menulis ke chain setelah kontrak hidup.
+
+Foundry membungkus pekerjaan itu dalam empat binary. Kamu tidak harus menghafal semuanya hari ini, tetapi kamu harus tahu binary mana yang menjawab pertanyaanmu.
+
+<div class="table-wrap">
+  <table>
+    <caption>Empat binary Foundry dan pekerjaan utamanya.</caption>
+    <thead>
+      <tr><th scope="col">Binary</th><th scope="col">Menjawab pertanyaan</th><th scope="col">Contoh perintah</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`forge`</td><td>Apakah kode ini compile, lulus test, dan bisa di-deploy?</td><td>`forge build`, `forge test`, `forge script`</td></tr>
+      <tr><td>`cast`</td><td>Bagaimana keadaan chain dan bagaimana memanggil kontrak?</td><td>`cast call`, `cast send`, `cast storage`</td></tr>
+      <tr><td>`anvil`</td><td>Di mana saya bisa mencoba tanpa uang nyata?</td><td>`anvil`, `anvil --fork-url`</td></tr>
+      <tr><td>`chisel`</td><td>Bagaimana perilaku potongan Solidity ini?</td><td>`chisel`</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Remix menggabungkan editor, compiler, VM, dan debugger dalam browser. OpenZeppelin bukan framework, melainkan library kontrak yang kamu impor ke proyek. Keduanya melengkapi Foundry, bukan saling menggantikan.
+
+<div class="diagram">
+  <svg viewBox="0 0 720 250" role="img" aria-labelledby="alur4-title alur4-desc"> <title id="alur4-title">Alur kerja pengembangan kontrak</title> <desc id="alur4-desc">Source Solidity dikompilasi menjadi artifact. Artifact diuji dengan unit, fuzz, dan invariant test. Test yang lulus dipakai oleh script untuk mengirim transaksi ke Anvil atau testnet. Cast membaca state dan memanggil kontrak setelah deploy.</desc> <rect class="svg-box" x="10" y="78" width="118" height="62" rx="2"></rect> <text class="svg-label" x="24" y="103">src/&#42;.sol</text> <text class="svg-small" x="24" y="122">source</text> <rect class="svg-box" x="158" y="78" width="118" height="62" rx="2"></rect> <text class="svg-label" x="172" y="103">forge build</text> <text class="svg-small" x="172" y="122">artifact + ABI</text> <rect class="svg-box-accent svg-box" x="306" y="78" width="128" height="62" rx="2"></rect> <text class="svg-label" x="320" y="103">forge test</text> <text class="svg-small" x="320" y="122">unit, fuzz, invariant</text> <rect class="svg-box" x="464" y="78" width="112" height="62" rx="2"></rect> <text class="svg-label" x="478" y="103">forge script</text> <text class="svg-small" x="478" y="122">simulasi + broadcast</text> <rect class="svg-box" x="606" y="22" width="104" height="52" rx="2"></rect> <text class="svg-label" x="620" y="44">Anvil</text> <text class="svg-small" x="620" y="62">chain lokal</text> <rect class="svg-box" x="606" y="92" width="104" height="52" rx="2"></rect> <text class="svg-label" x="620" y="114">Testnet</text> <text class="svg-small" x="620" y="132">Sepolia</text> <rect class="svg-box" x="606" y="162" width="104" height="52" rx="2"></rect> <text class="svg-label" x="620" y="184">cast</text> <text class="svg-small" x="620" y="202">baca dan panggil</text> <line class="svg-arrow" x1="128" y1="109" x2="152" y2="109"></line> <path class="svg-arrow-head" d="M152 109l-7 -4v8z"></path> <line class="svg-arrow" x1="276" y1="109" x2="300" y2="109"></line> <path class="svg-arrow-head" d="M300 109l-7 -4v8z"></path> <line class="svg-arrow" x1="434" y1="109" x2="458" y2="109"></line> <path class="svg-arrow-head" d="M458 109l-7 -4v8z"></path> <line class="svg-arrow" x1="576" y1="109" x2="600" y2="48"></line> <path class="svg-arrow-head" d="M600 48l-8 1l4 7z"></path> <line class="svg-arrow" x1="576" y1="109" x2="600" y2="118"></line> <path class="svg-arrow-head" d="M600 118l-8 -1l1 8z"></path> <line class="svg-arrow" x1="658" y1="144" x2="658" y2="156"></line> <path class="svg-arrow-head" d="M658 156l-4 -7h8z"></path> </svg>
+  <p class="diagram-caption">Test adalah gerbang, bukan formalitas. Script yang sama bisa dijalankan dalam mode simulasi atau broadcast, sehingga kamu bisa melihat transaksi yang akan dikirim sebelum menandatanganinya.</p>
+</div>
+
+### Kenapa test ditulis dalam Solidity
+
+Test Foundry adalah kontrak Solidity yang mewarisi `forge-std/Test.sol`. Artinya kamu memakai bahasa yang sama dengan kontrak, bisa memanggil fungsi internal, dan tidak perlu berpindah konteks ke JavaScript. Ini mempercepat iterasi, tetapi juga berarti test bisa melakukan hal yang tidak bisa dilakukan transaksi biasa lewat cheatcode.
+
+Test tidak membuktikan kontrak bebas bug. Test membuktikan bahwa perilaku tertentu yang kamu pikirkan sudah diperiksa. Fuzz test memperluas jangkauan input. Invariant test memperluas jangkauan urutan panggilan. Audit manusia tetap diperlukan untuk asumsi yang tidak kamu sadari.
+
+<div class="code-block">
+  <div class="code-head"><span>Siklus kerja minimum</span><button class="copy-btn" type="button" data-copy-target="code-01-loop">Salin</button></div>
+  <Snippet id="code-01-loop" lang="bash" code={`# 1. compile
+  forge build
+
+  # 2. test cepat
+  forge test
+
+  # 3. trace saat gagal
+  forge test -vvv
+
+  # 4. node lokal di terminal lain
+  anvil
+
+  # 5. deploy ke node lokal
+  forge script script/Deploy.s.sol --rpc-url http://127.0.0.1:8545 --broadcast
+
+  # 6. panggil kontrak
+  cast call $ALAMAT "count()(uint256)" --rpc-url http://127.0.0.1:8545`} />
+</div>
+
+### Yang tidak diselesaikan tool
+
+<ul>
+  <li><strong>Desain yang salah.</strong> Compiler tidak tahu bahwa kamu memberi izin kepada alamat yang salah.</li>
+  <li><strong>Test yang lemah.</strong> Coverage tinggi bisa berasal dari test yang tidak pernah memeriksa hasil.</li>
+  <li><strong>Private key yang bocor.</strong> Foundry mempercepat deploy, termasuk deploy oleh orang yang menemukan key-mu.</li>
+  <li><strong>Perubahan lingkungan.</strong> Test lokal lulus, tetapi RPC testnet lambat, nonce bentrok, atau gas limit berbeda.</li>
+  <li><strong>Asumsi ekonomi.</strong> Harga, likuiditas, dan perilaku pengguna tidak muncul di trace.</li>
+</ul>
+
+<div class="lab" id="lab-pipeline">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 01</p>
+    <h3>Jalankan pipeline, lalu patahkan gerbangnya.</h3>
+    <p>Pipeline di bawah meniru urutan build, test, deploy, panggil, dan baca state. Nyalakan kegagalan test dan lihat langkah mana yang harus berhenti.</p>
+  </div>
+  <div class="lab-body">
+    <div class="pipeline" id="pipeline">
+      <div class="pipe-step is-idle" data-pipe="build"> <span class="pipe-dot" aria-hidden="true">01</span> <span><strong>Compile</strong><small>forge build</small></span> <span class="pipe-state">menunggu</span> </div>
+      <div class="pipe-step is-idle" data-pipe="test"> <span class="pipe-dot" aria-hidden="true">02</span> <span><strong>Test</strong><small>forge test</small></span> <span class="pipe-state">menunggu</span> </div>
+      <div class="pipe-step is-idle" data-pipe="deploy"> <span class="pipe-dot" aria-hidden="true">03</span> <span><strong>Deploy lokal</strong><small>forge script --broadcast</small></span> <span class="pipe-state">menunggu</span> </div>
+      <div class="pipe-step is-idle" data-pipe="call"> <span class="pipe-dot" aria-hidden="true">04</span> <span><strong>Panggil fungsi</strong><small>cast send</small></span> <span class="pipe-state">menunggu</span> </div>
+      <div class="pipe-step is-idle" data-pipe="read"> <span class="pipe-dot" aria-hidden="true">05</span> <span><strong>Baca state</strong><small>cast call</small></span> <span class="pipe-state">menunggu</span> </div>
+    </div>
+    <label class="check-row" for="pipeline-break"> <input id="pipeline-break" type="checkbox" /> <span><strong>Buat test gagal</strong><small>Mensimulasikan assertion yang tidak cocok setelah kontrak diubah.</small></span> </label>
+    <div class="lab-actions"> <button class="btn btn-primary" id="pipeline-run" type="button">Jalankan pipeline</button> <button class="btn btn-quiet" id="pipeline-reset" type="button">Reset</button> </div>
+    <p class="status" id="pipeline-status" role="status" aria-live="polite">Belum dijalankan.</p>
+    <pre class="cmd-out" id="pipeline-log" aria-live="polite">{"$ menunggu perintah"}</pre>
+    <p class="lab-note">Di dunia nyata, deploy tetap mungkin dilakukan walau test gagal. Pipeline yang baik membuat langkah itu menolak berjalan, atau setidaknya berteriak sebelum dana masuk.</p>
+  </div>
+</div>
+
+<aside class="note">
+  <span class="note-label">Inti bab</span>
+  <p>Toolchain adalah urutan gerbang. Compiler memeriksa bentuk, test memeriksa perilaku, script menyusun transaksi, node lokal dan testnet menyediakan lingkungan, dan cast memeriksa hasil. Melewati satu gerbang berarti memindahkan risikonya ke pengguna.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Tanpa membuka docs, sebutkan binary Foundry yang kamu pakai untuk: (a) melihat storage slot kontrak, (b) menjalankan test fuzz, (c) membuat chain lokal, (d) mengompilasi proyek.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>(a) `cast storage`, (b) `forge test`, (c) `anvil`, (d) `forge build`. Kalau kamu menjawab `cast` untuk semua hal, ulangi Bab 01 sebelum masuk ke test.</p>
+  </details>
+</div>

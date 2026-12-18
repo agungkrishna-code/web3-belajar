@@ -1,0 +1,1070 @@
+import { $, $$, toast, escapeHtml } from "../lib/core.js";
+
+/* ---------- Utilities ---------- */
+
+(function initHashLanding() {
+  if (!window.location.hash) return;
+
+  const jump = () => {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    const target = id ? document.getElementById(id) : null;
+    if (!target) return;
+
+    const root = document.documentElement;
+    const previous = root.style.scrollBehavior;
+    root.style.scrollBehavior = "auto";
+    const padding = parseFloat(window.getComputedStyle(root).scrollPaddingTop) || 92;
+    const top = target.getBoundingClientRect().top + window.scrollY - padding;
+    window.scrollTo(0, Math.max(0, top));
+    root.style.scrollBehavior = previous;
+  };
+
+  window.addEventListener("load", () => {
+    jump();
+    window.setTimeout(jump, 120);
+  });
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => window.setTimeout(jump, 0));
+  }
+})();
+
+/* ---------- Helper lab ---------- */
+
+function prependLog(list, kind, text) {
+  if (!list) return;
+  const empty = list.querySelector(".event-log-empty");
+  if (empty) empty.remove();
+
+  const li = document.createElement("li");
+  const number = Number(list.dataset.count || 0) + 1;
+  list.dataset.count = String(number);
+  const cls = kind === "ok" ? "log-ok" : kind === "bad" ? "log-bad" : "log-event";
+  li.innerHTML = '<span class="log-no">#' + String(number).padStart(2, "0") + '</span>' +
+    '<span class="' + cls + '">' + escapeHtml(text) + "</span>";
+  list.prepend(li);
+
+  while (list.children.length > 8) list.lastElementChild.remove();
+}
+
+function emptyLog(list, text) {
+  if (!list) return;
+  list.innerHTML = '<li class="event-log-empty">' + escapeHtml(text) + "</li>";
+}
+
+/* ---------- Hero counter ---------- */
+
+(function initHeroCounter() {
+  const countEl = $("#hero-count");
+  const slotEl = $("#hero-slot");
+  const increment = $("#hero-increment");
+  const reset = $("#hero-reset");
+  if (!countEl || !slotEl) return;
+
+  let count = 0;
+
+  const render = () => {
+    countEl.textContent = String(count);
+    slotEl.textContent = "slot 0: 0x" + BigInt(count).toString(16).padStart(64, "0");
+  };
+
+  if (increment) increment.addEventListener("click", () => { count += 1; render(); });
+  if (reset) reset.addEventListener("click", () => { count = 0; render(); });
+
+  render();
+})();
+
+/* ---------- Lab 01: satuan ---------- */
+
+(function initUnitLab() {
+  const input = $("#unit-eth");
+  const type = $("#unit-type");
+  if (!input || !type) return;
+
+  const weiEl = $("#unit-wei");
+  const gweiEl = $("#unit-gwei");
+  const hexEl = $("#unit-hex");
+  const rangeEl = $("#unit-range");
+  const status = $("#unit-status");
+
+  const group = (big) => big.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+
+  const parseWei = (raw) => {
+    const text = raw.trim().replace(",", ".");
+    if (!/^\d*(\.\d*)?$/.test(text) || text === "" || text === ".") return null;
+    const [whole, fraction = ""] = text.split(".");
+    if (fraction.length > 18) return null;
+    const padded = (fraction + "0".repeat(18)).slice(0, 18);
+    return BigInt(whole || "0") * 10n ** 18n + BigInt(padded || "0");
+  };
+
+  const render = () => {
+    const bits = Number(type.value);
+    const max = (1n << BigInt(bits)) - 1n;
+    rangeEl.textContent = "0 sampai " + group(max) + " (2^" + bits + " - 1)";
+
+    const wei = parseWei(input.value);
+    if (wei === null) {
+      weiEl.textContent = "-";
+      gweiEl.textContent = "-";
+      hexEl.textContent = "-";
+      status.textContent = "Masukkan angka desimal dengan maksimal 18 angka di belakang koma.";
+      status.className = "is-bad";
+      return;
+    }
+
+    const gweiWhole = wei / 10n ** 9n;
+    const gweiFraction = (wei % 10n ** 9n).toString().padStart(9, "0").replace(/0+$/, "");
+    weiEl.textContent = group(wei);
+    gweiEl.textContent = group(gweiWhole) + (gweiFraction ? "." + gweiFraction : "");
+    hexEl.textContent = "0x" + wei.toString(16);
+
+    if (wei <= max) {
+      status.textContent = "Muat di uint" + bits + ". Nilai ini bisa disimpan tanpa terpotong.";
+      status.className = "is-good";
+    } else {
+      status.textContent = "Tidak muat di uint" + bits + ". Konversi ke tipe ini akan memotong bit atas, bukan revert.";
+      status.className = "is-bad";
+    }
+  };
+
+  input.addEventListener("input", render);
+  type.addEventListener("change", render);
+  render();
+})();
+
+/* ---------- Lab 02: visibility ---------- */
+
+(function initVisibilityLab() {
+  const wrap = $("#lab-visibility");
+  if (!wrap) return;
+
+  const status = $("#vis-status");
+  const readout = $("#vis-readout");
+  const callers = $$("[data-caller]", wrap);
+  const calls = $$("[data-vis]", wrap);
+  let caller = "eoa";
+
+  const matrix = {
+    public: { eoa: true, kontrak: true, turunan: true, diri: true },
+    external: { eoa: true, kontrak: true, turunan: false, diri: "this" },
+    internal: { eoa: false, kontrak: false, turunan: true, diri: true },
+    private: { eoa: false, kontrak: false, turunan: false, diri: true }
+  };
+
+  const callerName = {
+    eoa: "EOA lain",
+    kontrak: "kontrak lain",
+    turunan: "kontrak turunan",
+    diri: "kontrak ini sendiri"
+  };
+
+  const reasons = {
+    public: "public bisa dipanggil dari mana saja, termasuk dari dalam kontrak dan kontrak turunan.",
+    external: "external hanya bisa dipanggil dari luar. Dari dalam kontrak, harus lewat this.fungsi(), yang membuat panggilan eksternal baru.",
+    internal: "internal hanya terlihat oleh kontrak ini dan kontrak turunan. Tidak ada di ABI publik.",
+    private: "private hanya terlihat oleh kontrak ini. Bahkan kontrak turunan tidak bisa memanggilnya."
+  };
+
+  callers.forEach((button) => {
+    button.addEventListener("click", () => {
+      caller = button.dataset.caller;
+      callers.forEach((item) => item.setAttribute("aria-pressed", item === button ? "true" : "false"));
+      status.textContent = "Pemanggil: " + callerName[caller] + ". Pilih fungsi.";
+      status.className = "status";
+      readout.textContent = "";
+    });
+  });
+
+  calls.forEach((button) => {
+    button.addEventListener("click", () => {
+      const fn = button.dataset.vis;
+      const allowed = matrix[fn][caller];
+      const yes = allowed === true || allowed === "this";
+
+      status.textContent = (yes ? "Bisa dipanggil" : "Tidak bisa dipanggil") + ": " + fn + "() oleh " + callerName[caller] + ".";
+      status.className = "status " + (yes ? "is-good" : "is-bad");
+
+      let note = reasons[fn];
+      if (allowed === "this") {
+        note = "Bisa, tetapi hanya lewat this." + fn + "(). Itu panggilan eksternal baru, memakai gas tambahan, dan bukan cara normal memanggil logika internal.";
+      } else if (!yes && fn === "external" && caller === "turunan") {
+        note = "Kontrak turunan tidak bisa memanggil external secara langsung. Ia bisa memakai this." + fn + "() jika alamat kontraknya tersedia, tetapi itu panggilan eksternal.";
+      } else if (!yes && fn === "internal" && caller === "kontrak") {
+        note = "Kontrak lain tidak bisa memanggil internal. Kamu perlu fungsi external atau public sebagai pintu masuk.";
+      }
+
+      readout.textContent = note;
+    });
+  });
+})();
+
+/* ---------- Lab 03: revert ---------- */
+
+(function initRevertLab() {
+  const run = $("#revert-run");
+  if (!run) return;
+
+  const amountInput = $("#revert-amount");
+  const who = $("#revert-who");
+  const status = $("#revert-status");
+  const log = $("#revert-log");
+  let ownerBalance = 100;
+
+  emptyLog(log, "Belum ada panggilan. Saldo kontrak: 100.");
+
+  run.addEventListener("click", () => {
+    const amount = Number(amountInput.value);
+    const isOwner = who.value === "owner";
+    const available = isOwner ? ownerBalance : 0;
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      status.textContent = "revert(\"jumlah nol\"). State tidak berubah.";
+      status.className = "status is-bad";
+      prependLog(log, "bad", "revert: jumlah nol");
+      return;
+    }
+
+    if (amount > available) {
+      status.textContent = "revert SaldoKurang(" + amount + ", " + available + "). State kembali, gas tetap dibayar.";
+      status.className = "status is-bad";
+      prependLog(log, "bad", "revert SaldoKurang(" + amount + ", " + available + ")");
+      return;
+    }
+
+    ownerBalance -= amount;
+    status.textContent = "Berhasil menarik " + amount + ". Sisa saldo pemilik: " + ownerBalance + ". Event Withdrawn tercatat.";
+    status.className = "status is-good";
+    prependLog(log, "ok", "Withdrawn(" + amount + ") · sisa " + ownerBalance);
+  });
+})();
+
+/* ---------- Lab 04: todo ---------- */
+
+(function initTodoLab() {
+  const input = $("#todo-input");
+  const add = $("#todo-add");
+  if (!input || !add) return;
+
+  const list = $("#todo-list");
+  const log = $("#todo-log");
+  const count = $("#todo-count");
+  let nextId = 1;
+  let todos = [];
+
+  emptyLog(log, "Belum ada event.");
+
+  const render = () => {
+    count.textContent = "nextId: " + nextId;
+
+    if (!todos.length) {
+      list.innerHTML = '<li><span class="row-main">Belum ada todo.</span><span class="row-meta">mapping kosong</span></li>';
+      return;
+    }
+
+    list.innerHTML = todos.map((todo) => {
+      return "<li>" +
+        '<span class="row-main">' + (todo.done ? "<s>" + escapeHtml(todo.text) + "</s>" : escapeHtml(todo.text)) +
+        '<span class="row-meta">id ' + todo.id + (todo.done ? " · selesai" : " · aktif") + "</span></span>" +
+        '<span class="row-actions">' +
+        '<button class="btn btn-quiet btn-small" type="button" data-todo-toggle="' + todo.id + '">toggle</button> ' +
+        '<button class="btn btn-quiet btn-small" type="button" data-todo-remove="' + todo.id + '">hapus</button>' +
+        "</span></li>";
+    }).join("");
+  };
+
+  add.addEventListener("click", () => {
+    const text = input.value.trim();
+    if (!text) {
+      toast("Teks todo tidak boleh kosong.");
+      input.focus();
+      return;
+    }
+    if (text.length > 80) {
+      toast("Maksimal 80 karakter di lab ini.");
+      return;
+    }
+
+    const id = nextId++;
+    todos.unshift({ id, text, done: false });
+    input.value = "";
+    render();
+    prependLog(log, "ok", "TodoCreated(" + id + ", \"" + text + "\")");
+  });
+
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") add.click();
+  });
+
+  list.addEventListener("click", (event) => {
+    const toggle = event.target.closest("[data-todo-toggle]");
+    const remove = event.target.closest("[data-todo-remove]");
+
+    if (toggle) {
+      const id = Number(toggle.dataset.todoToggle);
+      const todo = todos.find((item) => item.id === id);
+      if (!todo) return;
+      todo.done = !todo.done;
+      render();
+      prependLog(log, "ok", "TodoToggled(" + id + ", " + todo.done + ")");
+    }
+
+    if (remove) {
+      const id = Number(remove.dataset.todoRemove);
+      todos = todos.filter((item) => item.id !== id);
+      render();
+      prependLog(log, "ok", "TodoRemoved(" + id + ") · delete todos[id]");
+    }
+  });
+
+  render();
+})();
+
+/* ---------- Lab lanjutan: alur todo ---------- */
+
+(function initTodoFlowLab() {
+  const input = $("#todo2-input");
+  const add = $("#todo2-add");
+  if (!input || !add) return;
+
+  const list = $("#todo2-list");
+  const status = $("#todo2-status");
+  let nextId = 1;
+  let todos = [];
+
+  const render = () => {
+    status.textContent = todos.length
+      ? todos.length + " item · nextId " + nextId + " · " + todos.filter((item) => item.done).length + " selesai"
+      : "Daftar kosong. Kontrak mengembalikan array kosong.";
+
+    list.innerHTML = todos.length
+      ? todos.map((todo) => {
+        return "<li><span class=\"row-main\">" + (todo.done ? "<s>" + escapeHtml(todo.text) + "</s>" : escapeHtml(todo.text)) +
+          '<span class="row-meta">id ' + todo.id + " · " + (todo.done ? "done" : "aktif") + " · dibuat " + todo.at + "</span></span>" +
+          '<span class="row-actions">' +
+          '<button class="btn btn-quiet btn-small" type="button" data-t2-toggle="' + todo.id + '">toggle</button> ' +
+          '<button class="btn btn-quiet btn-small" type="button" data-t2-remove="' + todo.id + '">hapus</button>' +
+          "</span></li>";
+      }).join("")
+      : '<li><span class="row-main">Belum ada todo.</span><span class="row-meta">Todo[] memory kosong</span></li>';
+  };
+
+  add.addEventListener("click", () => {
+    const text = input.value.trim();
+    if (!text) {
+      toast("Teks todo tidak boleh kosong.");
+      input.focus();
+      return;
+    }
+    if (text.length > 140) {
+      toast("Kontrak menolak teks lebih dari 140 byte.");
+      return;
+    }
+    todos.unshift({ id: nextId++, text, done: false, at: "block " + (10_000 + nextId) });
+    input.value = "";
+    render();
+  });
+
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") add.click();
+  });
+
+  list.addEventListener("click", (event) => {
+    const toggle = event.target.closest("[data-t2-toggle]");
+    const remove = event.target.closest("[data-t2-remove]");
+
+    if (toggle) {
+      const todo = todos.find((item) => item.id === Number(toggle.dataset.t2Toggle));
+      if (todo) todo.done = !todo.done;
+      render();
+    }
+
+    if (remove) {
+      todos = todos.filter((item) => item.id !== Number(remove.dataset.t2Remove));
+      render();
+    }
+  });
+
+  render();
+})();
+
+/* ---------- Lab 05: packing ---------- */
+
+(function initPackingLab() {
+  const list = $("#pack-list");
+  if (!list) return;
+
+  const slotsEl = $("#pack-slots");
+  const status = $("#pack-status");
+  const reset = $("#pack-reset");
+  const preset = $("#pack-preset");
+
+  const initial = [
+    { key: "saldoA", label: "uint128 saldoA", type: "uint128", size: 16 },
+    { key: "total", label: "uint256 total", type: "uint256", size: 32 },
+    { key: "saldoB", label: "uint128 saldoB", type: "uint128", size: 16 },
+    { key: "pemilik", label: "address pemilik", type: "address", size: 20 },
+    { key: "aktif", label: "bool aktif", type: "bool", size: 1 },
+    { key: "nonce", label: "uint64 nonce", type: "uint64", size: 8 },
+    { key: "level", label: "uint8 level", type: "uint8", size: 1 },
+    { key: "nama", label: "string nama", type: "string", size: 32 }
+  ];
+
+  const hemat = ["total", "nama", "saldoA", "saldoB", "pemilik", "aktif", "nonce", "level"];
+
+  let fields = initial.map((field) => ({ ...field }));
+
+  const byKey = (key) => initial.find((field) => field.key === key);
+
+  const renderList = () => {
+    list.innerHTML = fields.map((field, index) => {
+      return "<li>" +
+        '<span class="row-main">' + escapeHtml(field.label) +
+        '<span class="row-meta">' + field.size + " byte</span></span>" +
+        '<span class="row-actions">' +
+        '<button class="btn btn-quiet btn-small" type="button" data-pack-up="' + index + '" aria-label="Naikkan ' + escapeHtml(field.label) + '"' + (index === 0 ? " disabled" : "") + ">↑</button> " +
+        '<button class="btn btn-quiet btn-small" type="button" data-pack-down="' + index + '" aria-label="Turunkan ' + escapeHtml(field.label) + '"' + (index === fields.length - 1 ? " disabled" : "") + ">↓</button>" +
+        "</span></li>";
+    }).join("");
+  };
+
+  const renderSlots = () => {
+    const slots = [];
+    let current = null;
+
+    for (const field of fields) {
+      if (field.size >= 32) {
+        if (current) { slots.push(current); current = null; }
+        slots.push({ used: 32, parts: [{ label: field.label.replace(/^(u?int\d*|address|bool|string)\s+/, ""), size: 32, field }] });
+        continue;
+      }
+
+      if (!current || current.used + field.size > 32) {
+        if (current) slots.push(current);
+        current = { used: 0, parts: [] };
+      }
+
+      current.parts.push({
+        label: field.label.replace(/^(u?int\d*|address|bool|string)\s+/, ""),
+        size: field.size,
+        field
+      });
+      current.used += field.size;
+
+      if (current.used === 32) {
+        slots.push(current);
+        current = null;
+      }
+    }
+
+    if (current) slots.push(current);
+
+    slotsEl.innerHTML = slots.map((slot, index) => {
+      const segments = slot.parts.map((part) => {
+        const width = (part.size / 32) * 100;
+        const text = part.size < 3 ? "" : part.label;
+        return '<span class="slot-seg" style="width:' + width.toFixed(3) + '%" title="' + escapeHtml(part.field.label) + ' (' + part.size + ' byte)">' + escapeHtml(text) + "</span>";
+      }).join("");
+      const detail = slot.parts.map((part) => part.field.label + " " + part.size + " B").join(" · ") +
+        (slot.used < 32 ? " · " + (32 - slot.used) + " B kosong" : "");
+      return "<li><span class=\"slot-label\">slot " + index + "<br>" + slot.used + "/32 B</span><div class=\"slot-bar-wrap\"><div class=\"slot-bar\" role=\"img\" aria-label=\"slot " + index + ", " + slot.used + " dari 32 byte terpakai\">" + segments + "</div><span class=\"slot-detail\">" + escapeHtml(detail) + "</span></div></li>";
+    }).join("");
+
+    const totalBytes = fields.reduce((sum, field) => sum + field.size, 0);
+    status.textContent = fields.length + " field memakai " + slots.length + " slot (" + totalBytes + " byte deklarasi). " +
+      "Field 32 byte selalu memulai slot baru. Urutan mengubah jumlah slot.";
+    status.className = "status is-good";
+  };
+
+  const render = () => {
+    renderList();
+    renderSlots();
+  };
+
+  list.addEventListener("click", (event) => {
+    const up = event.target.closest("[data-pack-up]");
+    const down = event.target.closest("[data-pack-down]");
+
+    if (up) {
+      const index = Number(up.dataset.packUp);
+      if (index > 0) {
+        [fields[index - 1], fields[index]] = [fields[index], fields[index - 1]];
+        render();
+      }
+    }
+
+    if (down) {
+      const index = Number(down.dataset.packDown);
+      if (index < fields.length - 1) {
+        [fields[index + 1], fields[index]] = [fields[index], fields[index + 1]];
+        render();
+      }
+    }
+  });
+
+  if (reset) {
+    reset.addEventListener("click", () => {
+      fields = initial.map((field) => ({ ...field }));
+      render();
+    });
+  }
+
+  if (preset) {
+    preset.addEventListener("click", () => {
+      fields = hemat.map((key) => ({ ...byKey(key) }));
+      render();
+    });
+  }
+
+  render();
+})();
+
+/* ---------- Lab 06: akses dan event ---------- */
+
+(function initAccessLab() {
+  const wrap = $("#lab-access");
+  if (!wrap) return;
+
+  const status = $("#mod-status");
+  const log = $("#mod-log");
+  const input = $("#mod-message");
+  const setButton = $("#mod-set");
+  const pauseButton = $("#mod-pause");
+  const callers = $$("[data-mod-caller]", wrap);
+
+  let caller = "owner";
+  let paused = false;
+
+  emptyLog(log, "Belum ada event.");
+
+  const render = () => {
+    status.textContent = "Kontrak " + (paused ? "pause" : "aktif") + ". Pemanggil: " + (caller === "owner" ? "owner" : "akun lain") + ".";
+    status.className = "status " + (paused ? "is-bad" : "is-good");
+    if (pauseButton) pauseButton.textContent = paused ? "unpause()" : "pause()";
+  };
+
+  callers.forEach((button) => {
+    button.addEventListener("click", () => {
+      caller = button.dataset.modCaller;
+      callers.forEach((item) => item.setAttribute("aria-pressed", item === button ? "true" : "false"));
+      render();
+    });
+  });
+
+  if (setButton && input) {
+    setButton.addEventListener("click", () => {
+      if (caller !== "owner") {
+        status.textContent = "revert NotOwner(akun lain). State tidak berubah, tidak ada event.";
+        status.className = "status is-bad";
+        prependLog(log, "bad", "revert NotOwner(akun lain)");
+        return;
+      }
+      if (paused) {
+        status.textContent = "revert ContractPaused(). Owner tetap tidak bisa mengubah pesan saat pause.";
+        status.className = "status is-bad";
+        prependLog(log, "bad", "revert ContractPaused()");
+        return;
+      }
+      status.textContent = "Berhasil. Pesan baru: \"" + input.value + "\". Event PesanBaru tercatat.";
+      status.className = "status is-good";
+      prependLog(log, "ok", "PesanBaru(\"" + input.value + "\", owner)");
+    });
+  }
+
+  if (pauseButton) {
+    pauseButton.addEventListener("click", () => {
+      if (caller !== "owner") {
+        status.textContent = "revert NotOwner(akun lain). Hanya owner yang bisa pause.";
+        status.className = "status is-bad";
+        prependLog(log, "bad", "revert NotOwner(akun lain)");
+        return;
+      }
+      paused = !paused;
+      render();
+      prependLog(log, "ok", (paused ? "Paused()" : "Unpaused()") + " oleh owner");
+    });
+  }
+
+  render();
+})();
+
+/* ---------- Lab 07: vault dan reentrancy ---------- */
+
+(function initVaultLab() {
+  const wrap = $("#lab-vault");
+  if (!wrap) return;
+
+  const amountInput = $("#vault-amount");
+  const depositButton = $("#vault-deposit");
+  const withdrawButton = $("#vault-withdraw");
+  const attackButton = $("#vault-attack");
+  const mode = $("#vault-mode");
+  const status = $("#vault-status");
+  const balances = $("#vault-balances");
+  const log = $("#vault-log");
+  const accountButtons = $$("[data-vault-account]", wrap);
+
+  const names = { alice: "Alice", bob: "Bob", attacker: "Attacker" };
+  let account = "alice";
+  let accounts = { alice: 10, bob: 10, attacker: 10 };
+  let deposits = { alice: 0, bob: 0, attacker: 0 };
+  let vault = 0;
+
+  emptyLog(log, "Vault kosong. Setor ETH untuk memulai.");
+
+  const money = (value) => {
+    const rounded = Math.round(value * 1e6) / 1e6;
+    return rounded.toLocaleString("id-ID", { maximumFractionDigits: 6 });
+  };
+
+  const render = () => {
+    balances.innerHTML = Object.keys(accounts).map((key) => {
+      return '<li><span class="row-main">' + names[key] + '</span>' +
+        '<span class="row-meta">wallet ' + money(accounts[key]) + ' ETH · deposit ' + money(deposits[key]) + " ETH</span></li>";
+    }).join("") +
+      '<li><span class="row-main">Vault</span><span class="row-meta">' + money(vault) + " ETH · total deposit " + money(deposits.alice + deposits.bob + deposits.attacker) + " ETH</span></li>";
+  };
+
+  accountButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      account = button.dataset.vaultAccount;
+      accountButtons.forEach((item) => item.setAttribute("aria-pressed", item === button ? "true" : "false"));
+      status.textContent = "Akun: " + names[account] + ". Saldo wallet " + money(accounts[account]) + " ETH.";
+      status.className = "status";
+    });
+  });
+
+  if (depositButton && amountInput) {
+    depositButton.addEventListener("click", () => {
+      const amount = Number(amountInput.value);
+      if (!Number.isFinite(amount) || amount <= 0) {
+        status.textContent = "Jumlah harus lebih dari nol.";
+        status.className = "status is-bad";
+        return;
+      }
+      if (amount > accounts[account]) {
+        status.textContent = "Saldo " + names[account] + " tidak cukup (" + money(accounts[account]) + " ETH).";
+        status.className = "status is-bad";
+        return;
+      }
+      accounts[account] -= amount;
+      deposits[account] += amount;
+      vault += amount;
+      render();
+      status.textContent = names[account] + " menyetor " + money(amount) + " ETH. msg.value = " + money(amount) + " ether.";
+      status.className = "status is-good";
+      prependLog(log, "ok", "Deposited(" + names[account] + ", " + money(amount) + " ETH)");
+    });
+  }
+
+  if (withdrawButton && amountInput) {
+    withdrawButton.addEventListener("click", () => {
+      const amount = Number(amountInput.value);
+      if (!Number.isFinite(amount) || amount <= 0) {
+        status.textContent = "Jumlah harus lebih dari nol.";
+        status.className = "status is-bad";
+        return;
+      }
+      if (amount > deposits[account]) {
+        status.textContent = "revert InsufficientBalance(). Deposit " + names[account] + " hanya " + money(deposits[account]) + " ETH.";
+        status.className = "status is-bad";
+        prependLog(log, "bad", "revert InsufficientBalance()");
+        return;
+      }
+      deposits[account] -= amount;
+      vault -= amount;
+      accounts[account] += amount;
+      render();
+      status.textContent = "Withdraw berhasil. State diperbarui sebelum ETH dikirim.";
+      status.className = "status is-good";
+      prependLog(log, "ok", "Withdrawn(" + names[account] + ", " + money(amount) + " ETH)");
+    });
+  }
+
+  if (attackButton && mode) {
+    attackButton.addEventListener("click", () => {
+      const amount = deposits.attacker;
+      if (amount <= 0) {
+        status.textContent = "Attacker belum punya deposit. Pilih Attacker, setor ETH, lalu jalankan serangan.";
+        status.className = "status is-bad";
+        return;
+      }
+
+      if (mode.value === "safe") {
+        status.textContent = "Serangan gagal. Guard nonReentrant dan state-first menolak panggilan balik. Deposit attacker tetap utuh.";
+        status.className = "status is-good";
+        prependLog(log, "bad", "revert ReentrantCall() · serangan dibatalkan");
+        return;
+      }
+
+      let rounds = 0;
+      prependLog(log, "bad", "Attacker memanggil withdraw() di dalam receive()");
+
+      while (vault >= amount && rounds < 5) {
+        vault -= amount;
+        accounts.attacker += amount;
+        rounds += 1;
+        prependLog(log, "bad", "reentrant withdraw #" + rounds + " · vault " + money(vault) + " ETH");
+      }
+
+      deposits.attacker = 0;
+      render();
+      status.textContent = "Serangan berhasil " + rounds + " kali. Attacker menerima " + money(rounds * amount) + " ETH, vault tersisa " + money(vault) + " ETH. Deposit attacker di-reset setelah loop.";
+      status.className = "status is-bad";
+    });
+  }
+
+  render();
+})();
+
+/* ---------- Lab 08: ERC-20 ---------- */
+
+(function initTokenLab() {
+  const wrap = $("#lab-erc20");
+  if (!wrap) return;
+
+  const action = $("#token-action");
+  const fromWrap = $("#token-from-wrap");
+  const from = $("#token-from");
+  const to = $("#token-to");
+  const amountInput = $("#token-amount");
+  const run = $("#token-run");
+  const status = $("#token-status");
+  const log = $("#token-log");
+  const toLabel = $("#token-to-label");
+  const accountButtons = $$("[data-token-account]", wrap);
+
+  const names = { alice: "Alice", bob: "Bob", carol: "Carol" };
+  let account = "alice";
+  let balances = { alice: 700, bob: 300, carol: 0 };
+  let allowances = {};
+
+  Object.keys(names).forEach((owner) => {
+    allowances[owner] = { alice: 0, bob: 0, carol: 0 };
+  });
+
+  emptyLog(log, "Belum ada event.");
+
+  const renderBalances = () => {
+    Object.keys(names).forEach((key) => {
+      const el = $("#token-bal-" + key);
+      if (el) el.textContent = String(balances[key]);
+    });
+    const supply = $("#token-supply");
+    if (supply) supply.textContent = String(balances.alice + balances.bob + balances.carol);
+
+    const others = Object.keys(names).filter((key) => key !== account);
+    others.forEach((key, index) => {
+      const label = $("#token-allow-label-" + index);
+      const value = $("#token-allow-" + index);
+      if (label) {
+        label.textContent = "allowance(" + names[account] + " → " + names[key] + ")";
+        label.hidden = false;
+      }
+      if (value) {
+        value.textContent = String(allowances[account][key] || 0);
+        value.hidden = false;
+      }
+    });
+
+    const labelExtra = $("#token-allow-label-" + others.length);
+    const valueExtra = $("#token-allow-" + others.length);
+    if (labelExtra) {
+      labelExtra.hidden = true;
+      labelExtra.textContent = "";
+    }
+    if (valueExtra) {
+      valueExtra.hidden = true;
+      valueExtra.textContent = "";
+    }
+  };
+
+  accountButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      account = button.dataset.tokenAccount;
+      accountButtons.forEach((item) => item.setAttribute("aria-pressed", item === button ? "true" : "false"));
+      renderBalances();
+      status.textContent = "Akun aktif: " + names[account] + ". Saldo " + balances[account] + " BLJ.";
+      status.className = "status";
+    });
+  });
+
+  const setActionUi = () => {
+    const isFrom = action.value === "transferFrom";
+    if (fromWrap) fromWrap.hidden = !isFrom;
+    if (toLabel) toLabel.textContent = action.value === "approve" ? "Spender" : isFrom ? "Penerima" : "Penerima";
+  };
+
+  action.addEventListener("change", setActionUi);
+
+  const fail = (message) => {
+    status.textContent = "revert: " + message + ". State tidak berubah.";
+    status.className = "status is-bad";
+    prependLog(log, "bad", "revert: " + message);
+  };
+
+  run.addEventListener("click", () => {
+    const amount = Number(amountInput.value);
+    const target = to.value;
+
+    if (!Number.isFinite(amount) || amount <= 0) return fail("jumlah harus lebih dari nol");
+
+    if (action.value === "transfer") {
+      if (target === account) return fail("tidak bisa transfer ke diri sendiri di lab ini");
+      if (balances[account] < amount) return fail("InsufficientBalance()");
+      balances[account] -= amount;
+      balances[target] += amount;
+      renderBalances();
+      status.textContent = "Transfer berhasil. " + amount + " BLJ berpindah dari " + names[account] + " ke " + names[target] + ".";
+      status.className = "status is-good";
+      prependLog(log, "ok", "Transfer(" + names[account] + " → " + names[target] + ", " + amount + ")");
+      return;
+    }
+
+    if (action.value === "approve") {
+      if (target === account) return fail("spender tidak boleh pemilik");
+      allowances[account][target] = amount;
+      renderBalances();
+      status.textContent = "Approve berhasil. " + names[target] + " boleh menarik " + amount + " BLJ dari " + names[account] + ".";
+      status.className = "status is-good";
+      prependLog(log, "ok", "Approval(" + names[account] + " → " + names[target] + ", " + amount + ")");
+      return;
+    }
+
+    const owner = from.value;
+    if (!owner || !names[owner]) return fail("from tidak valid");
+    if (owner === target) return fail("from dan to sama");
+    if (allowances[owner][account] < amount) return fail("InsufficientAllowance()");
+    if (balances[owner] < amount) return fail("InsufficientBalance()");
+
+    allowances[owner][account] -= amount;
+    balances[owner] -= amount;
+    balances[target] += amount;
+    renderBalances();
+    status.textContent = "transferFrom berhasil. " + names[account] + " menarik " + amount + " BLJ milik " + names[owner] + " ke " + names[target] + ".";
+    status.className = "status is-good";
+    prependLog(log, "ok", "Transfer(" + names[owner] + " → " + names[target] + ", " + amount + ") · allowance " + allowances[owner][account]);
+  });
+
+  setActionUi();
+  renderBalances();
+})();
+
+/* ---------- Lab 09: ERC-721 ---------- */
+
+(function initNftLab() {
+  const wrap = $("#lab-erc721");
+  if (!wrap) return;
+
+  const mint = $("#nft-mint");
+  const status = $("#nft-status");
+  const list = $("#nft-list");
+  const transferWrap = $("#nft-transfer-wrap");
+  const idInput = $("#nft-id");
+  const action = $("#nft-action");
+  const target = $("#nft-target");
+  const run = $("#nft-run");
+  const accountButtons = $$("[data-nft-account]", wrap);
+
+  const names = { alice: "Alice", bob: "Bob", carol: "Carol" };
+  let account = "alice";
+  let nextId = 1;
+  let tokens = [];
+
+  const render = () => {
+    if (!tokens.length) {
+      list.innerHTML = '<li><span class="row-main">Belum ada token.</span><span class="row-meta">totalSupply 0</span></li>';
+      if (transferWrap) transferWrap.hidden = true;
+      return;
+    }
+
+    list.innerHTML = tokens.map((token) => {
+      const approved = token.approved ? " · approved " + names[token.approved] : "";
+      return "<li><span class=\"row-main\">#" + token.id + " · " + names[token.owner] + "</span>" +
+        '<span class="row-meta">' + escapeHtml(token.uri) + approved + "</span></li>";
+    }).join("");
+
+    if (transferWrap) transferWrap.hidden = false;
+    if (idInput && !tokens.some((token) => token.id === Number(idInput.value))) {
+      idInput.value = String(tokens[tokens.length - 1].id);
+    }
+  };
+
+  accountButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      account = button.dataset.nftAccount;
+      accountButtons.forEach((item) => item.setAttribute("aria-pressed", item === button ? "true" : "false"));
+      status.textContent = "Akun aktif: " + names[account] + ". Mint akan mengirim token ke akun ini.";
+      status.className = "status";
+    });
+  });
+
+  if (mint) {
+    mint.addEventListener("click", () => {
+      if (nextId > 5) {
+        status.textContent = "Lab dibatasi 5 token agar tetap terbaca. Di kontrak nyata, batas ditentukan MAX_SUPPLY.";
+        status.className = "status is-bad";
+        return;
+      }
+      const token = {
+        id: nextId++,
+        owner: account,
+        uri: "ipfs://koleksi-belajar/" + (nextId - 1) + ".json",
+        approved: null
+      };
+      tokens.push(token);
+      render();
+      status.textContent = "_safeMint(" + names[account] + ", " + token.id + ") dan _setTokenURI berhasil. tokenURI: " + token.uri;
+      status.className = "status is-good";
+    });
+  }
+
+  if (run && idInput && action && target) {
+    run.addEventListener("click", () => {
+      const id = Number(idInput.value);
+      const token = tokens.find((item) => item.id === id);
+      const to = target.value;
+
+      if (!token) {
+        status.textContent = "tokenURI(" + id + ") revert: token tidak ada.";
+        status.className = "status is-bad";
+        return;
+      }
+
+      if (action.value === "approve") {
+        if (token.owner !== account) {
+          status.textContent = "revert: hanya owner yang bisa approve.";
+          status.className = "status is-bad";
+          return;
+        }
+        if (to === token.owner) {
+          status.textContent = "revert: tidak bisa approve ke owner sendiri.";
+          status.className = "status is-bad";
+          return;
+        }
+        token.approved = to;
+        render();
+        status.textContent = "approve(" + names[to] + ", " + id + "). " + names[to] + " sekarang boleh memindahkan token ini.";
+        status.className = "status is-good";
+        return;
+      }
+
+      if (token.owner !== account && token.approved !== account) {
+        status.textContent = "revert: pemanggil bukan owner atau approved operator.";
+        status.className = "status is-bad";
+        return;
+      }
+      if (to === token.owner) {
+        status.textContent = "revert: penerima sudah owner.";
+        status.className = "status is-bad";
+        return;
+      }
+
+      const before = token.owner;
+      token.owner = to;
+      token.approved = null;
+      render();
+      status.textContent = "transferFrom(" + names[before] + " → " + names[to] + ", " + id + "). Approval dibersihkan.";
+      status.className = "status is-good";
+    });
+  }
+
+  render();
+})();
+
+/* ---------- Lab 10: ERC-1155 ---------- */
+
+(function initMultiTokenLab() {
+  const wrap = $("#lab-erc1155");
+  if (!wrap) return;
+
+  const mint = $("#b1155-mint");
+  const send = $("#b1155-send");
+  const status = $("#b1155-status");
+  const log = $("#b1155-log");
+  const otherLabel = $("#b1155-other-label");
+  const accountButtons = $$("[data-1155-account]", wrap);
+
+  const inputs = {
+    1: $("#b1155-gold-in"),
+    2: $("#b1155-silver-in"),
+    3: $("#b1155-pass-in")
+  };
+
+  let account = "alice";
+  let balances = {
+    alice: { 1: 0, 2: 0, 3: 0 },
+    bob: { 1: 0, 2: 0, 3: 0 }
+  };
+
+  emptyLog(log, "Belum ada TransferBatch.");
+
+  const other = () => (account === "alice" ? "bob" : "alice");
+
+  const render = () => {
+    for (const id of [1, 2, 3]) {
+      const el = $("#b1155-" + (id === 1 ? "gold" : id === 2 ? "silver" : "pass"));
+      if (el) el.textContent = String(balances[account][id]);
+    }
+    const otherTotal = balances[other()][1] + balances[other()][2] + balances[other()][3];
+    const el = $("#b1155-bob");
+    if (el) el.textContent = String(otherTotal);
+    if (otherLabel) otherLabel.textContent = other() === "alice" ? "Alice" : "Bob";
+  };
+
+  accountButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      account = button.getAttribute("data-1155-account") || "alice";
+      accountButtons.forEach((item) => item.setAttribute("aria-pressed", item === button ? "true" : "false"));
+      render();
+      status.textContent = "Pengirim: " + (account === "alice" ? "Alice" : "Bob") + ". Penerima: " + (other() === "alice" ? "Alice" : "Bob") + ".";
+      status.className = "status";
+    });
+  });
+
+  if (mint) {
+    mint.addEventListener("click", () => {
+      balances[account][1] += 100;
+      balances[account][2] += 250;
+      balances[account][3] += 10;
+      render();
+      status.textContent = "Mint 100 Gold, 250 Silver, dan 10 Pass ke " + (account === "alice" ? "Alice" : "Bob") + ".";
+      status.className = "status is-good";
+      prependLog(log, "ok", "_mintBatch(" + account + ", [1,2,3], [100,250,10])");
+    });
+  }
+
+  if (send) {
+    send.addEventListener("click", () => {
+      const ids = [1, 2, 3];
+      const values = ids.map((id) => Number(inputs[id].value) || 0);
+      const total = values.reduce((sum, value) => sum + value, 0);
+
+      if (total <= 0) {
+        status.textContent = "Jumlah batch kosong. Isi setidaknya satu nilai.";
+        status.className = "status is-bad";
+        return;
+      }
+
+      for (const id of ids) {
+        if (values[id - 1] > balances[account][id]) {
+          status.textContent = "revert: saldo id " + id + " hanya " + balances[account][id] + ".";
+          status.className = "status is-bad";
+          return;
+        }
+      }
+
+      ids.forEach((id, index) => {
+        balances[account][id] -= values[index];
+        balances[other()][id] += values[index];
+      });
+
+      render();
+      status.textContent = "safeBatchTransferFrom berhasil. Satu event TransferBatch untuk " + total + " item.";
+      status.className = "status is-good";
+      prependLog(log, "ok", "TransferBatch(" + (account === "alice" ? "Alice" : "Bob") + " → " + (other() === "alice" ? "Alice" : "Bob") + ", ids [1,2,3], values [" + values.join(",") + "])");
+    });
+  }
+
+  render();
+})();

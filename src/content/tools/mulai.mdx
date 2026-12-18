@@ -1,0 +1,34 @@
+---
+order: 0
+title: "Mulai di sini"
+group: "Orientasi"
+kind: "hero"
+tracked: false
+---
+
+<div class="hero-copy">
+  <p class="chapter-mark">Tahap 4 / Minggu 8 sampai 11 / Tooling</p>
+  <h1>Pengujian smart contract</h1>
+  <p class="hero-lead">Uji kontrak MiniVault dengan Foundry dan Remix. Jalankan transaksi di jaringan lokal Anvil, lalu baca jejak eksekusinya untuk menemukan penyebab kegagalan.</p>
+  <div class="hero-actions"> <a class="btn btn-primary" href="#toolchain">Mulai Bab 01</a> <a class="btn btn-quiet" href="#peta">Lihat peta kurikulum</a> </div>
+  <p class="hero-note">20 bab, 13 lab interaktif, 1 proyek akhir, 20 soal uji kompetensi. Tanpa akun, tanpa wallet, tanpa deploy nyata.</p>
+</div>
+
+<div class="hero-report" aria-labelledby="report-title">
+  <div class="report-head">
+    <p class="report-title" id="report-title">forge test --match-contract VaultTest</p>
+    <span class="report-chip">Simulasi</span>
+  </div>
+  <ul class="report-rows">
+    <li class="report-row is-ok"><span class="r-mark" role="img" aria-label="lulus">ok</span><span class="r-name">test&#95;DepositUpdatesBalance</span><span class="r-time">42 ms</span></li>
+    <li class="report-row is-ok"><span class="r-mark" role="img" aria-label="lulus">ok</span><span class="r-name">testFuzz&#95;Deposit(uint96)</span><span class="r-time">1.2 s</span></li>
+    <li class="report-row is-ok"><span class="r-mark" role="img" aria-label="lulus">ok</span><span class="r-name">test&#95;RevertWhen&#95;ZeroAmount</span><span class="r-time">18 ms</span></li>
+    <li class="report-row is-bad" id="hero-fail-row"><span class="r-mark" role="img" aria-label="gagal">x</span><span class="r-name">invariant&#95;Solvency()</span><span class="r-time">128 runs</span></li>
+  </ul>
+  <pre class="report-seq" id="hero-seq" aria-live="polite">{"run 1, depth 50\ndeposit(4.0) -> total 4.0\nwithdraw(4.0) -> total 0.0\ndeposit(1.0) -> total 1.0\nwithdraw(1.0) -> saldo 0, total 1.0\ninvariant gagal: totalDeposits != saldo"}</pre>
+  <div class="report-foot">
+    <p class="report-summary" id="hero-summary" aria-live="polite"><strong>3 lulus, 1 gagal</strong> dari 4 test</p>
+    <div class="report-actions"> <button class="btn btn-quiet btn-small" id="hero-run" type="button">Ulangi kampanye</button> <button class="btn btn-primary btn-small" id="hero-fix" type="button">Terapkan perbaikan</button> </div>
+  </div>
+  <p class="inst-note" id="hero-note">Urutan panggilan dibuat oleh skrip, bukan EVM. Perhatikan bahwa saldo pengguna dan total kontrak bisa berbeda walau test unit semuanya lulus.</p>
+</div>

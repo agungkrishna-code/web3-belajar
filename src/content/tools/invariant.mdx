@@ -1,0 +1,187 @@
+---
+order: 13
+title: "Invariant testing"
+group: "Pengujian"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 11<span class="chapter-type">TESTING</span></p>
+  <h2>Invariant adalah janji yang harus bertahan setelah urutan apa pun.</h2>
+  <p class="chapter-lead">Unit test bertanya "apakah fungsi ini benar?". Invariant test bertanya "apakah hubungan antar state tetap benar setelah seratus panggilan acak?". Pertanyaan kedua menemukan bug yang tidak muncul di satu transaksi.</p>
+  <ul class="goals">
+    <li>Membedakan example test, fuzz test, dan invariant test.</li>
+    <li>Memilih properti yang benar-benar harus selalu benar.</li>
+    <li>Menulis handler dan ghost variable.</li>
+    <li>Membaca urutan panggilan yang mematahkan invariant.</li>
+  </ul>
+</header>
+
+### Tiga lapis pengujian
+
+<div class="table-wrap">
+  <table>
+    <caption>Setiap lapis menjawab pertanyaan berbeda. Kamu membutuhkan ketiganya.</caption>
+    <thead>
+      <tr><th scope="col">Lapis</th><th scope="col">Pertanyaan</th><th scope="col">Contoh</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Unit</td><td>Apakah satu aksi menghasilkan state yang benar?</td><td>Deposit 1 ETH menambah saldo 1 ETH.</td></tr>
+      <tr><td>Fuzz</td><td>Apakah aksi itu benar untuk banyak nilai?</td><td>Deposit nilai apa pun dalam rentang menambah saldo sesuai nilai.</td></tr>
+      <tr><td>Invariant</td><td>Apakah hubungan antar state bertahan setelah banyak aksi?</td><td>Saldo kontrak selalu cukup untuk semua kewajiban.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Properti, bukan skenario
+
+Invariant yang baik berbentuk hubungan yang tidak boleh dilanggar. Untuk vault, contohnya: saldo ETH kontrak harus selalu lebih besar atau sama dengan total kewajiban ke pengguna. Untuk token, total supply harus sama dengan jumlah saldo semua holder. Untuk sistem suara, jumlah suara tidak boleh melebihi jumlah pemilih terdaftar.
+
+Hindari invariant yang mengulang implementasi. `assertEq(totalDeposits(), jumlahSemuaSaldo())` berguna, tetapi jika keduanya diubah di baris yang sama, test mungkin hanya mengulang kode. Pilih properti yang berasal dari aturan bisnis.
+
+<div class="code-block">
+  <div class="code-head"><span>test/MiniVault.invariant.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-11-invariant">Salin</button></div>
+  <Snippet id="code-11-invariant" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  import {Test} from "forge-std/Test.sol";
+  import {MiniVault} from "../src/MiniVault.sol";
+  import {VaultHandler} from "./handlers/VaultHandler.sol";
+
+  contract MiniVaultInvariantTest is Test {
+      MiniVault internal vault;
+      VaultHandler internal handler;
+
+      function setUp() public {
+          vault = new MiniVault();
+          handler = new VaultHandler(vault);
+          targetContract(address(handler));
+      }
+
+      function invariant_Solvency() public view {
+          assertGe(address(vault).balance, vault.totalDeposits());
+      }
+
+      function afterInvariant() public view {
+          assertEq(
+              handler.ghost_depositSum() - handler.ghost_withdrawSum(),
+              vault.totalDeposits()
+          );
+      }
+  }`} />
+</div>
+
+### Handler: membatasi kekacauan
+
+Fuzzer bisa memanggil fungsi apa pun di kontrak target dengan argumen apa pun. Tanpa handler, sebagian besar panggilan akan revert karena input tidak masuk akal. Handler membungkus kontrak, membatasi input, memilih aktor, dan mencatat state tambahan yang disebut ghost variable.
+
+<div class="code-block">
+  <div class="code-head"><span>test/handlers/VaultHandler.sol</span><button class="copy-btn" type="button" data-copy-target="code-11-handler">Salin</button></div>
+  <Snippet id="code-11-handler" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  import {Test} from "forge-std/Test.sol";
+  import {MiniVault} from "../../src/MiniVault.sol";
+
+  contract VaultHandler is Test {
+      MiniVault public vault;
+      uint256 public ghost_depositSum;
+      uint256 public ghost_withdrawSum;
+
+      address[] public actors;
+      address internal currentActor;
+
+      constructor(MiniVault _vault) {
+          vault = _vault;
+          for (uint256 i = 0; i < 4; i++) {
+              address aktor = makeAddr(string(abi.encodePacked("aktor", i)));
+              actors.push(aktor);
+              vm.deal(aktor, 100 ether);
+          }
+      }
+
+      modifier useActor(uint256 seed) {
+          currentActor = actors[bound(seed, 0, actors.length - 1)];
+          vm.startPrank(currentActor);
+          _;
+          vm.stopPrank();
+      }
+
+      function deposit(uint256 amount, uint256 seed) external useActor(seed) {
+          amount = bound(amount, 0.01 ether, 5 ether);
+          vault.deposit{value: amount}();
+          ghost_depositSum += amount;
+      }
+
+      function withdraw(uint256 amount, uint256 seed) external useActor(seed) {
+          uint256 saldo = vault.balanceOf(currentActor);
+          if (saldo == 0) return;
+
+          amount = bound(amount, 1, saldo);
+          vault.withdraw(amount);
+          ghost_withdrawSum += amount;
+      }
+  }`} />
+</div>
+
+### Konfigurasi kampanye
+
+<div class="code-block">
+  <div class="code-head"><span>foundry.toml</span><button class="copy-btn" type="button" data-copy-target="code-11-config">Salin</button></div>
+  <Snippet id="code-11-config" lang="toml" code={`[invariant]
+  runs = 256
+  depth = 50
+  fail_on_revert = false
+  shrink_run_limit = 5000`} />
+</div>
+
+`runs` adalah jumlah urutan yang dicoba. `depth` adalah jumlah panggilan per urutan. `fail_on_revert` menentukan apakah revert di handler dianggap kegagalan. Untuk handler yang dirancang membatasi input, biasanya `false`. Untuk kontrak yang seharusnya tidak pernah revert pada input valid, `true` bisa berguna.
+
+Untuk kampanye yang lebih dalam, Foundry 1.7+ menambahkan `check_interval`, `max_time_delay`, dan `max_block_delay`. Gunakan hanya setelah invariant dasar stabil. Menguji waktu dan blok menambah ruang pencarian dan waktu eksekusi.
+
+### Membaca kegagalan invariant
+
+<div class="term">
+  <div class="term-head"><span>forge test --match-test invariant&#95;Solvency -vvvv</span><span>contoh bentuk output</span></div>
+  <pre>{"[FAIL: invariant_Solvency()] runs: 12, calls: 50, reverts: 0\n  sequence:\n    1. deposit(4.0)\n    2. withdraw(4.0)\n    3. deposit(1.0)\n    4. withdraw(1.0)\n    invariant gagal: address(vault).balance (0) < totalDeposits (1)"}</pre>
+</div>
+
+Output di atas adalah ilustrasi bentuk, bukan hasil proyek tertentu. Yang kamu cari adalah urutan panggilan, nilai argumen, dan state akhir. Setelah menemukannya, ubah urutan itu menjadi unit test biasa. Test regresi yang kecil lebih mudah dirawat daripada kampanye invariant yang panjang.
+
+<div class="lab" id="lab-invariant">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 09</p>
+    <h3>Jalankan kampanye, temukan akuntansi yang hilang.</h3>
+    <p>Vault di lab ini lupa mengurangi `totalDeposits` saat penarikan. Lakukan deposit dan withdraw, lalu jalankan kampanye untuk melihat invariant runtuh.</p>
+  </div>
+  <div class="lab-body">
+    <div class="invariant-metrics">
+      <div><span>Saldo kontrak</span><strong id="inv-balance">0 ETH</strong></div>
+      <div><span>Total deposits</span><strong id="inv-total">0 ETH</strong></div>
+      <div><span>Invariant</span><strong id="inv-state">menunggu</strong></div>
+    </div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="inv-deposit" type="button">deposit(1 ETH)</button> <button class="btn btn-quiet" id="inv-withdraw" type="button">withdraw(1 ETH)</button> <button class="btn btn-quiet" id="inv-campaign" type="button">Jalankan kampanye</button> <button class="btn btn-quiet" id="inv-reset" type="button">Reset</button> </div>
+    <label class="check-row" for="inv-fix"> <input id="inv-fix" type="checkbox" /> <span><strong>Perbaiki akuntansi</strong><small>Kurangi `totalDeposits` saat withdraw.</small></span> </label>
+    <ul class="event-log" id="inv-log">
+      <li class="event-log-empty"><span class="log-no">--</span><span>Belum ada panggilan.</span></li>
+    </ul>
+    <p class="status" id="inv-status" role="status" aria-live="polite">Deposit dulu, lalu tarik. Perhatikan kedua angka.</p>
+    <p class="lab-note">Kampanye membuat urutan panggilan sendiri. Ini versi mini dari stateful fuzzing: kamu tidak memilih urutannya, kamu hanya memeriksa properti setelah setiap langkah.</p>
+  </div>
+</div>
+
+<aside class="note">
+  <span class="note-label">Inti bab</span>
+  <p>Invariant test memeriksa properti setelah banyak panggilan. Handler membatasi input, ghost variable mencatat state, dan depth/runs mengatur luas pencarian. Saat gagal, ubah urutan panggilan menjadi unit test regresi.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Tulis tiga invariant untuk token ERC-20: total supply sama dengan jumlah saldo holder, saldo tidak pernah melebihi total supply, dan alamat nol tidak punya saldo. Jelaskan mana yang paling sulit diuji dan mengapa.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Jumlah saldo semua holder sulit diuji karena perlu melacak setiap alamat yang pernah menerima token, biasanya lewat handler dan ghost mapping. Saldo tidak melebihi total supply lebih mudah. Alamat nol biasanya dijaga oleh implementasi, tetapi tetap layak diuji sebagai properti.</p>
+  </details>
+</div>

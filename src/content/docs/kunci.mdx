@@ -1,0 +1,97 @@
+---
+order: 5
+title: "Public key dan private key"
+label: "Public dan private key"
+group: "Fondasi"
+labs: 1
+---
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 03</p>
+  <h2>Public key dan private key.</h2>
+  <p class="chapter-lead">Satu kunci untuk membuktikan, satu kunci untuk menjaga. Kamu tidak pernah membagikan yang kedua, dan tidak ada layanan pelanggan yang boleh memintanya.</p>
+  <ul class="goals">
+    <li>Menjelaskan peran private key, public key, dan address.</li>
+    <li>Memahami kenapa alamat aman dibagikan, sedangkan private key tidak.</li>
+    <li>Membedakan seed phrase, private key, dan akun wallet.</li>
+    <li>Mengenali pola penyimpanan kunci yang berbahaya.</li>
+  </ul>
+</header>
+
+### Dua kunci, satu pasangan
+
+Kriptografi kunci publik memakai sepasang kunci yang dibuat bersamaan. <strong>Private key</strong> adalah angka rahasia yang sangat besar. Dari angka itu diturunkan <strong>public key</strong>, lalu dari public key diturunkan <strong>address</strong>.
+
+Private key dipakai untuk menandatangani pesan. Public key dipakai untuk memverifikasi bahwa tanda tangan itu dibuat oleh pemilik private key yang sesuai. Kamu bisa membagikan public key dan address ke siapa saja. Kamu tidak boleh membagikan private key, bahkan kepada "admin" atau "support" yang mengaku dari wallet resmi.
+
+<div class="note">
+  <span class="note-label">Analogi yang berguna</span>
+  <p>Private key seperti cetakan kunci fisik. Public key seperti gembok yang bisa kamu bagikan. Orang lain bisa memasang pesan di dalam kotak dan mengunci dengan gembokmu, tetapi hanya kamu yang bisa membukanya. Untuk tanda tangan digital, arahnya sedikit berbeda: kamu yang menghasilkan bukti, orang lain yang memeriksa dengan public key.</p>
+</div>
+
+### Alamat bukan kunci
+
+Address Ethereum adalah 20 byte terakhir dari hash Keccak-256 public key, ditulis dengan awalan `0x`. Panjangnya 42 karakter. Alamat adalah identitas publik yang aman dibagikan untuk menerima aset atau berinteraksi dengan kontrak.
+
+Di Ethereum, public key biasanya tidak muncul di transaksi sehari-hari. Wallet menyimpan public key, lalu menurunkan address. Saat kamu menandatangani transaksi, signature memungkinkan node memulihkan public key dan memeriksa address yang sesuai. Itulah sebabnya address saja cukup untuk memverifikasi.
+
+Huruf besar-kecil pada alamat Ethereum punya fungsi checksum. Kalau satu huruf diubah, checksum tidak cocok dan wallet yang baik akan menolak alamat itu. Selalu salin alamat utuh, jangan mengetik ulang dari layar.
+
+### Kenapa 256 bit cukup
+
+Private key Ethereum adalah angka 256 bit. Ruang kemungkinannya sekitar 2 pangkat 256. Menebak secara acak tidak praktis dengan teknologi saat ini. Yang biasanya bocor bukan angkanya, melainkan cara penyimpanannya: screenshot, catatan cloud, clipboard, atau situs palsu yang meminta kamu menempelkan seed phrase.
+
+Karena itu, kualitas keacakan juga penting. Jangan membuat private key dari kata sandi, tanggal lahir, atau potongan lagu. Pakai wallet yang menggunakan generator acak yang benar.
+
+<div class="lab" id="lab-kunci">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 02</p>
+    <h3>Buat pasangan kunci demo</h3>
+    <p>Kunci dibuat di browser ini memakai Web Crypto API. Tidak ada yang dikirim ke server. Ini demo konsep, bukan wallet untuk menyimpan dana.</p>
+  </div>
+  <div class="lab-body">
+    <div class="lab-actions"> <button class="btn btn-primary btn-small" id="key-generate" type="button">Buat pasangan kunci</button> <button class="btn btn-quiet btn-small" id="key-clear" type="button">Hapus dari memori</button> </div>
+    <p class="status" id="key-status" role="status" aria-live="polite">Belum ada kunci. Tekan tombol untuk memulai.</p>
+    <div id="key-output" hidden="">
+      <p class="field-label">Public key dan fingerprint</p>
+      <p class="readout" id="key-public"></p>
+      <p class="readout" id="key-fingerprint"></p>
+      <div class="lab-actions"> <button class="btn btn-quiet btn-small" id="key-private-toggle" type="button" aria-expanded="false" aria-controls="key-private">Tampilkan private key demo</button> </div>
+      <p class="readout" id="key-private" hidden=""></p>
+    </div>
+    <p class="inst-note">Demo ini memakai ECDSA P-256. Ethereum memakai secp256k1 dan Keccak-256. Konsepnya sama, tetapi kunci demo ini jangan dipakai untuk dompet sungguhan.</p>
+  </div>
+</div>
+
+### Seed phrase, private key, dan wallet
+
+<ul>
+  <li><strong>Seed phrase</strong> (12 atau 24 kata) adalah master secret yang bisa menurunkan banyak private key. Siapa pun yang punya frasa ini bisa memulihkan seluruh wallet, termasuk akun yang belum kamu pakai.</li>
+  <li><strong>Private key</strong> mengendalikan satu akun. Kalau bocor, aset di akun itu bisa dipindahkan.</li>
+  <li><strong>Wallet aplikasi</strong> menyimpan kunci terenkripsi di perangkat atau meminta hardware wallet menandatangani. Wallet bukan tempat menyimpan koin; koin ada di state blockchain.</li>
+  <li><strong>Wallet custodial</strong> di exchange memegang kunci untukmu. Kamu punya klaim pada exchange, bukan kendali langsung atas alamat.</li>
+</ul>
+
+<aside class="warn">
+  <span class="note-label">Penting</span>
+  <p>Siapa pun yang punya seed phrase atau private key bisa memindahkan aset. Tidak ada tombol undo dan tidak ada pusat yang bisa membatalkan transaksi. Tim resmi wallet tidak pernah meminta seed phrase, private key, atau kode verifikasi lewat chat.</p>
+</aside>
+
+### Kesalahan yang sering terjadi
+
+<ul>
+  <li>Menyimpan seed phrase di screenshot, Notes, Google Drive, atau chat pribadi.</li>
+  <li>Mengetik private key ke situs yang mengaku sebagai "wallet recovery".</li>
+  <li>Mengira "connect wallet" memberi situs akses penuh ke dana. Connect hanya membagikan alamat; transaksi tetap butuh tanda tangan.</li>
+  <li>Memakai kunci yang sama untuk semua hal, lalu menempelkannya ke skrip atau file proyek.</li>
+  <li>Membeli "wallet baru" dari tautan iklan, lalu memasukkan seed phrase ke aplikasi palsu.</li>
+</ul>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Seorang teman mengirim screenshot seed phrase kepadamu dan bertanya apakah aman menyimpannya di folder cloud pribadi. Apa jawabanmu?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Tidak aman. Folder cloud bisa diakses dari perangkat atau akun yang dibajak, ikut tersinkron ke perangkat lain, atau terekspos lewat insiden penyedia layanan. Seed phrase sebaiknya ditulis di media fisik, disimpan terpisah dari perangkat, dan tidak difoto. Kalau screenshot sudah tersebar, buat wallet baru dan pindahkan aset, karena seed itu harus dianggap bocor.</p>
+  </details>
+</div>

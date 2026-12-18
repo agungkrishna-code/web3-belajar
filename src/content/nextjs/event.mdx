@@ -1,0 +1,145 @@
+---
+order: 14
+title: "Event blockchain"
+group: "Menulis chain"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 12<span class="chapter-type">PRAKTIK</span></p>
+  <h2>Event adalah catatan masa lalu yang bisa dibaca ulang.</h2>
+  <p class="chapter-lead">Kontrak dapat mengeluarkan event saat state berubah. Event lebih murah daripada storage dan mudah diindeks, tetapi tidak bisa dibaca oleh kontrak lain. Frontend memakainya untuk riwayat aktivitas, notifikasi, dan analitik. Untuk keputusan yang bergantung pada state terkini, tetap panggil fungsi view.</p>
+  <ul class="goals">
+    <li>Menjelaskan struktur log: address, topic, data, dan blok.</li>
+    <li>Berlangganan event baru dengan `useWatchContractEvent`.</li>
+    <li>Membaca log historis dengan `getLogs`.</li>
+    <li>Menghindari ketergantungan pada event untuk kebenaran state.</li>
+  </ul>
+</header>
+
+### Bagaimana event disimpan
+
+Event tidak disimpan di storage kontrak. Saat dieksekusi, EVM menghasilkan log yang menempel pada receipt. Log berisi alamat kontrak, topik (signature event dan parameter `indexed`), data untuk parameter non-indexed, nomor blok, hash transaksi, dan indeks log. Node menyimpan log dan bisa menyaringnya berdasarkan alamat dan topik.
+
+<div class="code-block">
+  <div class="code-head"><span>Event di kontrak</span><button class="copy-btn" type="button" data-copy-target="code-12-sol">Salin</button></div>
+  <Snippet id="code-12-sol" lang="solidity" code={`event Deposited(address indexed user, uint256 amount);
+  event Withdrawn(address indexed user, uint256 amount);
+
+  function deposit() external payable {
+      if (msg.value == 0) revert ZeroAmount();
+      balanceOf[msg.sender] += msg.value;
+      totalDeposits += msg.value;
+      emit Deposited(msg.sender, msg.value);
+  }`} />
+</div>
+
+Parameter `indexed` masuk ke topik dan bisa difilter. Parameter non-indexed masuk ke data dan tidak bisa difilter langsung. Topik pertama adalah hash signature event, misalnya `Deposited(address,uint256)`. Karena itu nama dan tipe parameter harus konsisten dengan ABI.
+
+### Berlangganan event baru
+
+<div class="code-block">
+  <div class="code-head"><span>components/event-feed.tsx</span><button class="copy-btn" type="button" data-copy-target="code-12-watch">Salin</button></div>
+  <Snippet id="code-12-watch" lang="tsx" code={`"use client";
+
+  import { useState } from "react";
+  import { useWatchContractEvent } from "wagmi";
+  import { formatEther } from "viem";
+  import { miniVaultAbi } from "@/contracts/mini-vault.abi";
+  import { vaultAddress } from "@/contracts/addresses";
+
+  type DepositLog = {
+    user: \`0x\${string}\`;
+    amount: bigint;
+    blockNumber: bigint;
+    transactionHash: \`0x\${string}\`;
+  };
+
+  export function EventFeed() {
+    const [logs, setLogs] = useState<DepositLog[]>([]);
+
+    useWatchContractEvent({
+      address: vaultAddress,
+      abi: miniVaultAbi,
+      eventName: "Deposited",
+      poll: true,
+      onLogs(incoming) {
+        setLogs((previous) => [
+          ...incoming.map((log) => ({
+            user: log.args.user,
+            amount: log.args.amount,
+            blockNumber: log.blockNumber,
+            transactionHash: log.transactionHash,
+          })),
+          ...previous,
+        ]);
+      },
+    });
+
+    return (
+      <ul>
+        {logs.map((log) => (
+          <li key={\`\${log.transactionHash}-\${log.blockNumber}\`}>
+            {log.user} deposit {formatEther(log.amount)} ETH di blok{" "}
+            {log.blockNumber.toString()}
+          </li>
+        ))}
+      </ul>
+    );
+  }`} />
+</div>
+
+Hook ini hanya menangkap event baru setelah komponen aktif. Ia tidak memuat riwayat lama. Jika halaman di-refresh, daftar kosong lagi. Opsi `poll: true` membuat Wagmi memeriksa log baru secara berkala saat transport HTTP tidak menyediakan subscription. Untuk riwayat, gabungkan dengan `getLogs` atau indexer. Untuk aplikasi produksi dengan banyak event, indexer seperti Ponder, Subsquid, atau The Graph lebih tepat daripada memindai rantai di browser.
+
+### Membaca log historis
+
+<div class="code-block">
+  <div class="code-head"><span>getLogs dengan Viem</span><button class="copy-btn" type="button" data-copy-target="code-12-logs">Salin</button></div>
+  <Snippet id="code-12-logs" lang="ts" code={`import { parseAbiItem } from "viem";
+  import { publicClient } from "@/lib/public-client";
+  import { vaultAddress } from "@/contracts/addresses";
+
+  const deposited = parseAbiItem(
+    "event Deposited(address indexed user, uint256 amount)"
+  );
+
+  const logs = await publicClient.getLogs({
+    address: vaultAddress,
+    event: deposited,
+    fromBlock: 8_000_000n,
+    toBlock: "latest",
+    args: {
+      user: "0x7a9f...4c21",
+    },
+  });`} />
+</div>
+
+Rentang blok yang terlalu besar bisa ditolak RPC publik. Bagi menjadi beberapa permintaan, gunakan `fromBlock` yang masuk akal, atau serahkan ke indexer. Jangan memindai dari blok 0 di setiap page load.
+
+<aside class="note">
+  <span class="note-label">Event bukan state</span>
+  <p>Event bisa dihapus oleh reorg, tidak bisa dibaca kontrak, dan tidak menjamin saldo saat ini. Gunakan event untuk menampilkan "apa yang terjadi", dan `balanceOf` untuk "berapa sekarang". Dua pertanyaan itu berbeda dan bisa punya jawaban berbeda saat ada transaksi baru.</p>
+</aside>
+
+<div class="lab" id="lab-events">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 10</p>
+    <h3>Berlangganan, jeda, dan filter event.</h3>
+    <p>Feed di bawah berbagi event dengan Lab 07. Kirim deposit, jeda langganan, lalu kirim lagi. Event yang masuk saat jeda akan dihitung dan muncul setelah langganan dilanjutkan.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field-row">
+      <div class="field"> <label for="events-filter">Filter event</label> <select id="events-filter"> <option value="all">Semua event</option> <option value="Deposited">Deposited</option> <option value="Withdrawn">Withdrawn</option> </select> </div>
+      <div class="field">
+        <span class="field-label">Langganan</span>
+        <div class="lab-actions"> <button class="btn btn-quiet btn-small" id="events-toggle" type="button" aria-pressed="true">Jeda</button> <button class="btn btn-quiet btn-small" id="events-emit" type="button">Kirim deposit 0.005</button> </div>
+        <p class="hint" id="events-watch-state">useWatchContractEvent aktif (simulasi).</p>
+      </div>
+    </div>
+    <ul class="event-feed" id="events-feed" aria-live="polite"></ul>
+    <p class="status" id="events-status" role="status" aria-live="polite">Menunggu event.</p>
+    <p class="lab-note">Event yang tampil sudah didecode: address pengguna dan nominal ETH. Di chain, datanya masih berupa topik dan byte. ABI dan Viem yang mengubahnya menjadi objek yang bisa dibaca.</p>
+  </div>
+</div>

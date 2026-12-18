@@ -1,0 +1,154 @@
+---
+order: 21
+title: "OpenZeppelin"
+group: "Standar token"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 19<span class="chapter-type">STANDAR</span></p>
+  <h2>OpenZeppelin.</h2>
+  <p class="chapter-lead">OpenZeppelin adalah kumpulan kontrak yang sudah diaudit dan dipakai luas. Kamu tidak menyalin keamanan; kamu mewarisi kode yang sudah diuji dan bertanggung jawab atas komposisinya.</p>
+  <ul class="goals">
+    <li>Memasang dan mengimpor kontrak OpenZeppelin dengan versi terkunci.</li>
+    <li>Memilih Ownable atau AccessControl.</li>
+    <li>Menggabungkan Pausable, ReentrancyGuard, dan SafeERC20.</li>
+    <li>Memahami risiko upgrade dan supply chain.</li>
+  </ul>
+</header>
+
+### Memasang dan mengunci versi
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-19a">Salin</button></div>
+  <Snippet id="code-19a" lang="bash" code={`# npm
+  npm install @openzeppelin/contracts@5.0.2
+
+  # foundry
+  forge install OpenZeppelin/openzeppelin-contracts@v5.0.2
+
+  # cek versi yang terpasang
+  npm ls @openzeppelin/contracts
+  git -C lib/openzeppelin-contracts describe --tags`} />
+</div>
+
+Kunci versi. Perubahan mayor bisa mengubah nama hook, constructor, atau perilaku default. Contohnya, OpenZeppelin v5 mengganti hook `_beforeTokenTransfer` menjadi `_update` pada ERC-20 dan ERC-721, serta mewajibkan alamat awal pada constructor `Ownable`. Kode dari tutorial lama bisa gagal compile atau, lebih buruk, berperilaku berbeda.
+
+### Ownable atau AccessControl
+
+<div class="callout-split">
+  <div>
+    <h4>Ownable</h4>
+    <p>Satu owner. Cocok untuk prototipe, kontrak kecil, atau admin tunggal. Gunakan `Ownable2Step` agar transfer kepemilikan harus dikonfirmasi penerima.</p>
+  </div>
+  <div>
+    <h4>AccessControl</h4>
+    <p>Banyak role dengan izin berbeda. Cocok untuk tim: minter, pauser, treasury, upgrader. Setiap role punya admin role yang bisa mencabut.</p>
+  </div>
+</div>
+
+<div class="code-block">
+  <div class="code-head"><span>src/Poin.sol</span><button class="copy-btn" type="button" data-copy-target="code-19b">Salin</button></div>
+  <Snippet id="code-19b" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+  import {ERC20Burnable} from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol";
+  import {ERC20Pausable} from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Pausable.sol";
+  import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
+
+  contract Poin is ERC20, ERC20Burnable, ERC20Pausable, AccessControl {
+      bytes32 public constant MINTER_ROLE = keccak256("MINTER_ROLE");
+      bytes32 public constant PAUSER_ROLE = keccak256("PAUSER_ROLE");
+
+      constructor(address admin) ERC20("Poin Belajar", "PBL") {
+          _grantRole(DEFAULT_ADMIN_ROLE, admin);
+          _grantRole(MINTER_ROLE, admin);
+          _grantRole(PAUSER_ROLE, admin);
+      }
+
+      function mint(address to, uint256 amount)
+          external
+          onlyRole(MINTER_ROLE)
+      {
+          _mint(to, amount);
+      }
+
+      function pause() external onlyRole(PAUSER_ROLE) {
+          _pause();
+      }
+
+      function unpause() external onlyRole(PAUSER_ROLE) {
+          _unpause();
+      }
+
+      function _update(address from, address to, uint256 value)
+          internal
+          override(ERC20, ERC20Pausable)
+      {
+          super._update(from, to, value);
+      }
+  }`} />
+</div>
+
+Perhatikan bahwa `ERC20Pausable` di OpenZeppelin v5 meng-override `_update`, sehingga kamu harus menyebutnya di daftar override. Kalau tidak, compiler akan menolak karena ada dua implementasi `_update` yang ambigu. Ini contoh bagus bahwa komposisi bukan sekadar menempel kontrak; hook harus dipahami.
+
+### SafeERC20 untuk token tidak standar
+
+Sebagian token lama tidak mengembalikan `bool` dari `transfer` atau `transferFrom`. Memanggilnya dengan interface ERC-20 biasa bisa revert atau menafsirkan data dengan salah. `SafeERC20` membungkus panggilan dan memeriksa hasilnya dengan aman.
+
+<div class="code-block">
+  <div class="code-head"><span>src/Kasir.sol</span><button class="copy-btn" type="button" data-copy-target="code-19c">Salin</button></div>
+  <Snippet id="code-19c" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+  import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+
+  contract Kasir {
+      using SafeERC20 for IERC20;
+
+      function setor(IERC20 token, uint256 jumlah) external {
+          token.safeTransferFrom(msg.sender, address(this), jumlah);
+      }
+
+      function kirim(IERC20 token, address to, uint256 jumlah) external {
+          token.safeTransfer(to, jumlah);
+      }
+  }`} />
+</div>
+
+### ReentrancyGuard
+
+`nonReentrant` memakai satu slot status. Ia mencegah fungsi yang sama dipanggil ulang, tetapi tidak mencegah reentrancy lintas fungsi yang tidak memakai guard. Pasang guard pada semua fungsi yang memindahkan ETH atau memanggil kontrak eksternal, dan tetap terapkan CEI. Jangan mengandalkan guard sebagai pengganti desain yang benar.
+
+### Upgradeable contracts
+
+Paket `@openzeppelin/contracts-upgradeable` menyediakan versi kontrak untuk pola proxy. Perbedaannya: constructor diganti `initialize`, dan implementasi tidak boleh memakai `immutable` untuk nilai yang perlu diubah. Kamu juga harus menjaga layout storage dan memakai `__gap` atau pola lain saat menambah variabel.
+
+Upgrade membawa risiko governance: siapa yang bisa mengganti logika, berapa lama timelock, dan bagaimana pengguna diberi tahu. Kontrak immutable menghilangkan risiko ini dengan mengorbankan kemampuan memperbaiki bug. Pilih dengan sadar, bukan karena upgrade terdengar canggih.
+
+### Supply chain dan audit
+
+<ul>
+  <li>Impor hanya dari paket resmi dan versi yang dikunci. Periksa checksum atau lockfile.</li>
+  <li>Jangan menyalin kode dari sumber acak ke folder `src/` tanpa memahami lisensinya.</li>
+  <li>Baca audit report untuk versi yang kamu pakai, bukan versi lain.</li>
+  <li>Pantau pengumuman keamanan OpenZeppelin dan dependency lain.</li>
+  <li>Untuk kontrak yang mengelola dana besar, tetap lakukan audit independen atas komposisimu, bukan hanya library-nya.</li>
+</ul>
+
+<aside class="warn">
+  <span class="note-label">Komposisi juga bisa salah</span>
+  <p>OpenZeppelin mengamankan building block, bukan rancanganmu. Kombinasi Pausable, upgrade, dan access control bisa menciptakan kekuatan terpusat yang tidak kamu sadari. Tulis daftar siapa bisa melakukan apa, lalu uji setiap jalur.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Kamu butuh token dengan supply tetap, bisa dibakar, dan bisa dijeda saat darurat. Kontrak OpenZeppelin apa saja yang kamu warisi, dan hook apa yang perlu di-override?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>ERC20, ERC20Burnable, ERC20Capped, ERC20Pausable, dan access control untuk pauser. Supply tetap bisa dicapai dengan cap dan tanpa fungsi mint, atau dengan mint sekali di constructor. Override `_update` dan sebut ERC20, ERC20Capped, serta ERC20Pausable. Uji bahwa mint di atas cap revert, transfer saat pause revert, dan burn mengurangi supply sekaligus saldo.</p>
+  </details>
+</div>

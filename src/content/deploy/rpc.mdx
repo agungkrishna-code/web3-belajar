@@ -1,0 +1,176 @@
+---
+order: 5
+title: "RPC provider"
+group: "Persiapan jaringan"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 03<span class="chapter-type">FONDASI</span></p>
+  <h2>RPC adalah pintu masuk. Ia bukan chain itu sendiri.</h2>
+  <p class="chapter-lead">Wallet, Foundry, dan frontend tidak berbicara langsung ke blockchain. Mereka mengirim request JSON-RPC ke sebuah node, lalu node itu menjawab berdasarkan state yang ia miliki. Siapa yang menjalankan node, seberapa cepat ia sinkron, dan seberapa besar kuotanya, adalah bagian dari sistemmu.</p>
+  <ul class="goals">
+    <li>Membedakan node, provider, dan wallet provider.</li>
+    <li>Membaca request dan response JSON-RPC dasar.</li>
+    <li>Memilih endpoint untuk latihan dan untuk aplikasi yang dipakai orang lain.</li>
+    <li>Menjaga API key dan memahami batas kuota serta konsistensi data.</li>
+  </ul>
+</header>
+
+### Tiga lapisan yang sering disebut "RPC"
+
+<div class="table-wrap">
+  <table>
+    <caption>Istilah yang perlu dipisahkan.</caption>
+    <thead>
+      <tr><th scope="col">Istilah</th><th scope="col">Artinya</th><th scope="col">Contoh</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Node</td><td>Program yang menyimpan dan memvalidasi state chain.</td><td>Geth, Reth, Nethermind, Erigon.</td></tr>
+      <tr><td>Provider</td><td>Layanan yang menjalankan node dan memberi endpoint RPC.</td><td>Alchemy, Infura, QuickNode, public node.</td></tr>
+      <tr><td>Wallet provider</td><td>Jembatan di browser tempat dApp meminta akun dan tanda tangan.</td><td>MetaMask, Rabby, EIP-1193 provider.</td></tr>
+      <tr><td>Transport</td><td>Cara request dikirim: HTTP, WebSocket, atau IPC.</td><td>`https://...`, `wss://...`.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Di frontend, ada dua jalur yang harus kamu sadari. Membaca data bisa memakai RPC milik aplikasi. Menandatangani transaksi memakai wallet pengguna. Keduanya bisa menunjuk endpoint yang berbeda, tetapi harus berada di chain yang sama.
+
+### Request JSON-RPC yang sebenarnya
+
+Hampir semua yang kamu lakukan di Ethereum, dari membaca saldo sampai mengirim transaksi, bermuara pada JSON-RPC. Bentuknya sederhana: satu method, parameter, dan id request.
+
+<div class="code-block">
+  <div class="code-head"><span>Request dan response eth&#95;chainId</span><button class="copy-btn" type="button" data-copy-target="code-03-chainid">Salin</button></div>
+  <Snippet id="code-03-chainid" lang="bash" code={`curl -s https://ethereum-sepolia-rpc.publicnode.com \\
+    -H "Content-Type: application/json" \\
+    -d '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}'
+
+  # response
+  {"jsonrpc":"2.0","id":1,"result":"0xaa36a7"}`} />
+</div>
+
+`0xaa36a7` sama dengan 11155111. Kalau endpoint menjawab chain ID lain, endpoint itu bukan Sepolia, apa pun nama yang tertulis di dashboard provider.
+
+<div class="code-block">
+  <div class="code-head"><span>Method yang sering dipakai saat deploy</span><button class="copy-btn" type="button" data-copy-target="code-03-methods">Salin</button></div>
+  <Snippet id="code-03-methods" lang="text" code={`eth_chainId                 -> chain ID
+  eth_blockNumber             -> nomor blok terbaru
+  eth_getBalance              -> saldo akun dalam wei
+  eth_getCode                 -> runtime code di sebuah alamat
+  eth_estimateGas             -> perkiraan gas untuk transaksi
+  eth_sendRawTransaction      -> mengirim transaksi yang sudah ditandatangani
+  eth_getTransactionByHash    -> detail transaksi
+  eth_getTransactionReceipt   -> status, blok, gas used, dan log
+  eth_call                    -> memanggil fungsi view tanpa transaksi
+  eth_getLogs                 -> membaca event pada rentang blok`} />
+</div>
+
+Foundry dan Viem membungkus method ini. Kamu tidak perlu menulis JSON mentah setiap hari, tetapi kamu perlu membacanya saat ada error. Pesan seperti `insufficient funds`, `nonce too low`, atau `execution reverted` berasal dari lapisan ini.
+
+### Memilih endpoint
+
+<div class="table-wrap">
+  <table>
+    <caption>Pilihan endpoint dan konsekuensinya.</caption>
+    <thead>
+      <tr><th scope="col">Jenis</th><th scope="col">Kelebihan</th><th scope="col">Kekurangan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Endpoint publik</td><td>Tanpa akun, cepat dipakai untuk belajar.</td><td>Rate limit, tanpa SLA, dan bisa berubah sewaktu-waktu.</td></tr>
+      <tr><td>Provider gratis</td><td>API key, dashboard, kuota lebih jelas.</td><td>Butuh akun, kuota terbatas, dan key harus dijaga.</td></tr>
+      <tr><td>Provider berbayar</td><td>Kuota lebih besar, dukungan, dan fitur observability.</td><td>Biaya bulanan dan ketergantungan vendor.</td></tr>
+      <tr><td>Node sendiri</td><td>Kontrol penuh, privasi lebih baik, tidak ada kuota pihak ketiga.</td><td>Biaya server, penyimpanan, dan waktu sinkronisasi.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Untuk latihan, endpoint publik seperti `https://ethereum-sepolia-rpc.publicnode.com` atau `https://sepolia.drpc.org` cukup. Untuk aplikasi yang dipakai orang lain, pakai provider dengan kuota yang jelas dan siapkan fallback. Jangan memakai endpoint publik sebagai satu-satunya jalur produksi.
+
+<div class="note">
+  <span class="note-label">Contoh URL provider</span>
+  <p>Alchemy biasanya memakai bentuk `https://eth-sepolia.g.alchemy.com/v2/<API_KEY>`. Infura memakai `https://sepolia.infura.io/v3/<API_KEY>`. QuickNode memberi URL khusus per endpoint. Jangan menyalin URL yang berisi key ke dokumentasi, screenshot, atau repositori publik.</p>
+</div>
+
+### API key, kuota, dan 429
+
+Provider menghitung pemakaian dengan compute unit, request per detik, atau kuota harian. `429 Too Many Requests` berarti kamu melewati batas, bukan berarti chain mati. Frontend yang baik memberi jeda, mengurangi polling, dan menampilkan pesan yang tenang. Jangan menambah retry tanpa batas; itu hanya memperburuk kuota.
+
+<ul>
+  <li>Buat key terpisah untuk development, CI, dan produksi.</li>
+  <li>Batasi key produksi dengan domain, IP, atau allowlist bila provider mendukung.</li>
+  <li>Jangan menaruh key berkuota di bundle browser. Pakai proxy server atau key yang memang dirancang publik.</li>
+  <li>Putar key yang pernah terekspos. Menganggapnya rahasia setelah bocor tidak membantu.</li>
+</ul>
+
+### Konsistensi dan lag
+
+Provider yang berbeda bisa berada beberapa blok di belakang. Setelah transaksi masuk, satu endpoint mungkin sudah melihat receipt, sementara endpoint lain belum. Ini bukan alasan untuk menandai transaksi gagal. Simpan satu provider untuk alur baca-tulis utama, lalu gunakan fallback dengan hati-hati.
+
+Untuk data historis yang dalam, kamu mungkin membutuhkan archive node. Node biasa bisa membuang state lama. Kalau aplikasi membaca saldo pada blok lama atau menjalankan fork test, pastikan provider mendukungnya.
+
+### Memeriksa endpoint sebelum dipakai
+
+<div class="code-block">
+  <div class="code-head"><span>Pemeriksaan cepat dengan Cast</span><button class="copy-btn" type="button" data-copy-target="code-03-cast">Salin</button></div>
+  <Snippet id="code-03-cast" lang="bash" code={`export SEPOLIA_RPC_URL="https://ethereum-sepolia-rpc.publicnode.com"
+
+  cast chain-id --rpc-url "$SEPOLIA_RPC_URL"
+  # 11155111
+
+  cast block-number --rpc-url "$SEPOLIA_RPC_URL"
+  # nomor blok terbaru
+
+  cast balance 0x0000000000000000000000000000000000000000 \\
+    --rpc-url "$SEPOLIA_RPC_URL" --ether`} />
+</div>
+
+Di PowerShell, ganti `export` dengan `$env:SEPOLIA_RPC_URL = "..."`. Kalau `cast chain-id` mengembalikan angka selain 11155111, jangan lanjut. Perbaiki endpoint dulu.
+
+<div class="lab" id="lab-rpc">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 02</p>
+    <h3>Baca request dan response sebelum menyalahkan kontrak.</h3>
+    <p>Pilih method dan endpoint. Lab menampilkan bentuk request JSON-RPC serta response ilustratif. Tidak ada request yang dikirim ke jaringan.</p>
+  </div>
+  <div class="lab-body">
+    <div class="config-grid">
+      <div>
+        <div class="field"> <label for="rpc-method">Method</label> <select id="rpc-method"> <option value="chainId">eth&#95;chainId</option> <option value="blockNumber">eth&#95;blockNumber</option> <option value="balance">eth&#95;getBalance</option> <option value="code">eth&#95;getCode</option> <option value="receipt">eth&#95;getTransactionReceipt</option> <option value="estimate">eth&#95;estimateGas</option> </select> </div>
+        <div class="field"> <label for="rpc-endpoint">Endpoint</label> <select id="rpc-endpoint"> <option value="public">PublicNode Sepolia</option> <option value="alchemy">Alchemy Sepolia (key disamarkan)</option> <option value="anvil">Anvil lokal</option> </select> </div>
+        <p class="hint" id="rpc-hint">Endpoint publik cocok untuk latihan. Untuk aplikasi, pakai provider dengan kuota dan key yang dikelola.</p>
+      </div>
+      <div>
+        <div class="code-block">
+          <div class="code-head"><span>Request</span><span class="tag">JSON-RPC</span></div>
+          <Snippet id="rpc-request" lang="json" code={`...`} />
+        </div>
+        <div class="code-block">
+          <div class="code-head"><span>Response ilustratif</span><span class="tag">SIMULASI</span></div>
+          <Snippet id="rpc-response" lang="json" code={`...`} />
+        </div>
+      </div>
+    </div>
+    <dl class="readout-grid" id="rpc-readout">
+      <div>
+        <dt>Chain</dt>
+        <dd id="rpc-chain">Sepolia</dd>
+      </div>
+      <div>
+        <dt>Chain ID</dt>
+        <dd id="rpc-chainid">11155111</dd>
+      </div>
+      <div>
+        <dt>Sumber data</dt>
+        <dd id="rpc-source">ilustrasi</dd>
+      </div>
+      <div>
+        <dt>Catatan</dt>
+        <dd id="rpc-note">Tidak ada request jaringan.</dd>
+      </div>
+    </dl>
+    <p class="lab-note">Response di atas bukan hasil RPC sungguhan. Yang bisa kamu tiru: periksa `jsonrpc`, `id`, `result`, dan arti field sebelum membaca error kontrak.</p>
+  </div>
+</div>

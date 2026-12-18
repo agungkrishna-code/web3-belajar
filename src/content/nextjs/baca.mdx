@@ -1,0 +1,183 @@
+---
+order: 10
+title: "Baca kontrak"
+group: "Membaca chain"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 08<span class="chapter-type">PRAKTIK</span></p>
+  <h2>ABI adalah kontrak antara JavaScript dan bytecode.</h2>
+  <p class="chapter-lead">Kontrak tidak mengenal nama fungsi saat runtime. Ia mengenal selector empat byte dan argumen yang di-encode. ABI memberi tahu Viem cara mengubah `balanceOf(address)` menjadi byte yang benar, lalu mengubah hasilnya kembali menjadi bigint.</p>
+  <ul class="goals">
+    <li>Menulis ABI minimal sebagai konstanta TypeScript.</li>
+    <li>Memanggil fungsi view dengan `useReadContract`.</li>
+    <li>Menangani alamat kosong, ABI salah, dan hasil bigint.</li>
+    <li>Memakai `useReadContracts` untuk beberapa pembacaan sekaligus.</li>
+  </ul>
+</header>
+
+### Fungsi view tidak mengubah state
+
+Fungsi `view` dan `pure` bisa dipanggil tanpa transaksi. Tidak ada gas, tidak ada tanda tangan, dan tidak ada perubahan state. Hasilnya dibaca dari node yang mungkin sedikit tertinggal. Ini cocok untuk saldo, total supply, pemilik, dan konfigurasi.
+
+Fungsi yang mengubah state, seperti `deposit` atau `withdraw`, membutuhkan transaksi bertanda tangan dan biaya gas. Keduanya memakai ABI yang sama, tetapi jalur pemanggilannya berbeda.
+
+### ABI minimal untuk MiniVault
+
+<div class="code-block">
+  <div class="code-head"><span>contracts/mini-vault.abi.ts</span><button class="copy-btn" type="button" data-copy-target="code-08-abi">Salin</button></div>
+  <Snippet id="code-08-abi" lang="ts" code={`export const miniVaultAbi = [
+    {
+      type: "function",
+      name: "balanceOf",
+      stateMutability: "view",
+      inputs: [{ name: "user", type: "address" }],
+      outputs: [{ name: "", type: "uint256" }],
+    },
+    {
+      type: "function",
+      name: "totalDeposits",
+      stateMutability: "view",
+      inputs: [],
+      outputs: [{ name: "", type: "uint256" }],
+    },
+    {
+      type: "function",
+      name: "deposit",
+      stateMutability: "payable",
+      inputs: [],
+      outputs: [],
+    },
+    {
+      type: "function",
+      name: "withdraw",
+      stateMutability: "nonpayable",
+      inputs: [{ name: "amount", type: "uint256" }],
+      outputs: [],
+    },
+    {
+      type: "event",
+      name: "Deposited",
+      inputs: [
+        { name: "user", type: "address", indexed: true },
+        { name: "amount", type: "uint256", indexed: false },
+      ],
+    },
+  ] as const;`} />
+</div>
+
+`as const` penting. Tanpa itu, TypeScript memperlakukan nama fungsi sebagai string biasa dan kamu kehilangan autocomplete serta pemeriksaan argumen. Dengan `as const`, Viem bisa menyimpulkan bahwa `balanceOf` menerima satu address dan mengembalikan uint256.
+
+### Membaca satu nilai
+
+<div class="code-block">
+  <div class="code-head"><span>components/vault-balance.tsx</span><button class="copy-btn" type="button" data-copy-target="code-08-read">Salin</button></div>
+  <Snippet id="code-08-read" lang="tsx" code={`"use client";
+
+  import { useAccount, useReadContract } from "wagmi";
+  import { formatEther } from "viem";
+  import { miniVaultAbi } from "@/contracts/mini-vault.abi";
+  import { vaultAddress } from "@/contracts/addresses";
+
+  export function VaultBalance() {
+    const { address } = useAccount();
+
+    const { data, isLoading, isError, error, refetch } = useReadContract({
+      address: vaultAddress,
+      abi: miniVaultAbi,
+      functionName: "balanceOf",
+      args: address ? [address] : undefined,
+      query: {
+        enabled: Boolean(address),
+        refetchInterval: 4_000,
+      },
+    });
+
+    if (!address) return <p>Hubungkan wallet dulu.</p>
+    if (isLoading) return <p>Membaca vault...</p>;
+    if (isError) {
+      return (
+        <div role="alert">
+          <p>Gagal membaca kontrak: {error.message}</p>
+          <button type="button" onClick={() => refetch()}>Coba lagi</button>
+        </div>
+      );
+    }
+
+    return (
+      <p>
+        Saldo vault: <strong>{data === undefined ? "--" : formatEther(data)} ETH</strong>
+      </p>
+    );
+  }`} />
+</div>
+
+Argumen `args` harus sesuai urutan dan tipe ABI. Jika ABI mengatakan address tetapi kamu mengirim string biasa, TypeScript menolak. Jika ABI salah, panggilan bisa revert atau mengembalikan data yang tidak masuk akal. Alamat kontrak dan ABI harus berasal dari build yang sama.
+
+<aside class="warn">
+  <span class="note-label">ABI tidak membuktikan kontrak</span>
+  <p>Siapa pun bisa membuat ABI yang terlihat benar untuk alamat yang salah. ABI hanya menjelaskan antarmuka. Pastikan alamat kontrak berasal dari deploy yang kamu percaya, dan verifikasi source code di explorer atau Sourcify.</p>
+</aside>
+
+### Beberapa pembacaan sekaligus
+
+Jika kamu perlu saldo vault dan total deposit, dua `useReadContract` sudah cukup. Untuk banyak panggilan, `useReadContracts` menggabungkannya dan memberi hasil bertipe. Ini mengurangi jumlah render dan memudahkan menampilkan satu state loading.
+
+<div class="code-block">
+  <div class="code-head"><span>useReadContracts</span><button class="copy-btn" type="button" data-copy-target="code-08-multi">Salin</button></div>
+  <Snippet id="code-08-multi" lang="tsx" code={`const { data, isLoading } = useReadContracts({
+    contracts: address
+      ? [
+          {
+            address: vaultAddress,
+            abi: miniVaultAbi,
+            functionName: "balanceOf",
+            args: [address],
+          },
+          {
+            address: vaultAddress,
+            abi: miniVaultAbi,
+            functionName: "totalDeposits",
+          },
+        ]
+      : [],
+    query: { enabled: Boolean(address) },
+  });
+
+  const vaultBalance = data?.[0]?.result;
+  const totalDeposits = data?.[1]?.result;`} />
+</div>
+
+<div class="lab" id="lab-read">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 06</p>
+    <h3>Panggil fungsi view dan bandingkan hasil mentah dengan format.</h3>
+    <p>Pilih fungsi, lalu baca. Untuk `balanceOf`, lab memakai akun yang terhubung. Perhatikan bahwa hasil kontrak adalah uint256 dalam wei, bukan string "0.25 ETH".</p>
+  </div>
+  <div class="lab-body">
+    <div class="field-row">
+      <div class="field"> <label for="read-function">Fungsi kontrak</label> <select id="read-function"> <option value="balanceOf">balanceOf(address)</option> <option value="totalDeposits">totalDeposits()</option> </select> </div>
+      <div class="field"> <label for="read-arg">Argumen</label> <input id="read-arg" type="text" readonly="" value="0x7a9f...4c21" /> </div>
+    </div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="read-call" type="button">Baca kontrak</button> </div>
+    <p class="status" id="read-status" role="status" aria-live="polite">Belum ada panggilan.</p>
+    <dl class="readout-grid">
+      <div>
+        <dt>Hasil mentah (uint256)</dt>
+        <dd id="read-raw">--</dd>
+      </div>
+      <div>
+        <dt>Setelah formatEther</dt>
+        <dd id="read-formatted">--</dd>
+      </div>
+      <div>
+        <dt>Blok</dt>
+        <dd id="read-block">--</dd>
+      </div>
+    </dl>
+    <p class="lab-note">Jika kamu mengganti argumen menjadi address lain, hasilnya akan berbeda. Kontrak menghitung berdasarkan address yang dikirim, bukan berdasarkan wallet yang sedang terhubung.</p>
+  </div>
+</div>

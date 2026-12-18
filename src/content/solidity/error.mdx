@@ -1,0 +1,171 @@
+---
+order: 7
+title: "Alur dan error handling"
+group: "Dasar Solidity"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 05<span class="chapter-type">DASAR</span></p>
+  <h2>Alur kontrol dan error handling.</h2>
+  <p class="chapter-lead">Transaksi yang gagal bukan bencana. Yang berbahaya adalah transaksi yang berhasil padahal seharusnya gagal. Di Solidity, kamu menulis penjaga di setiap batas.</p>
+  <ul class="goals">
+    <li>Memakai if, loop, dan break tanpa membuat gas meledak.</li>
+    <li>Membedakan require, revert, assert, dan custom error.</li>
+    <li>Memahami rollback dan biaya transaksi gagal.</li>
+    <li>Menangani kegagalan panggilan eksternal dengan try/catch.</li>
+  </ul>
+</header>
+
+### Alur yang sederhana
+
+<div class="code-block">
+  <div class="code-head"><span>Alur.sol</span><button class="copy-btn" type="button" data-copy-target="code-05a">Salin</button></div>
+  <Snippet id="code-05a" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  contract Alur {
+      uint256[] public nilai;
+
+      function contoh(uint256 x) external pure returns (string memory) {
+          if (x == 0) {
+              return "nol";
+          } else if (x < 10) {
+              return "kecil";
+          }
+          return x % 2 == 0 ? "genap" : "ganjil";
+      }
+
+      function jumlahkan(uint256 batas) external pure returns (uint256 total) {
+          for (uint256 i = 0; i < batas; i++) {
+              if (i > 1000) break;   // pengaman, bukan solusi
+              total += i;
+          }
+      }
+
+      function isi(uint256 n) external {
+          for (uint256 i = 0; i < n; i++) {
+              nilai.push(i);
+          }
+      }
+  }`} />
+</div>
+
+Loop di Solidity boleh, tetapi setiap iterasi memakai gas. Loop yang panjangnya ditentukan pengguna bisa membuat fungsi tidak bisa dipanggil sama sekali. Ini disebut <em>denial of service</em> karena gas habis sebelum selesai. Untuk data besar, pindahkan perhitungan off-chain atau pecah menjadi beberapa transaksi.
+
+### Empat cara menghentikan eksekusi
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th scope="col">Mekanisme</th><th scope="col">Pemakaian</th><th scope="col">Biaya</th><th scope="col">Pesan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`require(kondisi, "pesan")`</td><td>Validasi input dan kondisi yang bisa dipenuhi pengguna</td><td>Murah</td><td>String, atau tanpa pesan</td></tr>
+      <tr><td>`revert("pesan")`</td><td>Kegagalan di tengah logika, atau di dalam if</td><td>Murah</td><td>String atau custom error</td></tr>
+      <tr><td>`revert CustomError()`</td><td>Cara modern, hemat gas, bisa membawa argumen</td><td>Paling murah</td><td>Nama error dan data</td></tr>
+      <tr><td>`assert(kondisi)`</td><td>Invariant internal yang seharusnya tidak pernah salah</td><td>Sedang</td><td>Panic code, bukan pesan</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="code-block">
+  <div class="code-head"><span>Error.sol</span><button class="copy-btn" type="button" data-copy-target="code-05b">Salin</button></div>
+  <Snippet id="code-05b" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  contract Error {
+      error SaldoKurang(uint256 diminta, uint256 tersedia);
+      error SudahSelesai();
+
+      mapping(address => uint256) public saldo;
+      bool public selesai;
+
+      function tarik(uint256 jumlah) external {
+          uint256 tersedia = saldo[msg.sender];
+
+          if (jumlah == 0) revert("jumlah nol");
+          if (jumlah > tersedia) revert SaldoKurang(jumlah, tersedia);
+
+          saldo[msg.sender] = tersedia - jumlah;
+          // kirim ETH setelah state diperbarui (lihat Bab 09)
+      }
+
+      function tandaiSelesai() external {
+          if (selesai) revert SudahSelesai();
+          selesai = true;
+      }
+  }`} />
+</div>
+
+Custom error diperkenalkan di Solidity 0.8.4. Ia lebih murah daripada string karena tidak menyimpan pesan panjang, dan bisa membawa data terstruktur yang bisa dibaca frontend. Gunakan custom error untuk kontrak baru. String tetap berguna untuk pesan yang ingin dibaca manusia langsung di explorer, tetapi jangan memakai string panjang berulang-ulang.
+
+### Rollback: apa yang kembali dan apa yang tidak
+
+Saat transaksi revert, semua perubahan state dalam transaksi itu dibatalkan, termasuk perubahan pada kontrak lain yang dipanggil. Log dan event juga dibatalkan. Yang tidak kembali adalah gas yang sudah terpakai dan biaya dasar transaksi. Jadi transaksi gagal tetap mengurangi saldo ETH pengirim.
+
+Karena itu, validasi murah sebaiknya dilakukan paling awal. Jangan melakukan perhitungan berat atau menulis storage sebelum memastikan pemanggil berhak dan input masuk akal.
+
+### try/catch untuk panggilan eksternal
+
+`try/catch` hanya bekerja pada panggilan eksternal, bukan pada internal call. Ia berguna ketika kamu memanggil kontrak lain dan ingin tetap melanjutkan walau panggilan itu gagal. Jangan memakainya untuk menyembunyikan kegagalan penting.
+
+<div class="code-block">
+  <div class="code-head"><span>Coba.sol</span><button class="copy-btn" type="button" data-copy-target="code-05c">Salin</button></div>
+  <Snippet id="code-05c" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  interface IOracle {
+      function harga() external view returns (uint256);
+  }
+
+  contract Coba {
+      event Gagal(string alasan);
+
+      function bacaHarga(IOracle oracle) external returns (uint256 hasil) {
+          try oracle.harga() returns (uint256 h) {
+              return h;
+          } catch Error(string memory alasan) {
+              emit Gagal(alasan);
+              return 0;
+          } catch (bytes memory) {
+              emit Gagal("gagal tanpa pesan");
+              return 0;
+          }
+      }
+  }`} />
+</div>
+
+<div class="lab" id="lab-revert">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 03</p>
+    <h3>Simulator revert</h3>
+    <p>Kontrak di bawah punya saldo 100. Coba tarik berbagai jumlah dan lihat jenis kegagalan, state yang kembali, serta gas yang tidak kembali.</p>
+  </div>
+  <div class="lab-body">
+    <div class="inline-form">
+      <div class="field"> <label for="revert-amount">Jumlah tarik</label> <input id="revert-amount" type="number" min="0" step="1" value="120" /> </div>
+      <div class="field"> <label for="revert-who">Pemanggil</label> <select id="revert-who"> <option value="owner">Pemilik saldo (100)</option> <option value="other">Akun lain (0)</option> </select> </div>
+      <button class="btn btn-primary" id="revert-run" type="button">Panggil tarik()</button>
+    </div>
+    <p class="status" id="revert-status" role="status" aria-live="polite">Siap. Saldo kontrak: 100.</p>
+    <ul class="event-log" id="revert-log" aria-label="Riwayat panggilan"></ul>
+    <p class="lab-note">Ini simulasi aturan, bukan EVM sungguhan. Pesan revert dan rollback mengikuti perilaku Solidity, tetapi angka gas hanya ilustrasi.</p>
+  </div>
+</div>
+
+<aside class="note">
+  <span class="note-label">Inti bab</span>
+  <p>Gagal cepat, gagal jelas, dan jangan tinggalkan state setengah jadi. Gunakan custom error, validasi di awal, dan `try/catch` hanya untuk kegagalan eksternal yang memang bisa ditangani.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Sebuah fungsi menulis `saldo[msg.sender] = 0`, lalu memanggil kontrak lain, lalu melakukan `require` yang gagal. Apakah saldo kembali?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Ya. Revert membatalkan seluruh perubahan state dalam transaksi, termasuk penulisan saldo sebelum panggilan. Namun jika panggilan ke kontrak lain sudah mengirim ETH keluar dan penerima menolak dikembalikan, hasil akhirnya bergantung pada bagaimana revert merambat. Inilah alasan urutan operasi dan penanganan panggilan eksternal sangat penting. Pelajari checks-effects-interactions di Bab 10.</p>
+  </details>
+</div>

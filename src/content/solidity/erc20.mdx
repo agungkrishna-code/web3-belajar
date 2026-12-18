@@ -1,0 +1,203 @@
+---
+order: 18
+title: "ERC-20"
+group: "Standar token"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 16<span class="chapter-type">STANDAR</span></p>
+  <h2>ERC-20: fungible token.</h2>
+  <p class="chapter-lead">ERC-20 bukan kontrak. Ia janji antarmuka: enam fungsi dan dua event yang membuat token bisa dipakai wallet, DEX, dan kontrak lain tanpa saling mengenal.</p>
+  <ul class="goals">
+    <li>Membaca interface ERC-20 dan arti setiap fungsi.</li>
+    <li>Menjelaskan alur approve dan transferFrom.</li>
+    <li>Mengenali race condition allowance.</li>
+    <li>Memilih ekstensi OpenZeppelin yang tepat.</li>
+  </ul>
+</header>
+
+### Janji standar
+
+<div class="table-wrap">
+  <table>
+    <caption>Interface minimum ERC-20. Semua nilai dalam unit terkecil token, bukan jumlah token yang ditampilkan.</caption>
+    <thead>
+      <tr><th scope="col">Fungsi</th><th scope="col">Arti</th><th scope="col">Catatan integrasi</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`totalSupply()`</td><td>Jumlah token yang beredar</td><td>Harus konsisten dengan jumlah saldo</td></tr>
+      <tr><td>`balanceOf(address)`</td><td>Saldo satu alamat</td><td>Alamat nol biasanya 0</td></tr>
+      <tr><td>`transfer(address,uint256)`</td><td>Kirim dari pemanggil</td><td>Mengembalikan `bool`</td></tr>
+      <tr><td>`allowance(address,address)`</td><td>Batas yang diberikan pemilik ke spender</td><td>Bukan saldo, hanya izin</td></tr>
+      <tr><td>`approve(address,uint256)`</td><td>Set izin untuk spender</td><td>Menimpa nilai sebelumnya</td></tr>
+      <tr><td>`transferFrom(address,address,uint256)`</td><td>Kirim atas nama pemilik</td><td>Mengurangi allowance kecuali max</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Dua event wajib: `Transfer(from, to, value)` dan `Approval(owner, spender, value)`. Indexer, wallet, dan explorer mengandalkan event ini. Kontrak yang mengubah saldo tanpa memancarkan `Transfer` akan tampak rusak di UI meskipun state-nya benar.
+
+### Alur approve dan transferFrom
+
+<ol class="steps">
+  <li>
+    <strong>Pemilik memberi izin</strong>
+    <p>Alice memanggil `approve(dex, 100)`. Tidak ada token yang berpindah. Hanya allowance yang berubah.</p>
+  </li>
+  <li>
+    <strong>Spender menarik token</strong>
+    <p>DEX memanggil `transferFrom(alice, pool, 40)`. Kontrak memeriksa allowance Alice ke DEX, mengurangi allowance, lalu memindahkan token.</p>
+  </li>
+  <li>
+    <strong>Allowance tersisa</strong>
+    <p>Jika bukan `max`, allowance menjadi 60. Jika `max`, nilai tidak berkurang dan izin tetap terbuka sampai dicabut.</p>
+  </li>
+</ol>
+
+<div class="diagram">
+  <svg viewBox="0 0 720 190" role="img" aria-labelledby="erc20-title erc20-desc"> <title id="erc20-title">Alur approve dan transferFrom pada ERC-20</title> <desc id="erc20-desc">Alice memberi allowance kepada DEX. DEX memanggil transferFrom. Token berpindah dari Alice ke pool dan allowance berkurang.</desc> <rect class="svg-box" x="20" y="55" width="150" height="70" rx="2"></rect> <text class="svg-label" x="34" y="82">Alice</text> <text class="svg-small" x="34" y="104">saldo 500</text> <rect class="svg-box-accent svg-box" x="285" y="55" width="150" height="70" rx="2"></rect> <text class="svg-label" x="299" y="82">Token</text> <text class="svg-small" x="299" y="104">allowance + saldo</text> <rect class="svg-box" x="550" y="55" width="150" height="70" rx="2"></rect> <text class="svg-label" x="564" y="82">DEX / pool</text> <text class="svg-small" x="564" y="104">spender</text> <line class="svg-arrow" x1="174" y1="78" x2="279" y2="78"></line> <path class="svg-arrow-head" d="M279 78l-7 -4v8z"></path> <text class="svg-small" x="176" y="68">approve(100)</text> <line class="svg-arrow" x1="439" y1="100" x2="544" y2="100"></line> <path class="svg-arrow-head" d="M544 100l-7 -4v8z"></path> <text class="svg-small" x="452" y="122">transferFrom(40)</text> </svg>
+  <p class="diagram-caption">Allowance adalah izin, bukan escrow. Token tetap di wallet Alice sampai spender memanggil `transferFrom`.</p>
+</div>
+
+### Masalah klasik: approve race
+
+Bayangkan Alice sudah memberi DEX izin 100, lalu ingin mengubahnya menjadi 50. Ia mengirim `approve(dex, 50)`. Spender yang melihat transaksi ini di mempool bisa lebih dulu menarik 100 dengan allowance lama, lalu setelah approve dieksekusi masih punya izin 50. Total yang bisa diambil 150, bukan 50.
+
+Solusi umum: set allowance ke 0 dulu, lalu set nilai baru. Cara lain adalah `increaseAllowance`/`decreaseAllowance`, tetapi OpenZeppelin v5 menghapus helper itu dari `ERC20` karena tidak sepenuhnya menyelesaikan masalah. Untuk pengalaman pengguna modern, gunakan `permit` (EIP-2612) yang menandatangani izin secara off-chain, atau minta pengguna mencabut izin lama lewat UI.
+
+### Implementasi OpenZeppelin
+
+<div class="code-block">
+  <div class="code-head"><span>src/TokenBelajar.sol</span><button class="copy-btn" type="button" data-copy-target="code-16a">Salin</button></div>
+  <Snippet id="code-16a" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+  import {ERC20Burnable} from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol";
+  import {ERC20Capped} from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Capped.sol";
+  import {ERC20Pausable} from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Pausable.sol";
+  import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+
+  contract TokenBelajar is ERC20, ERC20Burnable, ERC20Capped, ERC20Pausable, Ownable {
+      constructor()
+          ERC20("Belajar Token", "BLJ")
+          ERC20Capped(1_000_000 * 10 ** 18)
+          Ownable(msg.sender)
+      {
+          _mint(msg.sender, 100_000 * 10 ** 18);
+      }
+
+      function mint(address to, uint256 amount) external onlyOwner {
+          _mint(to, amount);
+      }
+
+      function pause() external onlyOwner {
+          _pause();
+      }
+
+      function unpause() external onlyOwner {
+          _unpause();
+      }
+
+      // OpenZeppelin v5 memakai _update sebagai hook transfer
+      function _update(address from, address to, uint256 value)
+          internal
+          override(ERC20, ERC20Capped, ERC20Pausable)
+      {
+          super._update(from, to, value);
+      }
+  }`} />
+</div>
+
+Urutan pewarisan penting untuk hook. Di OpenZeppelin v5, `ERC20Capped` memeriksa batas pada `_update` saat mint, dan `ERC20Pausable` memblokir transfer saat pause. Kamu harus meng-override `_update` dan menyebut semua induk yang mengimplementasikannya. Kalau lupa salah satu, fitur itu tidak berjalan.
+
+Perhatikan `Ownable(msg.sender)`. Di OpenZeppelin v5, constructor `Ownable` membutuhkan alamat awal. Ini perubahan dari v4 yang tidak memerlukan argumen. Selalu baca versi library yang kamu pakai, jangan mencampur contoh dari tutorial lama.
+
+### Ekstensi yang sering dipakai
+
+<ul>
+  <li>`ERC20Burnable`: pemilik token bisa membakar miliknya, dan siapa pun dengan allowance bisa membakar atas nama orang lain.</li>
+  <li>`ERC20Capped`: batas maksimum supply. Mint di atas cap akan revert.</li>
+  <li>`ERC20Pausable`: menghentikan transfer saat darurat. Keputusan trust: pengguna harus percaya pada pauser.</li>
+  <li>`ERC20Permit`: izin lewat signature EIP-2612, menghemat satu transaksi approve.</li>
+  <li>`ERC20Snapshot` (di paket terpisah atau implementasi sendiri): menyimpan saldo pada blok tertentu untuk voting.</li>
+  <li>`ERC20Votes`: bobot suara dengan delegation dan checkpoint.</li>
+</ul>
+
+### Jebakan integrasi
+
+<ul>
+  <li><strong>Fee-on-transfer.</strong> Token yang memotong biaya saat transfer membuat jumlah yang diterima lebih kecil dari `value`. Kontrak yang menghitung berdasarkan `value` bisa salah accounting.</li>
+  <li><strong>Rebasing.</strong> Saldo berubah tanpa transfer. Integrasi yang menyimpan saldo sebagai cache akan usang.</li>
+  <li><strong>Token dengan dua address.</strong> Beberapa proyek punya dua kontrak untuk simbol yang sama. Verifikasi alamat resmi.</li>
+  <li><strong>Decimals berbeda.</strong> Jangan hardcode 18 untuk semua token. Baca `decimals()` dan normalisasi.</li>
+  <li><strong>Return value aneh.</strong> Sebagian token lama tidak mengembalikan `bool`. Gunakan `SafeERC20`.</li>
+</ul>
+
+<div class="lab" id="lab-erc20">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 08</p>
+    <h3>Simulator ERC-20</h3>
+    <p>Total supply 1.000 BLJ. Alice punya 700, Bob 300. Coba transfer, approve, dan transferFrom. Setiap kegagalan mengikuti aturan allowance dan saldo.</p>
+  </div>
+  <div class="lab-body">
+    <div class="account-bar" role="group" aria-label="Pilih akun"> <button class="account-btn" type="button" data-token-account="alice" aria-pressed="true">Alice</button> <button class="account-btn" type="button" data-token-account="bob" aria-pressed="false">Bob</button> <button class="account-btn" type="button" data-token-account="carol" aria-pressed="false">Carol</button> </div>
+    <div class="token-board">
+      <div class="token-card">
+        <p class="token-card-title">Alice</p>
+        <div class="token-balance" id="token-bal-alice">700</div>
+        <span class="token-sub">BLJ</span>
+      </div>
+      <div class="token-card">
+        <p class="token-card-title">Bob</p>
+        <div class="token-balance" id="token-bal-bob">300</div>
+        <span class="token-sub">BLJ</span>
+      </div>
+      <div class="token-card">
+        <p class="token-card-title">Carol</p>
+        <div class="token-balance" id="token-bal-carol">0</div>
+        <span class="token-sub">BLJ</span>
+      </div>
+      <div class="token-card">
+        <p class="token-card-title">Total supply</p>
+        <div class="token-balance" id="token-supply">1000</div>
+        <span class="token-sub">harus tetap 1000</span>
+      </div>
+    </div>
+    <div class="inline-form">
+      <div class="field"> <label for="token-action">Aksi</label> <select id="token-action"> <option value="transfer">transfer(to, amount)</option> <option value="approve">approve(spender, amount)</option> <option value="transferFrom">transferFrom(from, to, amount)</option> </select> </div>
+      <div class="field" id="token-from-wrap" hidden=""> <label for="token-from">Dari pemilik</label> <select id="token-from"> <option value="alice">Alice</option> <option value="bob">Bob</option> <option value="carol">Carol</option> </select> </div>
+      <div class="field"> <label for="token-to" id="token-to-label">Penerima atau spender</label> <select id="token-to"> <option value="alice">Alice</option> <option value="bob">Bob</option> <option value="carol">Carol</option> </select> </div>
+      <div class="field"> <label for="token-amount">Jumlah</label> <input id="token-amount" type="number" min="1" step="1" value="100" /> </div>
+      <button class="btn btn-primary" id="token-run" type="button">Kirim</button>
+    </div>
+    <dl class="kv" id="token-allowances">
+      <dt id="token-allow-label-0">allowance</dt>
+      <dd id="token-allow-0">0</dd>
+      <dt id="token-allow-label-1">allowance</dt>
+      <dd id="token-allow-1">0</dd>
+      <dt id="token-allow-label-2">allowance</dt>
+      <dd id="token-allow-2">0</dd>
+    </dl>
+    <p class="status" id="token-status" role="status" aria-live="polite">Siap. Pilih akun lalu jalankan aksi.</p>
+    <ul class="event-log" id="token-log" aria-label="Log event token"></ul>
+    <p class="lab-note">Pada `transferFrom`, akun terpilih adalah spender. Allowance yang dipakai berasal dari akun asal ke spender. Jika allowance bukan maksimum, nilainya berkurang.</p>
+  </div>
+</div>
+
+<aside class="note">
+  <span class="note-label">Yang dijanjikan ERC-20</span>
+  <p>ERC-20 menjamin fungsi dan event, bukan perilaku di luar itu. Tidak ada jaminan token tidak bisa dibekukan, tidak ada jaminan supply tetap, dan tidak ada jaminan transfer bebas biaya. Baca kontrak dan dokumentasi proyek, bukan hanya simbolnya.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Kenapa DEX biasanya meminta allowance dalam jumlah besar atau tidak terbatas, dan apa risikonya bagi pengguna?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Agar pengguna tidak perlu approve setiap kali bertransaksi, yang menambah biaya dan langkah. Risikonya, jika kontrak DEX memiliki bug atau disusupi, spender bisa menarik token sampai batas izin. Untuk keamanan, beri izin sesuai kebutuhan, cabut izin lama, dan gunakan `permit` dengan batas waktu bila tersedia.</p>
+  </details>
+</div>

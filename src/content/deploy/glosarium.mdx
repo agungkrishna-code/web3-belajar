@@ -1,0 +1,246 @@
+---
+order: 24
+title: "Glosarium dan cheatsheet"
+group: "Ujian dan rujukan"
+tracked: false
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Rujukan<span class="chapter-type">GLOSARIUM</span></p>
+  <h2>Istilah yang akan kamu temui lagi.</h2>
+  <p class="chapter-lead">Definisi singkat untuk istilah yang muncul di deploy, verifikasi, dan frontend. Nama tool dan versi bisa berubah; konsepnya lebih stabil.</p>
+</header>
+
+<h3>Glosarium</h3>
+
+<dl class="glossary">
+  <div>
+    <dt>RPC</dt>
+    <dd>Remote Procedure Call. Antarmuka untuk memanggil node Ethereum lewat HTTP atau WebSocket.</dd>
+  </div>
+  <div>
+    <dt>JSON-RPC</dt>
+    <dd>Format request dan response yang dipakai RPC Ethereum, berisi method, params, id, dan result atau error.</dd>
+  </div>
+  <div>
+    <dt>Provider</dt>
+    <dd>Layanan yang menyediakan endpoint RPC dan menjalankan node.</dd>
+  </div>
+  <div>
+    <dt>Testnet</dt>
+    <dd>Jaringan publik untuk pengujian, dengan token yang tidak bernilai uang.</dd>
+  </div>
+  <div>
+    <dt>Mainnet</dt>
+    <dd>Jaringan Ethereum produksi dengan dana dan konsekuensi nyata.</dd>
+  </div>
+  <div>
+    <dt>Chain ID</dt>
+    <dd>Angka identitas chain yang masuk ke tanda tangan transaksi. Sepolia 11155111.</dd>
+  </div>
+  <div>
+    <dt>Faucet</dt>
+    <dd>Aplikasi yang mengirim test ETH ke alamat, biasanya dengan batas dan syarat.</dd>
+  </div>
+  <div>
+    <dt>Nonce</dt>
+    <dd>Urutan transaksi dari satu akun. Juga dipakai untuk menghitung alamat kontrak dengan CREATE.</dd>
+  </div>
+  <div>
+    <dt>Gas</dt>
+    <dd>Satuan biaya komputasi. Gas limit adalah batas, gas used adalah pemakaian nyata.</dd>
+  </div>
+  <div>
+    <dt>Base fee</dt>
+    <dd>Harga dasar per gas yang ditentukan protokol untuk setiap blok.</dd>
+  </div>
+  <div>
+    <dt>Priority fee</dt>
+    <dd>Tip tambahan untuk validator di EIP-1559.</dd>
+  </div>
+  <div>
+    <dt>Receipt</dt>
+    <dd>Bukti hasil eksekusi transaksi: status, blok, gas used, dan log.</dd>
+  </div>
+  <div>
+    <dt>Finality</dt>
+    <dd>Keadaan ketika blok dianggap tidak akan diganti oleh reorganisasi.</dd>
+  </div>
+  <div>
+    <dt>Block explorer</dt>
+    <dd>Situs untuk membaca transaksi, alamat, kontrak, dan event di chain.</dd>
+  </div>
+  <div>
+    <dt>ABI</dt>
+    <dd>Deskripsi antarmuka kontrak: fungsi, argumen, event, dan error.</dd>
+  </div>
+  <div>
+    <dt>Bytecode</dt>
+    <dd>Kode mesin EVM. Creation bytecode dipakai saat deploy, runtime bytecode disimpan di alamat.</dd>
+  </div>
+  <div>
+    <dt>Constructor</dt>
+    <dd>Fungsi yang berjalan sekali saat deploy untuk menginisialisasi state.</dd>
+  </div>
+  <div>
+    <dt>CREATE</dt>
+    <dd>Opcode deploy yang alamatnya bergantung pada deployer dan nonce.</dd>
+  </div>
+  <div>
+    <dt>CREATE2</dt>
+    <dd>Opcode deploy dengan alamat deterministik berdasarkan deployer, salt, dan init code.</dd>
+  </div>
+  <div>
+    <dt>Verifikasi</dt>
+    <dd>Proses mencocokkan source dan pengaturan kompilasi dengan bytecode on-chain.</dd>
+  </div>
+  <div>
+    <dt>Sourcify</dt>
+    <dd>Verifier independen yang tidak membutuhkan API key.</dd>
+  </div>
+  <div>
+    <dt>Etherscan V2</dt>
+    <dd>API explorer dengan satu key untuk banyak chain dan parameter chainid.</dd>
+  </div>
+  <div>
+    <dt>Keystore</dt>
+    <dd>File terenkripsi berisi private key, dibuka dengan password.</dd>
+  </div>
+  <div>
+    <dt>Broadcast</dt>
+    <dd>Mengirim transaksi yang sudah ditandatangani ke jaringan.</dd>
+  </div>
+  <div>
+    <dt>Manifest deploy</dt>
+    <dd>Catatan alamat, chain, hash, compiler, dan status verifikasi untuk satu rilis.</dd>
+  </div>
+  <div>
+    <dt>Smoke test</dt>
+    <dd>Uji singkat alur utama setelah deploy, bukan test unit lengkap.</dd>
+  </div>
+  <div>
+    <dt>Proxy</dt>
+    <dd>Pola kontrak yang memisahkan storage dan logika agar logika bisa diganti.</dd>
+  </div>
+  <div>
+    <dt>Owner</dt>
+    <dd>Alamat yang memegang hak admin pada kontrak.</dd>
+  </div>
+</dl>
+
+### Cheatsheet
+
+<div class="cheat-grid">
+  <div>
+    <h3>Fakta Sepolia</h3>
+    <div class="code-block">
+      <div class="code-head"><span>Jaringan</span><button class="copy-btn" type="button" data-copy-target="cheat-1">Salin</button></div>
+      <Snippet id="cheat-1" lang="text" code={`Nama       Sepolia
+  Chain ID   11155111
+  Hex        0xaa36a7
+  Mata uang  SepoliaETH
+  Explorer   https://sepolia.etherscan.io
+  Faucet     https://www.alchemy.com/faucets/ethereum-sepolia
+  RPC        provider atau endpoint publik`} />
+    </div>
+  </div>
+  <div>
+    <h3>Cek endpoint</h3>
+    <div class="code-block">
+      <div class="code-head"><span>Cast</span><button class="copy-btn" type="button" data-copy-target="cheat-2">Salin</button></div>
+      <Snippet id="cheat-2" lang="bash" code={`cast chain-id --rpc-url sepolia
+  cast block-number --rpc-url sepolia
+  cast balance 0xALAMAT --rpc-url sepolia --ether
+  cast code 0xALAMAT --rpc-url sepolia
+  cast nonce 0xALAMAT --rpc-url sepolia`} />
+    </div>
+  </div>
+  <div>
+    <h3>Deploy Foundry</h3>
+    <div class="code-block">
+      <div class="code-head"><span>Script</span><button class="copy-btn" type="button" data-copy-target="cheat-3">Salin</button></div>
+      <Snippet id="cheat-3" lang="bash" code={`forge script script/Deploy.s.sol:Deploy \\
+    --rpc-url sepolia -vvv
+
+  forge script script/Deploy.s.sol:Deploy \\
+    --rpc-url sepolia \\
+    --account deployer-dev \\
+    --broadcast \\
+    --verify`} />
+    </div>
+  </div>
+  <div>
+    <h3>Verifikasi</h3>
+    <div class="code-block">
+      <div class="code-head"><span>Etherscan dan Sourcify</span><button class="copy-btn" type="button" data-copy-target="cheat-4">Salin</button></div>
+      <Snippet id="cheat-4" lang="bash" code={`forge verify-contract 0xALAMAT \\
+    src/MiniVault.sol:MiniVault \\
+    --chain sepolia --watch \\
+    --etherscan-api-key "$ETHERSCAN_API_KEY"
+
+  forge verify-contract 0xALAMAT \\
+    src/MiniVault.sol:MiniVault \\
+    --chain sepolia --verifier sourcify --watch`} />
+    </div>
+  </div>
+  <div>
+    <h3>Gas</h3>
+    <div class="code-block">
+      <div class="code-head"><span>Rumus</span><button class="copy-btn" type="button" data-copy-target="cheat-5">Salin</button></div>
+      <Snippet id="cheat-5" lang="text" code={`maxFeePerGas = baseFee + priorityFee
+  biaya maksimum = gasLimit * maxFeePerGas
+  biaya efektif = gasUsed * effectiveGasPrice
+  refund = (gasLimit - gasUsed) * effectiveGasPrice
+
+  1 ETH = 10^18 wei
+  1 gwei = 10^9 wei`} />
+    </div>
+  </div>
+  <div>
+    <h3>Calldata</h3>
+    <div class="code-block">
+      <div class="code-head"><span>Cast</span><button class="copy-btn" type="button" data-copy-target="cheat-6">Salin</button></div>
+      <Snippet id="cheat-6" lang="bash" code={`cast calldata "deposit()"
+  cast calldata "withdraw(uint256)" 10000000000000000
+  cast calldata "balanceOf(address)" 0xALAMAT
+  cast 4byte 0xd0e30db0`} />
+    </div>
+  </div>
+  <div>
+    <h3>Error umum</h3>
+    <div class="code-block">
+      <div class="code-head"><span>Catatan</span><button class="copy-btn" type="button" data-copy-target="cheat-7">Salin</button></div>
+      <Snippet id="cheat-7" lang="text" code={`User rejected request        -> ditolak wallet, tanpa gas
+  insufficient funds           -> saldo kurang untuk nilai + gas
+  nonce too low                -> nonce sudah dipakai
+  replacement underpriced      -> fee pengganti terlalu rendah
+  execution reverted           -> kontrak menolak, gas tetap dibayar
+  429 Too Many Requests        -> kuota RPC
+  contract code size exceeds   -> runtime code terlalu besar
+  call revert exception        -> alamat, chain, atau ABI salah`} />
+    </div>
+  </div>
+  <div>
+    <h3>Frontend</h3>
+    <div class="code-block">
+      <div class="code-head"><span>Wagmi dan Viem</span><button class="copy-btn" type="button" data-copy-target="cheat-8">Salin</button></div>
+      <Snippet id="cheat-8" lang="ts" code={`createConfig({
+    chains: [sepolia],
+    connectors: [injected()],
+    transports: { [sepolia.id]: http(rpcUrl) },
+    ssr: true
+  });
+
+  useReadContract({ address, abi, functionName, args });
+  useWriteContract();
+  useWaitForTransactionReceipt({ hash });`} />
+    </div>
+  </div>
+</div>
+
+<div class="note">
+  <span class="note-label">Cara memakai cheatsheet</span>
+  <p>Jangan menyalin semua perintah sekaligus. Jalankan satu alur, baca outputnya, lalu perbaiki satu masalah pada satu waktu. Perintah yang tidak kamu pahami error-nya belum kamu kuasai.</p>
+</div>

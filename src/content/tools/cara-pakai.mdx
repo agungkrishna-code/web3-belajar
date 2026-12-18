@@ -1,0 +1,88 @@
+---
+order: 2
+title: "Cara pakai dan versi"
+group: "Orientasi"
+kind: "home-block"
+tracked: false
+---
+
+<h2>Alat bekerja paling baik saat kamu tahu apa yang tidak ia buktikan.</h2>
+
+<p class="block-lead">Foundry membuat kompilasi, test, dan deploy cepat. Remix menghapus hambatan instalasi. OpenZeppelin memberi komponen yang sudah diperiksa banyak orang. Tidak satu pun dari ketiganya menjamin kontrakmu aman.</p>
+
+<ul class="usage-list">
+  <li>
+    <h3>Foundry untuk proyek dan test</h3>
+    <p>Test ditulis dalam Solidity, jalan cepat, dan mendukung fuzz serta invariant. Cocok untuk proyek yang punya banyak file, CI, dan kebutuhan reproduksi bug.</p>
+  </li>
+  <li>
+    <h3>Remix untuk umpan balik cepat</h3>
+    <p>Nol instalasi, compiler dan VM di browser, debugger visual. Bagus untuk belajar alur dan mencoba potongan kode. Kurang cocok untuk proyek besar dan pipeline CI.</p>
+  </li>
+  <li>
+    <h3>OpenZeppelin untuk komponen standar</h3>
+    <p>ERC-20, ERC-721, access control, pausable, dan reentrancy guard yang sudah diaudit. Pakai sebagai dependency bertag, bukan salinan lepas dari internet.</p>
+  </li>
+</ul>
+
+<div class="table-wrap">
+  <table>
+    <caption>Alat yang dipakai di docs ini dan perannya. Hardhat tetap pilihan yang sah, tetapi tidak dibahas mendalam di sini.</caption>
+    <thead>
+      <tr><th scope="col">Alat</th><th scope="col">Peran</th><th scope="col">Yang harus kamu kuasai</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>forge</td><td>Compile, test, fuzz, invariant, script</td><td>Pola test, trace, dan arti kegagalan</td></tr>
+      <tr><td>anvil</td><td>Node lokal dengan akun uji</td><td>Chain id, state, dan fork</td></tr>
+      <tr><td>cast</td><td>Baca dan tulis ke chain dari terminal</td><td>Call, send, ABI, dan keystore</td></tr>
+      <tr><td>Remix</td><td>IDE browser dan debugger</td><td>Environment, deploy, dan step debug</td></tr>
+      <tr><td>OpenZeppelin</td><td>Library kontrak teraudit</td><td>Komposisi, hook, dan versi</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="file-tree">{"web3-belajar/src/\n|-- content/tools/      materi dan contoh kode\n|-- labs/tools.js       logika lab\n`-- quizzes/tools.json   bank soal\n\nproyek-latihan/          dibuat sendiri saat Bab 02, di luar folder docs\n|-- foundry.toml\n|-- remappings.txt\n|-- .env                 jangan di-commit\n|-- src/\n|   |-- Counter.sol\n|   `-- MiniVault.sol\n|-- test/\n|   |-- Counter.t.sol\n|   `-- MiniVault.invariant.t.sol\n|-- script/\n|   `-- DeployMiniVault.s.sol\n`-- lib/\n    |-- forge-std/\n    `-- openzeppelin-contracts/"}</div>
+
+### Setelah selesai, kamu bisa:
+
+<ul class="outcomes">
+  <li>Memasang Foundry dan menjelaskan peran forge, cast, anvil, dan chisel.</li>
+  <li>Membuat proyek, mengatur foundry.toml, dan membaca artifact hasil compile.</li>
+  <li>Membedakan error compiler, error test, dan error transaksi.</li>
+  <li>Menulis unit test yang menguji jalur sukses, jalur gagal, akses, event, dan batas nilai.</li>
+  <li>Memakai cheatcode untuk mengubah waktu, saldo, dan identitas pemanggil.</li>
+  <li>Menulis fuzz test dan membaca counterexample yang di-shrink.</li>
+  <li>Menulis invariant test dengan handler dan ghost variable.</li>
+  <li>Menjalankan node lokal, men-deploy lewat script, dan berinteraksi lewat cast.</li>
+  <li>Men-deploy ke testnet dan memverifikasi source code.</li>
+  <li>Membaca trace dan menemukan penyebab revert tanpa menebak.</li>
+  <li>Menentukan kapan test cukup, dan kapan butuh audit manusia.</li>
+  <li>Menolak klaim "100% coverage berarti aman".</li>
+</ul>
+
+<aside class="warn">
+  <span class="note-label">Sebelum mulai</span>
+  <p>Semua contoh memakai testnet atau node lokal. Jangan memakai private key yang menyimpan dana nyata di terminal, file `.env`, atau percakapan. Foundry tidak melindungimu dari perintah yang salah; ia hanya menjalankannya lebih cepat.</p>
+</aside>
+
+### Asumsi versi
+
+<div class="grid-3">
+  <div>
+    <h4>Foundry 1.x</h4>
+    <p>Perintah di docs ini mengikuti Foundry 1.x. Jalankan `forge --version` dan baca changelog saat memperbarui.</p>
+  </div>
+  <div>
+    <h4>Solidity 0.8.24+</h4>
+    <p>Contoh memakai `pragma solidity ^0.8.24`. Compiler dipilih otomatis dari pragma, atau dipin di foundry.toml.</p>
+  </div>
+  <div>
+    <h4>OpenZeppelin 5.x</h4>
+    <p>Contoh mengasumsikan seri 5.x. `Ownable` butuh alamat awal, dan hook token memakai `_update`.</p>
+  </div>
+</div>
+
+<aside class="note">
+  <span class="note-label">Windows</span>
+  <p>Foundryup resmi membutuhkan Git Bash atau WSL. PowerShell dan Command Prompt tidak didukung oleh installer. Untuk proyek latihan, hindari folder yang disinkronkan OneDrive dan path yang mengandung spasi; file watcher, symlink, dan git submodule lebih sering bermasalah di sana.</p>
+</aside>

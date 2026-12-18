@@ -1,0 +1,145 @@
+---
+order: 4
+title: "Nilai, tipe, dan kesamaan"
+label: "Nilai, tipe, kesamaan"
+group: "Bahasa JavaScript"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 02<span class="chapter-type">BAHASA</span></p>
+  <h2>Nilai punya tipe. Kesamaan punya aturan. Jangan menebak.</h2>
+  <p class="chapter-lead">JavaScript tidak meminta kamu menulis tipe, tetapi setiap nilai tetap punya tipe. Sebagian besar bug pemula berasal dari dua kebiasaan: memakai `==` dan menganggap semua angka bisa diperlakukan sama. Bab ini memasang aturan dasarnya.</p>
+  <ul class="goals">
+    <li>Menyebut tujuh primitive dan membedakannya dari object.</li>
+    <li>Memahami `typeof null`, `NaN`, dan nilai falsy.</li>
+    <li>Memilih `===` atau `Object.is` sesuai kebutuhan.</li>
+    <li>Memakai optional chaining dan nullish coalescing tanpa menelan error.</li>
+  </ul>
+</header>
+
+### Tujuh primitive, satu object
+
+Primitive disalin berdasarkan nilai. Object disalin berdasarkan referensi. Ini bukan detail akademis: kalau kamu mengirim object ke fungsi lalu mengubahnya, pemanggil ikut melihat perubahan. Kalau kamu mengirim string, pemanggil tidak terpengaruh.
+
+<div class="grid-2">
+  <div>
+    <h4>Primitive</h4>
+    <ul>
+      <li>`string`: teks, tidak bisa diubah di tempat.</li>
+      <li>`number`: floating point 64 bit.</li>
+      <li>`bigint`: integer presisi arbitrer.</li>
+      <li>`boolean`: `true` atau `false`.</li>
+      <li>`undefined`: belum diberi nilai.</li>
+      <li>`null`: sengaja kosong.</li>
+      <li>`symbol`: kunci unik, jarang dipakai di aplikasi biasa.</li>
+    </ul>
+  </div>
+  <div>
+    <h4>Object</h4>
+    <ul>
+      <li>Object literal, array, function, Date, Map, Set.</li>
+      <li>Disimpan di heap dan diakses lewat referensi.</li>
+      <li>Dua object dengan isi sama tetap tidak `===`.</li>
+      <li>Gunakan `structuredClone` untuk salinan dalam yang aman.</li>
+      <li>Gunakan spread untuk salinan dangkal.</li>
+    </ul>
+  </div>
+</div>
+
+### Tabel yang menyelamatkan waktu
+
+<div class="table-wrap">
+  <table>
+    <caption>Perilaku yang sering ditanya dan sering salah dijawab.</caption>
+    <thead>
+      <tr><th scope="col">Ekspresi</th><th scope="col">Hasil</th><th scope="col">Kenapa</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`typeof "abc"`</td><td>`"string"`</td><td>Tipe primitive.</td></tr>
+      <tr><td>`typeof null`</td><td>`"object"`</td><td>Bug historis, dipertahankan untuk kompatibilitas.</td></tr>
+      <tr><td>`typeof []`</td><td>`"object"`</td><td>Array adalah object. Pakai `Array.isArray`.</td></tr>
+      <tr><td>`typeof undefined`</td><td>`"undefined"`</td><td>Variabel yang belum diberi nilai.</td></tr>
+      <tr><td>`typeof 10n`</td><td>`"bigint"`</td><td>BigInt adalah primitive terpisah.</td></tr>
+      <tr><td>`NaN === NaN`</td><td>`false`</td><td>NaN tidak sama dengan dirinya sendiri. Pakai `Number.isNaN`.</td></tr>
+      <tr><td>`0 == false`</td><td>`true`</td><td>Koersi. Hindari `==`.</td></tr>
+      <tr><td>`0 === false`</td><td>`false`</td><td>Tipe berbeda.</td></tr>
+      <tr><td>`Object.is(NaN, NaN)`</td><td>`true`</td><td>Kesamaan yang membedakan `+0` dan `-0`.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="lab" id="lab-tipe">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 01</p>
+    <h3>Tebak hasil, lalu periksa alasan.</h3>
+    <p>Pilih jawaban yang benar untuk setiap ekspresi. Lab ini tidak menilai kecepatan, tetapi menilai apakah kamu tahu aturan di balik hasilnya.</p>
+  </div>
+  <div class="lab-body">
+    <div class="check-list" id="type-check-list">
+      <div class="check-row" data-answer="object">
+        <p>`typeof null` menghasilkan?</p>
+        <select aria-label="Hasil typeof null"> <option value="">Pilih</option> <option value="null">"null"</option> <option value="object">"object"</option> <option value="undefined">"undefined"</option> </select>
+        <p class="why" hidden="">Bug historis. Untuk memeriksa null, gunakan `value === null`, bukan typeof.</p>
+      </div>
+      <div class="check-row" data-answer="false">
+        <p>`0.1 + 0.2 === 0.3` menghasilkan?</p>
+        <select aria-label="Hasil 0.1 + 0.2"> <option value="">Pilih</option> <option value="true">true</option> <option value="false">false</option> </select>
+        <p class="why" hidden="">Hasilnya 0.30000000000000004. Floating point biner tidak bisa menyimpan 0.3 secara tepat. BigInt dipakai untuk nilai integer, bukan pecahan.</p>
+      </div>
+      <div class="check-row" data-answer="false">
+        <p>`"5" === 5` menghasilkan?</p>
+        <select aria-label="Hasil perbandingan string dan angka"> <option value="">Pilih</option> <option value="true">true</option> <option value="false">false</option> </select>
+        <p class="why" hidden="">`===` membandingkan tipe dan nilai. String dan number berbeda tipe. `"5" == 5` bernilai true karena koersi, dan itulah yang sebaiknya dihindari.</p>
+      </div>
+      <div class="check-row" data-answer="false">
+        <p>`[] === []` menghasilkan?</p>
+        <select aria-label="Hasil perbandingan dua array"> <option value="">Pilih</option> <option value="true">true</option> <option value="false">false</option> </select>
+        <p class="why" hidden="">Dua literal array adalah dua object berbeda. Perbandingan memeriksa referensi, bukan isi. Untuk membandingkan isi, bandingkan elemennya atau pakai fungsi pembanding.</p>
+      </div>
+    </div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="type-check" type="button">Periksa jawaban</button> <button class="btn btn-quiet" id="type-reset" type="button">Ulangi</button> </div>
+    <p class="status" id="type-status" role="status" aria-live="polite">Belum ada jawaban yang diperiksa.</p>
+  </div>
+</div>
+
+### Optional chaining dan nullish coalescing
+
+`user.address?.city` berhenti dan menghasilkan `undefined` kalau `address` bernilai `null` atau `undefined`. Ia tidak menyelamatkan kamu dari bentuk data yang salah: kalau `address` ternyata string, akses properti tetap menghasilkan `undefined` atau perilaku aneh. Optional chaining mengurangi error null, bukan menggantikan validasi.
+
+<div class="code-block">
+  <div class="code-head"><span>optional.js</span><button class="copy-btn" type="button" data-copy-target="code-02-optional">Salin</button></div>
+  <Snippet id="code-02-optional" lang="js" code={`const user = {
+    name: "Rani",
+    address: null,
+    balanceWei: 0n
+  };
+
+  user.address?.city;              // undefined, tidak melempar error
+  user.address.city;               // TypeError
+
+  user.balanceWei ?? 0n;           // 0n, karena 0n bukan null/undefined
+  user.missing ?? 10n;             // 10n
+  user.missing || 10n;             // 10n, tetapi juga mengganti 0 atau ""
+
+  // Jangan menelan kesalahan bentuk data.
+  const city = typeof user.address === "object" && user.address !== null
+    ? user.address.city
+    : "tidak diketahui";`} />
+</div>
+
+<aside class="warn">
+  <span class="note-label">Jangan pakai == untuk menebak</span>
+  <p>`==` melakukan koersi yang sulit dibaca. Satu-satunya pengecualian yang umum adalah `value == null` untuk menangkap `null` dan `undefined` sekaligus, tetapi menulis `value === null || value === undefined` lebih jelas. Pilih kejelasan.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Ubah fungsi berikut agar tidak memakai `==` dan tetap menangani `null`: `if (value == null) return 0;`</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>`if (value === null || value === undefined) return 0;`. Alternatif yang eksplisit untuk API adalah memeriksa tipe dengan `typeof value !== "number"` lalu memvalidasi `Number.isFinite`, karena data dari jaringan tidak dijamin berupa number.</p>
+  </details>
+</div>

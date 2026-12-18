@@ -1,0 +1,115 @@
+---
+order: 4
+title: "Memasang Foundry"
+group: "Fondasi"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 02<span class="chapter-type">PRAKTIK</span></p>
+  <h2>Pasang sekali, verifikasi dua kali.</h2>
+  <p class="chapter-lead">Foundry dipasang lewat foundryup. Di Windows ada satu jebakan besar: installer resmi membutuhkan Git Bash atau WSL, bukan PowerShell. Sisanya adalah PATH dan kebiasaan memeriksa versi.</p>
+  <ul class="goals">
+    <li>Memasang foundryup dan binary Foundry.</li>
+    <li>Memeriksa forge, cast, anvil, dan chisel.</li>
+    <li>Membuat proyek pertama dan menjalankan test bawaan.</li>
+    <li>Mengenali masalah instalasi yang umum di Windows.</li>
+  </ul>
+</header>
+
+### Satu installer, empat binary
+
+Di macOS dan Linux, buka terminal biasa. Di Windows, buka <strong>Git Bash</strong> yang terpasang bersama Git for Windows, atau gunakan WSL. Jangan mencampur perintah Git Bash dengan PowerShell di tengah alur.
+
+<div class="code-block">
+  <div class="code-head"><span>macOS / Linux / WSL</span><button class="copy-btn" type="button" data-copy-target="code-02-install">Salin</button></div>
+  <Snippet id="code-02-install" lang="bash" code={`# pasang foundryup
+  curl -L https://foundry.paradigm.xyz | bash
+
+  # muat ulang shell, atau tutup dan buka terminal baru
+  source ~/.bashrc
+
+  # pasang binary stabil
+  foundryup`} />
+</div>
+
+<div class="code-block">
+  <div class="code-head"><span>Windows Git Bash</span><button class="copy-btn" type="button" data-copy-target="code-02-win">Salin</button></div>
+  <Snippet id="code-02-win" lang="bash" code={`# jalankan dari Git Bash, bukan PowerShell
+  curl -L https://foundry.paradigm.xyz | bash
+
+  # tutup terminal, buka Git Bash baru, lalu
+  foundryup
+
+  # kalau perintah tidak ditemukan, cek PATH
+  echo $PATH
+  ls ~/.foundry/bin`} />
+</div>
+
+`foundryup` mengunduh versi stabil terbaru dan menaruh binary di `~/.foundry/bin`. Perintah yang sama dipakai untuk memperbarui. Untuk memakai versi tertentu, misalnya saat mereproduksi bug lama, jalankan `foundryup --install 1.0.0` atau nightly. Jangan mencampur versi antar anggota tim tanpa mencatatnya.
+
+### Verifikasi sebelum menulis kode
+
+Jalankan empat perintah ini. Kalau salah satunya gagal, perbaiki sekarang sebelum menyalahkan compiler.
+
+<div class="term">
+  <div class="term-head"><span>Terminal</span><span>cek instalasi</span></div>
+  <pre>{"$ forge --version\nforge 1.x.x\n$ cast --version\ncast 1.x.x\n$ anvil --version\nanvil 1.x.x\n$ chisel --version\nchisel 1.x.x"}</pre>
+</div>
+
+Versi persis tidak penting selama semuanya dari instalasi yang sama. Yang penting: `forge` bisa memanggil compiler, dan `anvil` bisa membuka port lokal. Coba juga `forge --help` untuk melihat subperintah yang tersedia di versimu.
+
+### Proyek pertama
+
+Buat folder proyek di luar folder docs dan, untuk Windows, di luar folder yang disinkronkan OneDrive. Path dengan spasi dan sinkronisasi file bisa membuat git submodule serta file watcher berperilaku aneh.
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-02-init">Salin</button></div>
+  <Snippet id="code-02-init" lang="bash" code={`mkdir -p ~/dev/proyek-latihan
+  cd ~/dev/proyek-latihan
+
+  forge init
+  forge build
+  forge test`} />
+</div>
+
+`forge init` membuat `src/`, `test/`, `script/`, `lib/forge-std`, dan `foundry.toml`. Test bawaan seharusnya lulus. Kalau folder sudah berisi file, gunakan folder kosong atau tambahkan `--force` hanya setelah kamu yakin tidak ada file penting yang tertimpa. Untuk proyek yang sudah punya repository Git, `--no-git` mencegah Foundry membuat repository baru.
+
+### Masalah instalasi yang sering muncul
+
+<div class="table-wrap">
+  <table>
+    <caption>Gejala, penyebab, dan tindakan. Baca pesan error sampai baris terakhir sebelum mengubah konfigurasi.</caption>
+    <thead>
+      <tr><th scope="col">Gejala</th><th scope="col">Penyebab umum</th><th scope="col">Tindakan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`forge: command not found`</td><td>PATH belum dimuat di shell baru</td><td>Tutup terminal, buka lagi, atau tambahkan `~/.foundry/bin` ke PATH.</td></tr>
+      <tr><td>Installer gagal di PowerShell</td><td>Foundryup resmi membutuhkan Git Bash atau WSL</td><td>Buka Git Bash atau WSL, ulangi dari awal.</td></tr>
+      <tr><td>Compiler gagal diunduh</td><td>Tidak ada akses jaringan ke server compiler</td><td>Cek proxy/firewall, atau gunakan `forge build --offline` bila compiler sudah ada di cache.</td></tr>
+      <tr><td>`git` tidak dikenal</td><td>Git belum terpasang</td><td>Pasang Git dan pastikan `git --version` berhasil sebelum `forge init`.</td></tr>
+      <tr><td>Proyek aneh setelah sinkronisasi</td><td>OneDrive mengunci atau memindahkan file</td><td>Pindahkan proyek ke folder lokal seperti `C:\dev`.</td></tr>
+      <tr><td>`forge init` menolak folder</td><td>Folder tidak kosong</td><td>Buat folder baru, atau pahami risiko `--force` sebelum memakainya.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<aside class="warn">
+  <span class="note-label">Keamanan PATH</span>
+  <p>Jangan menambahkan folder unduhan acak ke PATH dan jangan menjalankan installer dari URL yang tidak kamu percaya. Foundry memverifikasi hash rilis, tetapi installer tetap kode yang berjalan di mesinmu. Baca perintah sebelum menekan Enter.</p>
+</aside>
+
+<aside class="note">
+  <span class="note-label">Inti bab</span>
+  <p>Instalasi yang benar adalah instalasi yang bisa kamu verifikasi. Empat perintah versi, satu proyek kosong, dan satu test bawaan yang lulus sudah cukup untuk memulai. Jangan lanjut sebelum `forge test` berhasil.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Pasang Foundry, buat proyek `proyek-latihan`, lalu jalankan `forge test -vvv`. Tempel nama test yang lulus dan jelaskan satu baris output trace yang kamu tidak pahami.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Jawaban berbeda tiap versi. Yang penting kamu bisa menunjukkan nama test, status lulus, dan setidaknya satu baris call atau gas. Jika trace kosong, naikkan verbosity dan pastikan test benar-benar dijalankan.</p>
+  </details>
+</div>

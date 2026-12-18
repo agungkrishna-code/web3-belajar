@@ -1,0 +1,115 @@
+---
+order: 4
+title: "Menyiapkan proyek"
+group: "Fondasi frontend"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 02<span class="chapter-type">PRAKTIK</span></p>
+  <h2>Mulai dari proyek kosong yang bisa dijalankan.</h2>
+  <p class="chapter-lead">Sebelum berurusan dengan wallet, pastikan proyek Next.js, TypeScript, dan query client berjalan. Error konfigurasi lebih mudah ditemukan saat belum ada transaksi yang terlibat.</p>
+  <ul class="goals">
+    <li>Membuat proyek Next.js App Router dengan TypeScript.</li>
+    <li>Memasang Wagmi, Viem, dan TanStack Query pada versi yang kompatibel.</li>
+    <li>Memahami arti prefix `NEXT_PUBLIC_` dan kapan nilai itu terlihat di browser.</li>
+    <li>Menjalankan dev server dan memeriksa bahwa halaman merender tanpa error.</li>
+  </ul>
+</header>
+
+### Membuat proyek
+
+Jalankan `create-next-app` dari folder kerja, bukan di dalam folder docs ini. Pilih TypeScript, App Router, dan ESLint. Tailwind opsional; docs ini tidak bergantung padanya. Jika kamu memakai folder `src/`, sesuaikan path import di contoh.
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-02-init">Salin</button></div>
+  <Snippet id="code-02-init" lang="bash" code={`npx create-next-app@latest jembatan-dapp
+  # TypeScript: Yes
+  # ESLint: Yes
+  # Tailwind CSS: pilihanmu
+  # src/ directory: No
+  # App Router: Yes
+  # Turbopack: pilihanmu
+  # import alias: @/*
+
+  cd jembatan-dapp
+  npm install wagmi viem @tanstack/react-query
+  npm run dev`} />
+</div>
+
+Buka `http://localhost:3000`. Kalau halaman default muncul tanpa error di terminal, fondasi proyek sudah siap. Jangan lanjut sebelum langkah ini bersih; menambahkan wallet ke proyek yang sudah error membuat dua masalah bercampur.
+
+### Membaca package.json
+
+Wagmi membutuhkan React dan Viem. TanStack Query dibutuhkan Wagmi untuk cache dan refetch. Versi mayor harus saling cocok. Jika kamu memakai Wagmi 2, jangan memasang Viem 1 atau React Query 4. Periksa peer dependency dan changelog saat memperbarui.
+
+<div class="code-block">
+  <div class="code-head"><span>package.json (bagian penting)</span><button class="copy-btn" type="button" data-copy-target="code-02-package">Salin</button></div>
+  <Snippet id="code-02-package" lang="json" code={`{
+    "scripts": {
+      "dev": "next dev",
+      "build": "next build",
+      "start": "next start",
+      "lint": "next lint"
+    },
+    "dependencies": {
+      "@tanstack/react-query": "^5",
+      "next": "^15",
+      "react": "^19",
+      "react-dom": "^19",
+      "viem": "^2",
+      "wagmi": "^2"
+    }
+  }`} />
+</div>
+
+Angka versi di contoh adalah rentang, bukan janji. Setelah instalasi, buka `package-lock.json` atau jalankan `npm ls wagmi viem @tanstack/react-query` untuk melihat versi yang benar-benar terpasang.
+
+### TypeScript dan BigInt
+
+Nilai uint256 di Viem dikembalikan sebagai `bigint`, bukan `number`. JavaScript modern mendukung BigInt, tetapi target TypeScript yang terlalu lama bisa menolak literal `0n`. Pastikan `tsconfig.json` memakai target ES2020 atau lebih baru.
+
+<div class="code-block">
+  <div class="code-head"><span>tsconfig.json</span><button class="copy-btn" type="button" data-copy-target="code-02-tsconfig">Salin</button></div>
+  <Snippet id="code-02-tsconfig" lang="json" code={`{
+    "compilerOptions": {
+      "target": "ES2020",
+      "lib": ["dom", "dom.iterable", "esnext"],
+      "strict": true,
+      "module": "esnext",
+      "moduleResolution": "bundler",
+      "jsx": "preserve",
+      "plugins": [{ "name": "next" }],
+      "paths": { "@/*": ["./*"] }
+    }
+  }`} />
+</div>
+
+### Environment variable yang aman
+
+Next.js hanya mengekspos variable berprefix `NEXT_PUBLIC_` ke browser. Alamat kontrak dan chain id aman untuk publik. API key RPC yang dibatasi kuota sebaiknya tidak memakai prefix itu; taruh di server dan sediakan route proxy, atau pakai endpoint publik yang memang untuk klien.
+
+<div class="code-block">
+  <div class="code-head"><span>.env.local</span><button class="copy-btn" type="button" data-copy-target="code-02-env">Salin</button></div>
+  <Snippet id="code-02-env" lang="bash" code={`# Alamat publik, aman terlihat di browser
+  NEXT_PUBLIC_VAULT_ADDRESS=0x0000000000000000000000000000000000000000
+  NEXT_PUBLIC_CHAIN_ID=11155111
+
+  # Jangan beri prefix NEXT_PUBLIC_ pada secret
+  # RPC_API_KEY=...
+  # SIGNER_PRIVATE_KEY=...`} />
+</div>
+
+<aside class="warn">
+  <span class="note-label">Jangan commit .env.local</span>
+  <p>File `.env.local` biasanya sudah masuk `.gitignore`. Periksa lagi. Private key yang pernah masuk riwayat git harus dianggap bocor, walau kamu menghapus filenya kemudian. Buat akun baru dan pindahkan dana.</p>
+</aside>
+
+### Struktur awal yang disarankan
+
+Buat empat folder sebelum menulis fitur: `lib/` untuk konfigurasi, `components/` untuk UI, `app/` untuk route, dan `contracts/` untuk ABI serta alamat. Struktur ini mencegah satu file berisi config, hook, dan markup sekaligus.
+
+<div class="file-tree">{"jembatan-dapp/\n|-- app/\n|   |-- layout.tsx\n|   |-- page.tsx\n|   `-- providers.tsx\n|-- components/\n|   `-- connect-button.tsx\n|-- contracts/\n|   |-- mini-vault.abi.ts\n|   `-- addresses.ts\n|-- lib/\n|   `-- wagmi.ts\n`-- public/"}</div>
+
+Belum ada yang bisa diklik. Itu normal. Bab berikutnya memasang provider dan config, lalu komponen pertama yang memakai hook.

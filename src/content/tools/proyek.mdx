@@ -1,0 +1,131 @@
+---
+order: 5
+title: "Anatomi proyek"
+group: "Fondasi"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 03<span class="chapter-type">FONDASI</span></p>
+  <h2>Struktur proyek adalah dokumentasi pertama.</h2>
+  <p class="chapter-lead">Sebelum membaca satu baris test, orang lain melihat susunan folder dan foundry.toml. Struktur yang jelas memisahkan kode produksi, test, script deploy, dan dependency.</p>
+  <ul class="goals">
+    <li>Membaca peran src, test, script, lib, out, dan cache.</li>
+    <li>Menulis foundry.toml yang eksplisit tanpa menyalin semua opsi.</li>
+    <li>Memakai profil untuk pengembangan dan CI.</li>
+    <li>Menjaga secret dan dependency tetap terkendali.</li>
+  </ul>
+</header>
+
+### Peta folder
+
+<div class="file-tree">{"proyek-latihan/\n|-- foundry.toml           konfigurasi proyek\n|-- remappings.txt         opsional, memetakan import\n|-- .env                   secret lokal, jangan di-commit\n|-- src/\n|   |-- Counter.sol        kode produksi\n|   `-- MiniVault.sol\n|-- test/\n|   |-- Counter.t.sol      unit test\n|   |-- Counter.fuzz.t.sol fuzz test, pemisahan opsional\n|   `-- MiniVault.invariant.t.sol\n|-- script/\n|   `-- Deploy.s.sol       script deploy dan interaksi\n|-- lib/\n|   |-- forge-std/         library test dan cheatcode\n|   `-- openzeppelin-contracts/\n|-- out/                   artifact build, biasanya di-ignore\n|-- cache/                 cache compiler, biasanya di-ignore\n|-- broadcast/             catatan transaksi broadcast, sering di-commit\n`-- .gas-snapshot          snapshot gas, di-commit bila dipakai"}</div>
+
+`src/` berisi kode yang akan dikirim ke chain. `test/` berisi kontrak test yang tidak pernah di-deploy ke produksi. `script/` berisi kontrak script yang menyusun transaksi. `lib/` berisi dependency, biasanya sebagai git submodule. Folder `out/` dan `cache/` bisa dibuat ulang, jadi jangan bergantung padanya sebagai satu-satunya salinan.
+
+### foundry.toml yang bisa dibaca
+
+Konfigurasi minimal lebih baik daripada konfigurasi yang tidak dipahami. Mulai dari path, versi compiler, optimizer, dan pengaturan test. Tambahkan opsi lain saat ada alasan.
+
+<div class="code-block">
+  <div class="code-head"><span>foundry.toml</span><button class="copy-btn" type="button" data-copy-target="code-03-toml">Salin</button></div>
+  <Snippet id="code-03-toml" lang="toml" code={`[profile.default]
+  src = "src"
+  test = "test"
+  script = "script"
+  out = "out"
+  libs = ["lib"]
+  solc = "0.8.24"
+  optimizer = true
+  optimizer_runs = 200
+  evm_version = "cancun"
+  fs_permissions = [{ access = "read", path = "./" }]
+
+  [fuzz]
+  runs = 1000
+  max_test_rejects = 65536
+  seed = "0x1234"
+
+  [invariant]
+  runs = 256
+  depth = 50
+  fail_on_revert = false
+
+  [rpc_endpoints]
+  sepolia = "\${SEPOLIA_RPC_URL}"
+  localhost = "http://127.0.0.1:8545"
+
+  [profile.ci.fuzz]
+  runs = 10000
+
+  [profile.ci.invariant]
+  runs = 1000
+  depth = 100`} />
+</div>
+
+Bagian `[profile.default]` dipakai setiap kali kamu menjalankan forge. `[fuzz]` dan `[invariant]` mengatur kampanye test. `[rpc_endpoints]` memberi nama pada RPC agar perintah tidak penuh URL panjang. Bagian `[profile.ci.*]` hanya aktif bila kamu menjalankan `FOUNDRY_PROFILE=ci`.
+
+<div class="table-wrap">
+  <table>
+    <caption>Opsi yang sering disalahpahami.</caption>
+    <thead>
+      <tr><th scope="col">Opsi</th><th scope="col">Arti</th><th scope="col">Kapan diubah</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`solc`</td><td>Versi compiler yang dipin</td><td>Saat butuh reproduksibilitas atau compiler tertentu.</td></tr>
+      <tr><td>`optimizer_runs`</td><td>Prioritas ukuran versus biaya eksekusi</td><td>Saat deploy mahal atau fungsi sering dipanggil.</td></tr>
+      <tr><td>`via_ir`</td><td>Pipeline IR, kadang membantu stack too deep</td><td>Setelah mencoba refactor, bukan sebagai default buta.</td></tr>
+      <tr><td>`evm_version`</td><td>Fitur opcode yang boleh dipakai</td><td>Saat menargetkan chain yang belum mendukung hardfork baru.</td></tr>
+      <tr><td>`fs_permissions`</td><td>Izin baca/tulis file untuk cheatcode</td><td>Hanya untuk script yang memang membaca file.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Profil, secret, dan dependency
+
+Profil memungkinkan satu proyek punya pengaturan berbeda untuk lokal dan CI. Jangan menaikkan jumlah fuzz run di profil default jika test menjadi lambat; letakkan kampanye berat di profil CI. Untuk secret, simpan di `.env` yang di-ignore, atau lebih baik di keystore dan environment milik CI. Jangan pernah menulis private key di foundry.toml.
+
+Dependency Foundry biasanya berupa git submodule. Pin versi saat memasang, catat di README, dan periksa `forge remappings` setelah menambah library. Jalankan `forge tree` untuk melihat siapa mengimpor apa.
+
+<div class="lab" id="lab-config">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 02</p>
+    <h3>Susun foundry.toml, lihat akibatnya.</h3>
+    <p>Ubah pengaturan di kiri dan baca konfigurasi yang dihasilkan. Ini bukan validasi penuh, tetapi membantumu melihat hubungan antara pilihan dan perilaku test.</p>
+  </div>
+  <div class="lab-body">
+    <div class="config-grid">
+      <div>
+        <div class="field"> <label for="cfg-solc">Versi compiler</label> <select id="cfg-solc"> <option value="0.8.24">0.8.24</option> <option value="0.8.26">0.8.26</option> <option value="0.8.28">0.8.28</option> </select> </div>
+        <div class="field"> <label for="cfg-runs">Fuzz runs: <span id="cfg-runs-val">1000</span></label> <input id="cfg-runs" type="range" min="100" max="5000" step="100" value="1000" /> </div>
+        <div class="field"> <label for="cfg-depth">Invariant depth: <span id="cfg-depth-val">50</span></label> <input id="cfg-depth" type="range" min="10" max="200" step="10" value="50" /> </div>
+        <label class="check-row" for="cfg-opt"> <input id="cfg-opt" type="checkbox" checked="" /> <span><strong>Optimizer</strong><small>Menekan biaya eksekusi dengan kode yang lebih besar.</small></span> </label>
+        <label class="check-row" for="cfg-viair"> <input id="cfg-viair" type="checkbox" /> <span><strong>via&#95;ir</strong><small>Pipeline IR. Coba setelah refactor, bukan sebagai default.</small></span> </label>
+      </div>
+      <div>
+        <div class="code-block">
+          <div class="code-head"><span>Hasil</span><button class="copy-btn" type="button" data-copy-target="cfg-out">Salin</button></div>
+          <pre class="config-preview" id="cfg-out" aria-live="polite">{""}</pre>
+        </div>
+      </div>
+    </div>
+    <p class="status" id="cfg-status" role="status" aria-live="polite">Konfigurasi awal: 1000 fuzz runs, depth 50.</p>
+    <p class="lab-note">Menambah runs memperbesar peluang menemukan bug, tetapi juga waktu CI. Depth menentukan berapa panggilan dalam satu urutan invariant. Keduanya bukan angka keramat; sesuaikan dengan risiko dan waktu yang tersedia.</p>
+  </div>
+</div>
+
+<aside class="note">
+  <span class="note-label">Inti bab</span>
+  <p>Folder memisahkan kode, test, script, dan dependency. foundry.toml mengatur compiler, test, dan jaringan. Profil membuat eksperimen lokal tidak memperlambat CI. Secret tidak pernah masuk repository.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Tambahkan profil `ci` yang memakai 10.000 fuzz runs dan 1.000 invariant runs. Lalu jalankan `forge config` dengan dan tanpa `FOUNDRY_PROFILE=ci`. Apakah nilainya berubah?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Ya. Profil dipilih dari environment. Perhatikan bahwa profil `ci` mewarisi nilai default lalu menimpa bagian yang kamu tulis. Kalau nilai tidak berubah, periksa nama profil dan sintaks TOML.</p>
+  </details>
+</div>

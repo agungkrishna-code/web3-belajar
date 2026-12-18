@@ -1,0 +1,79 @@
+---
+order: 12
+title: "Layer 1 dan Layer 2"
+group: "Fondasi"
+labs: 1
+---
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 10</p>
+  <h2>Layer 1 dan Layer 2.</h2>
+  <p class="chapter-lead">Layer 1 menyediakan keamanan. Layer 2 mengerjakan transaksi lebih murah, lalu menyerahkan bukti dan datanya ke Layer 1.</p>
+  <ul class="goals">
+    <li>Menjelaskan masalah scaling tanpa menyederhanakan trilemma secara berlebihan.</li>
+    <li>Membedakan rollup, sidechain, dan chain mandiri.</li>
+    <li>Memahami kenapa rollup bisa lebih murah.</li>
+    <li>Menyebut risiko bridge, sequencer, dan masa tunggu penarikan.</li>
+  </ul>
+</header>
+
+### Masalah scaling
+
+Layer 1 adalah rantai dasar tempat keamanan dan konsensus terjadi. Setiap blok punya ruang terbatas. Kalau batas gas dinaikkan terus, node harus menyimpan dan memproses lebih banyak data, sehingga biaya menjalankan node naik dan desentralisasi bisa tergerus.
+
+Trilemma skalabilitas mengatakan bahwa keamanan, desentralisasi, dan skalabilitas sulit dimaksimalkan bersamaan. Ini bukan hukum fisika, tetapi berguna untuk membaca trade-off. Banyak desain mencoba memindahkan eksekusi ke luar L1 tanpa memindahkan kepercayaan sepenuhnya.
+
+### Rollup, bukan sekadar chain cepat
+
+<strong>Rollup</strong> mengeksekusi transaksi di luar L1, lalu mengirim data dan komitmen hasilnya ke L1. Keamanan eksekusi tetap bisa diperiksa dari L1. Ada dua keluarga besar:
+
+<ul>
+  <li><strong>Optimistic rollup:</strong> menganggap hasil eksekusi benar selama ada periode tantangan. Kalau ada yang menemukan kesalahan, fraud proof diajukan. Penarikan ke L1 biasanya menunggu periode tantangan.</li>
+  <li><strong>ZK rollup:</strong> mengirim validity proof yang membuktikan hasil eksekusi benar. Verifikasi di L1 mahal, tetapi bukti bisa membuat finality lebih cepat. Biaya prover dan kompleksitas teknis menjadi trade-off.</li>
+</ul>
+
+<strong>Sidechain</strong> punya konsensus sendiri dan tidak mewarisi keamanan L1 secara langsung. Ia bisa lebih murah dan fleksibel, tetapi kamu harus mempercayai set validator dan bridge-nya. Jangan menyebut semua chain cepat sebagai Layer 2.
+
+### Kenapa lebih murah
+
+Biaya L1 dibagi ke banyak transaksi. Seratus transaksi yang dikompres menjadi satu batch hanya membayar satu kali data dan satu kali komitmen di L1. Sejak EIP-4844, rollup juga bisa memakai blob untuk data yang lebih murah dibanding calldata.
+
+Namun tidak gratis. Pengguna tetap membayar eksekusi di L2, biaya data L1, dan margin operator. Kalau L1 sedang mahal, biaya L2 ikut naik meskipun tidak sebesar transaksi L1 langsung.
+
+<div class="lab" id="lab-l2">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 09</p>
+    <h3>Banyak transaksi, satu batch</h3>
+    <p>Geser jumlah transaksi dan lihat bagaimana mereka dikelompokkan sebelum dikirim ke L1. Ini visualisasi konsep, bukan perhitungan biaya nyata.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field"> <label for="l2-count">Jumlah transaksi di L2: <output id="l2-count-out" for="l2-count">1.000</output></label> <input id="l2-count" type="range" min="100" max="5000" step="100" value="1000" /> <span class="hint">Satu batch di contoh ini berisi maksimum 1.000 transaksi.</span> </div>
+    <div class="l2-visual" id="l2-visual" aria-hidden="true"></div>
+    <p class="readout" id="l2-output" aria-live="polite"></p>
+    <p class="status" id="l2-status"></p>
+  </div>
+</div>
+
+### Risiko yang sering diabaikan
+
+<ul>
+  <li><strong>Bridge:</strong> kontrak jembatan memegang aset dan menjadi target serangan. Riwayat kerugian bridge cukup panjang. Pakai jembatan resmi dan jumlah kecil saat mencoba.</li>
+  <li><strong>Sequencer:</strong> banyak rollup masih memakai sequencer terpusat untuk mengurutkan transaksi. Kalau sequencer mati atau menyensor, pengalaman pengguna terganggu.</li>
+  <li><strong>Admin key:</strong> upgrade kontrak bisa mengubah aturan. Periksa siapa yang memegang kunci dan berapa banyak pihak yang diperlukan.</li>
+  <li><strong>Masa tunggu penarikan:</strong> menarik aset dari optimistic rollup ke L1 bisa memakan waktu. Jangan menjanjikan likuiditas instan tanpa memahami mekanismenya.</li>
+  <li><strong>Fragmentasi likuiditas:</strong> aset yang sama di banyak chain membuat pengalaman dan harga berbeda. Jembatan menambah lapisan risiko.</li>
+</ul>
+
+<aside class="note">
+  <span class="note-label">Cara membaca klaim L2</span>
+  <p>Tanyakan: di mana data disimpan, siapa yang bisa menghentikan sequencer, bagaimana bukti kesalahan dibuat, berapa lama penarikan, dan apakah state bisa dipulihkan kalau operator hilang. "Layer 2" adalah kategori, bukan sertifikat keamanan.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Sebuah chain mengaku Layer 2 karena transaksinya murah, tetapi memiliki validator sendiri dan tidak mengirim bukti ke Ethereum. Apa pertanyaan yang perlu kamu ajukan?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Tanyakan apakah chain itu benar-benar mewarisi keamanan Ethereum atau hanya memakai jembatan. Kalau ia punya konsensus dan set validator sendiri, itu lebih tepat disebut sidechain atau chain mandiri. Murah bukan bukti Layer 2. Periksa mekanisme bukti, data availability, dan asumsi kepercayaan pada operator.</p>
+  </details>
+</div>

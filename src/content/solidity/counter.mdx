@@ -1,0 +1,153 @@
+---
+order: 13
+title: "Proyek: Counter"
+label: "Counter"
+group: "Lima proyek"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 11<span class="chapter-type">PROYEK</span></p>
+  <h2>Proyek 1: Counter.</h2>
+  <p class="chapter-lead">Counter terlihat sepele, tetapi ia memuat hampir semua pertanyaan desain: siapa yang boleh mengubah, bagaimana perubahan dicatat, dan bagaimana cara mengujinya.</p>
+  <ul class="goals">
+    <li>Menulis kontrak state minimal dengan event dan akses.</li>
+    <li>Membedakan increment publik dan operasi khusus owner.</li>
+    <li>Menguji jalur berhasil dan jalur revert.</li>
+    <li>Memperluas kontrak tanpa merusak invariant.</li>
+  </ul>
+</header>
+
+<h3>Spesifikasi</h3>
+
+<ul>
+  <li>Semua orang boleh menambah hitungan satu per satu.</li>
+  <li>Hanya owner yang boleh mengurangi dan mereset.</li>
+  <li>Hitungan tidak boleh di bawah nol.</li>
+  <li>Setiap perubahan memancarkan event dengan nilai baru dan pengubahnya.</li>
+  <li>Owner ditetapkan saat deploy dan tidak bisa diganti.</li>
+</ul>
+
+<div class="code-block">
+  <div class="code-head"><span>src/Counter.sol</span><button class="copy-btn" type="button" data-copy-target="code-11a">Salin</button></div>
+  <Snippet id="code-11a" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  contract Counter {
+      uint256 public count;
+      address public immutable owner;
+
+      event CountChanged(uint256 indexed newCount, address indexed by);
+      error NotOwner(address caller);
+      error AlreadyZero();
+
+      constructor() {
+          owner = msg.sender;
+      }
+
+      modifier onlyOwner() {
+          if (msg.sender != owner) revert NotOwner(msg.sender);
+          _;
+      }
+
+      function increment() external {
+          count += 1;
+          emit CountChanged(count, msg.sender);
+      }
+
+      function decrement() external onlyOwner {
+          if (count == 0) revert AlreadyZero();
+          count -= 1;
+          emit CountChanged(count, msg.sender);
+      }
+
+      function reset() external onlyOwner {
+          count = 0;
+          emit CountChanged(0, msg.sender);
+      }
+
+      function read() external view returns (uint256) {
+          return count;
+      }
+  }`} />
+</div>
+
+`count` sudah otomatis punya getter publik, jadi `read()` sebenarnya duplikat. Saya biarkan sebagai contoh bahwa fungsi `view` bisa memberi nama yang lebih ekspresif atau melakukan perhitungan tambahan. Untuk kontrak produksi, jangan menambah permukaan API tanpa alasan.
+
+### Test yang harus ada
+
+<div class="code-block">
+  <div class="code-head"><span>test/Counter.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-11b">Salin</button></div>
+  <Snippet id="code-11b" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  import {Test} from "forge-std/Test.sol";
+  import {Counter} from "../src/Counter.sol";
+
+  contract CounterTest is Test {
+      Counter counter;
+      address alice = address(0xA11CE);
+
+      function setUp() public {
+          counter = new Counter();
+      }
+
+      function testIncrementPublik() public {
+          vm.prank(alice);
+          counter.increment();
+          assertEq(counter.count(), 1);
+      }
+
+      function testDecrementHanyaOwner() public {
+          counter.increment();
+
+          vm.prank(alice);
+          vm.expectRevert(
+              abi.encodeWithSelector(Counter.NotOwner.selector, alice)
+          );
+          counter.decrement();
+
+          counter.decrement(); // owner masih bisa
+          assertEq(counter.count(), 0);
+      }
+
+      function testTidakBisaDiBawahNol() public {
+          vm.expectRevert(Counter.AlreadyZero.selector);
+          counter.decrement();
+      }
+
+      function testFuzzIncrement(uint8 kali) public {
+          for (uint256 i = 0; i < kali; i++) {
+              counter.increment();
+          }
+          assertEq(counter.count(), uint256(kali));
+      }
+  }`} />
+</div>
+
+Test fuzz memberi input acak ke parameter. Ini cara murah menemukan kasus batas yang tidak terpikirkan. Di sini `uint8` membatasi input sampai 255, jadi loop tidak meledak. Untuk parameter yang bisa sangat besar, batasi dengan `bound()` agar test tidak kehabisan gas.
+
+### Perluasan yang masuk akal
+
+<ul>
+  <li><strong>Counter per pengguna.</strong> Ubah state menjadi `mapping(address => uint256)`. Ini melatih mapping dan membuat increment tidak saling mengganggu.</li>
+  <li><strong>Batas maksimum.</strong> Tambahkan `require(count < MAX)` dan uji tepat di batas.</li>
+  <li><strong>Pause.</strong> Tambahkan modifier `whenNotPaused`, lalu uji bahwa increment gagal saat pause tetapi pembacaan tetap jalan.</li>
+  <li><strong>Ownership dua langkah.</strong> Gunakan `Ownable2Step` dari OpenZeppelin agar salah alamat tidak langsung memindahkan kendali.</li>
+  <li><strong>Frontend.</strong> Hubungkan tombol increment ke `contract.increment()` dan baca `count()` setelah transaksi dikonfirmasi.</li>
+</ul>
+
+<aside class="note">
+  <span class="note-label">Pelajaran proyek</span>
+  <p>Kontrak kecil pun butuh spesifikasi. Tanpa spesifikasi, "counter" bisa berarti sepuluh kontrak berbeda. Tulis aturan dalam bahasa manusia dulu, baru terjemahkan menjadi fungsi, event, dan test.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Kalau `decrement` dibuat publik, bug apa yang mungkin muncul dan bagaimana kamu mengujinya?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Siapa pun bisa menurunkan hitungan sampai nol, sehingga nilai tidak lagi mencerminkan dukungan publik. Uji dengan dua akun: akun A increment, akun B decrement, lalu pastikan hasilnya nol. Kalau aturan bisnis mengizinkan, itu bukan bug; kalau tidak, tambahkan akses dan test revert untuk akun non-owner.</p>
+  </details>
+</div>

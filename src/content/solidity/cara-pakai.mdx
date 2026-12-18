@@ -1,0 +1,52 @@
+---
+order: 2
+title: "Cara pakai dan alat"
+group: "Orientasi"
+kind: "home-block"
+tracked: false
+---
+
+<h2>Belajar Solidity butuh tiga hal: editor, compiler, dan jaringan uji.</h2>
+
+<p class="block-lead">Kamu tidak perlu memasang semuanya hari ini. Mulai dari Remix di browser, lalu pindah ke Foundry saat kontrakmu mulai punya banyak file dan test.</p>
+
+<ul class="usage-list">
+  <li>
+    <h3>Remix untuk hari pertama</h3>
+    <p>Buka remix.ethereum.org, buat file, compile, lalu deploy ke jaringan uji lewat MetaMask. Cocok untuk melihat hubungan antara kode, transaksi, dan state.</p>
+  </li>
+  <li>
+    <h3>Foundry untuk proyek</h3>
+    <p>Test ditulis dalam Solidity, cepat, dan mendukung fuzz serta fork test. Hardhat juga pilihan baik, terutama kalau timmu memakai JavaScript.</p>
+  </li>
+  <li>
+    <h3>OpenZeppelin untuk standar</h3>
+    <p>Jangan menulis ulang ERC-20 atau access control dari nol untuk produksi. Pakai kontrak yang sudah diaudit, lalu pahami setiap baris yang kamu warisi.</p>
+  </li>
+</ul>
+
+<div class="file-tree">{"web3-belajar/src/\n|-- content/solidity/      materi dan contoh kode\n|-- labs/solidity.js       logika lab\n`-- quizzes/solidity.json   bank soal\n\nproyek-latihan/          dibuat sendiri saat mulai Bab 02\n|-- foundry.toml\n|-- src/\n|   |-- Counter.sol\n|   `-- Todo.sol\n|-- test/\n|   `-- Counter.t.sol\n`-- script/\n    `-- Deploy.s.sol"}</div>
+
+Jika kamu baru mulai, baca <a href="../docs/">fondasi blockchain dan Web3</a> lebih dulu. Di <a href="../nextjs/">seri frontend Web3</a>, kamu akan membuat aplikasi yang memanggil kontrak.
+
+### Setelah selesai, kamu bisa:
+
+<ul class="outcomes">
+  <li>Menjelaskan perbedaan EOA dan akun kontrak tanpa mencampurnya.</li>
+  <li>Memilih tipe data dan lokasi data yang tepat, bukan asal pakai `uint256`.</li>
+  <li>Menulis fungsi dengan visibility dan mutability yang benar.</li>
+  <li>Menggunakan mapping, struct, dan event untuk data yang bisa dibaca aplikasi.</li>
+  <li>Mengunci fungsi dengan modifier dan menjelaskan urutan eksekusinya.</li>
+  <li>Menerima ETH dengan aman dan mengenali pola reentrancy.</li>
+  <li>Membangun lima kontrak latihan dari nol dan mengujinya.</li>
+  <li>Membaca spesifikasi ERC-20, ERC-721, dan ERC-1155.</li>
+  <li>Menggunakan OpenZeppelin tanpa menyalin kode secara buta.</li>
+  <li>Menulis test, deploy ke testnet, dan memverifikasi kontrak.</li>
+  <li>Membaca audit report dan tahu pertanyaan yang harus diajukan.</li>
+  <li>Menolak desain kontrak yang menyimpan data pribadi atau bergantung pada randomness naif.</li>
+</ul>
+
+<aside class="warn">
+  <span class="note-label">Sebelum mulai</span>
+  <p>Semua contoh di docs ini memakai testnet. Jangan pernah menaruh dana nyata di kontrak hasil latihan. Kode yang terlihat benar belum tentu aman, dan biaya kesalahan di mainnet bersifat permanen.</p>
+</aside>

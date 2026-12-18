@@ -1,0 +1,157 @@
+---
+order: 22
+title: "MiniVault ke Sepolia"
+group: "Frontend dan rilis"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 20<span class="chapter-type">PROYEK</span></p>
+  <h2>Satu kontrak, satu chain, satu frontend, satu catatan.</h2>
+  <p class="chapter-lead">Sekarang satukan semuanya. MiniVault diuji di Anvil, di-deploy ke Sepolia, diverifikasi, dihubungkan ke frontend, lalu diuji dari sisi pengguna. Proyek ini sengaja kecil supaya kamu bisa melihat seluruh rantai bukti, bukan hanya satu perintah yang berhasil.</p>
+  <ul class="goals">
+    <li>Menjalankan deploy MiniVault dari awal sampai verifikasi.</li>
+    <li>Menyimpan manifest dan ABI yang dipakai frontend.</li>
+    <li>Melakukan smoke test baca, tulis, event, dan error.</li>
+    <li>Menyerahkan rilis dengan bukti yang bisa diperiksa.</li>
+  </ul>
+</header>
+
+### Alur lengkap
+
+<ol class="steps">
+  <li>
+    <strong>Siapkan wallet development.</strong>
+    <p>Buat akun baru, tambahkan Sepolia, klaim test ETH, dan simpan private key di keystore. Jangan memakai wallet utama.</p>
+  </li>
+  <li>
+    <strong>Konfigurasi proyek.</strong>
+    <p>Isi `.env`, `.gitignore`, dan `foundry.toml`. Periksa chain ID dan saldo dengan Cast.</p>
+  </li>
+  <li>
+    <strong>Uji kontrak.</strong>
+    <p>Jalankan unit test, fuzz, dan invariant. Pastikan build dan ukuran kontrak lulus.</p>
+  </li>
+  <li>
+    <strong>Dry run deploy.</strong>
+    <p>Jalankan script dengan RPC Sepolia tanpa `--broadcast`. Baca alamat simulasi dan biaya.</p>
+  </li>
+  <li>
+    <strong>Broadcast dan verifikasi.</strong>
+    <p>Deploy dengan akun keystore, lalu verifikasi source. Catat alamat dan hash.</p>
+  </li>
+  <li>
+    <strong>Hubungkan frontend.</strong>
+    <p>Isi alamat, ABI, dan chain. Uji read, write, event, dan error state di Sepolia.</p>
+  </li>
+  <li>
+    <strong>Jalankan gate rilis.</strong>
+    <p>Centang hanya yang punya bukti. Simpan manifest dan tag commit.</p>
+  </li>
+</ol>
+
+### Perintah deploy
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal proyek MiniVault</span><button class="copy-btn" type="button" data-copy-target="code-20-commands">Salin</button></div>
+  <Snippet id="code-20-commands" lang="bash" code={`forge test
+  forge build --sizes
+
+  forge script script/DeployMiniVault.s.sol:DeployMiniVault \\
+    --rpc-url sepolia -vvv
+
+  forge script script/DeployMiniVault.s.sol:DeployMiniVault \\
+    --rpc-url sepolia \\
+    --account deployer-dev \\
+    --broadcast \\
+    --verify \\
+    --etherscan-api-key "$ETHERSCAN_API_KEY"
+
+  # bukti setelah deploy
+  cast code 0xALAMAT_KONTRAK --rpc-url sepolia
+  cast call 0xALAMAT_KONTRAK "owner()(address)" --rpc-url sepolia
+  cast call 0xALAMAT_KONTRAK "totalDeposits()(uint256)" --rpc-url sepolia`} />
+</div>
+
+Kalau `cast call` mengembalikan error, periksa signature dan alamat. `owner()(address)` berarti fungsi `owner()` dengan return type `address`. Ini format Cast, bukan format ABI JSON.
+
+### Manifest yang kamu serahkan
+
+<div class="code-block">
+  <div class="code-head"><span>deployments/11155111-minivault.json</span><button class="copy-btn" type="button" data-copy-target="code-20-manifest">Salin</button></div>
+  <Snippet id="code-20-manifest" lang="json" code={`{
+    "release": "minivault-sepolia-01",
+    "chainId": 11155111,
+    "contract": "MiniVault",
+    "address": "0xALAMAT_KONTRAK_HASIL_DEPLOY",
+    "deployer": "0xALAMAT_DEPLOYER",
+    "owner": "0xALAMAT_OWNER",
+    "txHash": "0xHASH_TRANSAKSI_DEPLOY",
+    "blockNumber": 0,
+    "compiler": "0.8.24",
+    "optimizer": true,
+    "optimizerRuns": 200,
+    "verified": true,
+    "frontend": "https://contoh-dermaga.vercel.app",
+    "sourceCommit": "GANTI_DENGAN_COMMIT",
+    "smokeTest": {
+      "read": true,
+      "deposit": true,
+      "withdraw": true,
+      "event": true,
+      "errorState": true
+    }
+  }`} />
+</div>
+
+Jangan menyalin nilai placeholder ke produksi. Alamat, hash, dan commit harus berasal dari deploy dan repositorimu. Manifest ini yang membuat orang lain bisa memeriksa rilis tanpa bertanya ke kamu.
+
+### Smoke test yang harus lulus
+
+<div class="table-wrap">
+  <table>
+    <caption>Uji dari sisi pengguna, bukan hanya dari terminal.</caption>
+    <thead>
+      <tr><th scope="col">Uji</th><th scope="col">Harapan</th><th scope="col">Bukti</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Buka frontend di wallet Sepolia</td><td>Alamat dan chain benar, tidak ada error konsol.</td><td>Screenshot atau catatan.</td></tr>
+      <tr><td>Baca total deposit</td><td>Nilai tampil dan bisa di-refresh.</td><td>Nilai cocok dengan `cast call`.</td></tr>
+      <tr><td>Deposit 0,001 ETH</td><td>Wallet meminta tanda tangan, receipt sukses, saldo berubah.</td><td>Hash dan event `Deposited`.</td></tr>
+      <tr><td>Withdraw sebagian</td><td>Saldo berkurang, ETH kembali, event `Withdrawn`.</td><td>Hash dan receipt.</td></tr>
+      <tr><td>Withdraw lebih dari saldo</td><td>Transaksi revert dengan pesan yang bisa dipahami.</td><td>Receipt status 0 dan pesan UI.</td></tr>
+      <tr><td>Tolak transaksi di wallet</td><td>UI berhenti, tidak ada hash, tidak ada gas.</td><td>Pesan "dibatalkan".</td></tr>
+      <tr><td>Pindah ke chain lain</td><td>UI memperingatkan dan meminta switch.</td><td>Peringatan chain.</td></tr>
+      <tr><td>Buka tautan explorer</td><td>Transaksi dan kontrak bisa diperiksa.</td><td>URL publik.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Jika ada yang gagal
+
+<div class="table-wrap">
+  <table>
+    <caption>Gejala dan pemeriksaan pertama.</caption>
+    <thead>
+      <tr><th scope="col">Gejala</th><th scope="col">Pemeriksaan pertama</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Frontend menampilkan saldo kosong</td><td>Chain ID, alamat kontrak, dan ABI. Cek `cast code`.</td></tr>
+      <tr><td>Deposit revert</td><td>Apakah kontrak pause? Apakah value 0? Apakah saldo cukup untuk gas?</td></tr>
+      <tr><td>Verifikasi gagal</td><td>Compiler, optimizer, constructor args, dan source commit.</td></tr>
+      <tr><td>Transaksi pending lama</td><td>Nonce, fee, dan hash di explorer. Jangan langsung kirim ulang.</td></tr>
+      <tr><td>Event tidak muncul</td><td>ABI event, alamat, rentang blok, dan koneksi provider.</td></tr>
+      <tr><td>Wallet terus di chain salah</td><td>Network guard dan `wallet_addEthereumChain`.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Definisi selesai
+
+Proyek ini selesai ketika kamu bisa memberikan satu halaman yang berisi alamat kontrak Sepolia, tautan verifikasi, URL frontend, dan catatan smoke test. Bukan ketika terminal menampilkan "success" sekali. Bukti yang bisa dibuka orang lain adalah hasil akhirnya.
+
+<div class="note">
+  <span class="note-label">Langkah berikutnya</span>
+  <p>Setelah testnet, jangan langsung ke mainnet. Lakukan audit, test yang lebih kuat, pengelolaan kunci dengan multisig, monitoring, dan rencana insiden. Testnet mengajarkan alur. Mainnet menuntut proses.</p>
+</div>

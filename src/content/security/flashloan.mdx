@@ -1,0 +1,98 @@
+---
+order: 11
+title: "Flash loan attacks"
+group: "Tujuh vektor wajib"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 09<span class="chapter-type">VEKTOR WAJIB</span></p>
+  <h2>Flash loan bukan bug. Ia pembesar bug.</h2>
+  <p class="chapter-lead">Flash loan memberi pinjaman tanpa jaminan selama dana dikembalikan dalam transaksi yang sama. Fitur ini sah dan berguna untuk arbitrase, likuidasi, dan refinancing. Masalahnya, siapa pun bisa memakai modal besar tanpa memilikinya. Bug yang tadinya tidak ekonomis menjadi menguntungkan dalam satu blok.</p>
+  <ul class="goals">
+    <li>Menjelaskan mekanisme atomik flash loan dan biayanya.</li>
+    <li>Memisahkan fitur pinjaman dari kerentanan protokol yang diserang.</li>
+    <li>Menghitung ambang profitabilitas serangan.</li>
+    <li>Merancang batas yang membuat serangan tidak lagi menguntungkan.</li>
+  </ul>
+</header>
+
+### Bagaimana satu transaksi bisa meminjam jutaan
+
+<ol class="steps">
+  <li><strong>Kontrak meminta pinjaman.</strong> Pool mengirim dana ke kontrak penerima.</li>
+  <li><strong>Kontrak menjalankan strategi.</strong> Arbitrase, likuidasi, atau interaksi dengan protokol lain.</li>
+  <li><strong>Kontrak mengembalikan pokok dan biaya.</strong> Pool memeriksa saldo sebelum transaksi selesai.</li>
+  <li><strong>Jika gagal, seluruh transaksi revert.</strong> Tidak ada utang yang tertinggal, tidak ada dana yang hilang bagi pool.</li>
+</ol>
+
+Biaya Aave V3 ditetapkan 0,05 persen saat deploy dan bisa diubah lewat governance. Bagi penyerang, biaya ini kecil dibandingkan keuntungan dari protokol yang salah menilai kolateral. Bagi protokol yang diserang, flash loan tidak memberi celah baru. Ia hanya menghilangkan kendala modal.
+
+<div class="code-block">
+  <div class="code-head"><span>Bentuk penerima flash loan</span><button class="copy-btn" type="button" data-copy-target="code-09-flash">Salin</button></div>
+  <Snippet id="code-09-flash" lang="solidity" code={`contract Receiver is IFlashLoanSimpleReceiver {
+      function executeOperation(
+          address asset,
+          uint256 amount,
+          uint256 premium,
+          address initiator,
+          bytes calldata params
+      ) external returns (bool) {
+          require(msg.sender == address(POOL), "bukan pool");
+          require(initiator == address(this), "pemrakarsa salah");
+
+          // Strategi di sini. Semua dalam satu transaksi.
+          _runStrategy(asset, amount, params);
+
+          uint256 owed = amount + premium;
+          IERC20(asset).approve(address(POOL), owed);
+          return true;
+      }
+  }`} />
+</div>
+
+### Rantai serangan yang umum
+
+Pinjaman besar dipakai untuk menggeser harga oracle, membuka posisi dengan kolateral yang dinilai terlalu tinggi, lalu meninggalkan posisi. Biaya pinjaman dan slippage dibayar dari hasil pinjaman baru. Jika protokol membatasi harga per blok, batas pinjaman, atau memakai TWAP, rantai ini terputus di salah satu mata.
+
+<div class="lab" id="lab-flashloan">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 07</p>
+    <h3>Kapan serangan menjadi ekonomis?</h3>
+    <p>Model sederhana: penyerang meminjam dana, memakai seluruhnya untuk membeli kolateral, menggeser harga oracle, lalu meminjam terhadap kolateral yang dinilai terlalu tinggi. Laba dihitung setelah biaya flash loan dan gas.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field-row-3">
+      <div class="field"> <label for="fl-amount">Pinjaman (USD)</label> <input id="fl-amount" type="number" value="1000000" min="1000" step="10000" inputmode="numeric" /> </div>
+      <div class="field"> <label for="fl-fee">Biaya flash loan (bps)</label> <input id="fl-fee" type="number" value="5" min="0" max="1000" step="1" inputmode="numeric" /> </div>
+      <div class="field"> <label for="fl-ltv">LTV pinjaman (persen)</label> <input id="fl-ltv" type="number" value="80" min="1" max="95" step="1" inputmode="numeric" /> </div>
+    </div>
+    <div class="field-row">
+      <div class="field"> <label for="fl-inflation">Harga oracle naik (persen)</label> <input id="fl-inflation" type="number" value="40" min="0" max="1000" step="1" inputmode="numeric" /> </div>
+      <div class="field"> <label for="fl-gas">Gas dan biaya lain (USD)</label> <input id="fl-gas" type="number" value="300" min="0" step="50" inputmode="numeric" /> </div>
+    </div>
+    <dl class="readout-grid" id="fl-out">
+      <div>
+        <dt>Nilai kolateral</dt>
+        <dd id="fl-collateral">1.400.000 USD</dd>
+      </div>
+      <div>
+        <dt>Pinjaman baru</dt>
+        <dd id="fl-borrow">1.120.000 USD</dd>
+      </div>
+      <div>
+        <dt>Biaya pinjaman</dt>
+        <dd id="fl-cost">500 USD</dd>
+      </div>
+      <div>
+        <dt>Laba bersih</dt>
+        <dd id="fl-profit">0 USD</dd>
+      </div>
+    </dl>
+    <div class="lab-actions"> <button class="btn btn-primary" id="fl-run" type="button">Hitung kelayakan</button> <button class="btn btn-quiet" id="fl-reset" type="button">Nilai awal</button> </div>
+    <p class="status" id="fl-status" role="status" aria-live="polite"></p>
+    <p class="lab-note">Model mengabaikan slippage, biaya swap, dan likuidasi setelah harga kembali. Ia menunjukkan ambang, bukan rencana serangan. Perhatikan bahwa pada LTV 80 persen, kenaikan harga 40 persen sudah cukup membuat pinjaman baru melebihi pokok ditambah biaya.</p>
+  </div>
+</div>

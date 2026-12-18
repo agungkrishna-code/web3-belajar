@@ -1,0 +1,91 @@
+---
+order: 4
+title: "Distributed ledger dan jaringan"
+label: "Ledger dan jaringan"
+group: "Fondasi"
+labs: 1
+---
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 02</p>
+  <h2>Distributed ledger dan decentralized network.</h2>
+  <p class="chapter-lead">Satu server bisa mati atau dimatikan. Jaringan yang menyimpan salinan yang sama di banyak tempat tidak punya satu titik gagal, tetapi harus membayar ongkos koordinasi.</p>
+  <ul class="goals">
+    <li>Membedakan ledger terdistribusi dan blockchain.</li>
+    <li>Memahami desentralisasi sebagai spektrum, bukan tombol on/off.</li>
+    <li>Mengikuti perjalanan transaksi antar node.</li>
+    <li>Menyebut trade-off desentralisasi dengan jujur.</li>
+  </ul>
+</header>
+
+### Ledger terdistribusi
+
+<em>Ledger</em> adalah catatan transaksi. <em>Distributed ledger</em> berarti catatan itu disimpan dan dipelihara oleh beberapa pihak, bukan satu server pusat. Blockchain adalah salah satu jenis ledger terdistribusi: catatan disusun dalam blok, dan blok-blok itu diikat oleh hash.
+
+Setiap <strong>full node</strong> menyimpan salinan dan memeriksa aturan yang sama. Saat ada transaksi baru, node memvalidasi lalu meneruskannya ke tetangga. Proses menyebarkan informasi dari mulut ke mulut ini disebut <strong>gossip</strong>. Tidak semua node menerima pada milidetik yang sama, tetapi protokol konsensus memastikan mereka akhirnya sepakat pada urutan yang sama.
+
+### Desentralisasi bukan saklar
+
+Desentralisasi sering diukur dari tiga sisi yang berbeda:
+
+<ul>
+  <li><strong>Arsitektural:</strong> berapa banyak komputer yang menjalankan salinan, dan siapa yang bisa menjalankannya.</li>
+  <li><strong>Logis:</strong> berapa banyak tim atau organisasi independen yang mengendalikan perangkat lunak dan aturannya.</li>
+  <li><strong>Politik:</strong> siapa yang boleh mengusulkan perubahan aturan, dan seberapa sulit perubahan itu dilakukan.</li>
+</ul>
+
+Sebuah jaringan bisa punya lima node yang semuanya dijalankan satu perusahaan. Secara arsitektur ia terdistribusi, tetapi secara politik ia tetap satu kendali. Sebaliknya, jaringan dengan banyak operator independen bisa tetap memakai klien dan aturan yang sama. Jangan menilai desentralisasi hanya dari jumlah node di dashboard.
+
+### Perjalanan satu transaksi
+
+<ol>
+  <li>Wallet membuat transaksi dan meminta tanda tanganmu.</li>
+  <li>Transaksi yang sudah ditandatangani dikirim ke node lewat RPC.</li>
+  <li>Node memeriksa tanda tangan, saldo, nonce, dan aturan biaya.</li>
+  <li>Transaksi valid masuk ke <strong>mempool</strong>, ruang tunggu lokal node.</li>
+  <li>Validator atau penambang memilih transaksi, menyusun blok, dan menyebarkannya.</li>
+  <li>Node lain memeriksa blok. Kalau sah, blok ditambahkan ke salinan mereka.</li>
+</ol>
+
+Transaksi yang sudah masuk blok belum tentu final. Ia bisa berada di blok yang kemudian ditinggalkan dalam <em>reorg</em> kecil. Semakin banyak blok menumpuk di atasnya, semakin mahal membatalkannya.
+
+### Ongkos desentralisasi
+
+Desentralisasi tidak gratis. Koordinasi antar node lebih lambat daripada satu database. Data harus disimpan berulang kali. Peningkatan protokol harus disepakati banyak pihak. Pengalaman pengguna menjadi lebih rumit karena pengguna harus memegang kunci dan memahami biaya.
+
+Sistem terpusat bisa jauh lebih cepat dan murah, tetapi kamu harus percaya pada operatornya. Pilihan yang tepat bergantung pada siapa yang perlu memeriksa kebenaran data dan apa yang terjadi kalau operator berbohong.
+
+<div class="lab" id="lab-jaringan">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 01</p>
+    <h3>Matikan node satu per satu</h3>
+    <p>Lima node kecil menyimpan salinan yang sama. Matikan beberapa dan lihat apakah data masih bisa diakses.</p>
+  </div>
+  <div class="lab-body">
+    <p class="field-label" id="net-label">Status node</p>
+    <ul class="pill-list" id="net-nodes" aria-labelledby="net-label">
+      <li><button class="node-btn" type="button" data-node="1" aria-pressed="true"><span class="node-dot" aria-hidden="true"></span>Node 1</button></li>
+      <li><button class="node-btn" type="button" data-node="2" aria-pressed="true"><span class="node-dot" aria-hidden="true"></span>Node 2</button></li>
+      <li><button class="node-btn" type="button" data-node="3" aria-pressed="true"><span class="node-dot" aria-hidden="true"></span>Node 3</button></li>
+      <li><button class="node-btn" type="button" data-node="4" aria-pressed="true"><span class="node-dot" aria-hidden="true"></span>Node 4</button></li>
+      <li><button class="node-btn" type="button" data-node="5" aria-pressed="true"><span class="node-dot" aria-hidden="true"></span>Node 5</button></li>
+    </ul>
+    <div class="lab-actions"> <button class="btn btn-primary btn-small" id="net-access" type="button">Minta salinan buku besar</button> </div>
+    <p class="status is-good" id="net-status" role="status" aria-live="polite">5 dari 5 node online. Salinan tersedia.</p>
+    <p class="readout" id="net-result" aria-live="polite"></p>
+  </div>
+</div>
+
+<aside class="note">
+  <span class="note-label">Batas lab</span>
+  <p>Lab ini hanya lima node. Kalau kelimanya mati, salinan di lab hilang. Jaringan publik seperti Ethereum punya ribuan node independen. Selama masih ada satu salinan yang dapat diakses, data bisa diverifikasi. Kalau benar-benar semua salinan hilang, data juga hilang.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Sebuah startup bilang produknya "100 persen desentralisasi" karena memakai teknologi blockchain. Pertanyaan apa yang perlu kamu ajukan sebelum percaya?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Tanyakan siapa yang menjalankan node, siapa yang bisa mengubah kontrak atau aturan, apakah ada admin key, bagaimana upgrade diputuskan, dan apakah pengguna bisa memindahkan aset tanpa izin tim. Blockchain di belakang satu perusahaan bisa tetap terpusat secara logis dan politik.</p>
+  </details>
+</div>

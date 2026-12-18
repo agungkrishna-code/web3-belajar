@@ -1,0 +1,222 @@
+[
+  {
+    "q": "Berapa chain ID Sepolia?",
+    "options": [
+      "1",
+      "11155111",
+      "31337",
+      "421614"
+    ],
+    "answer": 1,
+    "explain": "Sepolia memakai 11155111, atau 0xaa36a7 dalam heksadesimal. Mainnet 1, Anvil 31337, Arbitrum Sepolia 421614."
+  },
+  {
+    "q": "Testnet mana yang direkomendasikan ethereum.org untuk pengembangan aplikasi?",
+    "options": [
+      "Hoodi",
+      "Sepolia",
+      "Holesky",
+      "Ropsten"
+    ],
+    "answer": 1,
+    "explain": "Sepolia adalah rekomendasi default untuk kontrak dan aplikasi. Hoodi dipakai untuk pengujian validator dan upgrade protokol. Holesky sudah dipensiunkan pada 2025."
+  },
+  {
+    "q": "Apa yang dikirim saat men-deploy kontrak?",
+    "options": [
+      "Folder proyek dan package.json",
+      "Transaksi dengan init code dan argumen constructor",
+      "File Solidity ke explorer",
+      "Private key ke RPC"
+    ],
+    "answer": 1,
+    "explain": "Deploy adalah transaksi dengan to kosong dan data berisi init code serta argumen constructor. Source tidak ikut kecuali kamu mengirimnya saat verifikasi."
+  },
+  {
+    "q": "Dengan CREATE, alamat kontrak bergantung pada apa?",
+    "options": [
+      "Nama kontrak dan compiler",
+      "Alamat deployer dan nonce",
+      "Saldo wallet dan chain ID",
+      "Hash source dan ABI"
+    ],
+    "answer": 1,
+    "explain": "CREATE menghitung alamat dari alamat pengirim dan nonce. Karena itu transaksi lain sebelum deploy bisa mengubah alamat."
+  },
+  {
+    "q": "Data apa yang boleh dimasukkan ke halaman faucet?",
+    "options": [
+      "Seed phrase",
+      "Private key",
+      "Alamat wallet",
+      "Password keystore"
+    ],
+    "answer": 2,
+    "explain": "Faucet hanya membutuhkan alamat. Situs yang meminta seed atau private key adalah penipuan."
+  },
+  {
+    "q": "Apa pekerjaan utama RPC provider?",
+    "options": [
+      "Menyimpan private key pengguna",
+      "Menyediakan endpoint ke node yang membaca dan mengirim transaksi",
+      "Menjamin kontrak bebas bug",
+      "Menggantikan wallet"
+    ],
+    "answer": 1,
+    "explain": "Provider menjalankan atau meneruskan request ke node. Ia tidak memegang kunci pengguna dan tidak menjamin keamanan kontrak."
+  },
+  {
+    "q": "Mengapa API key RPC tidak boleh memakai prefix NEXT_PUBLIC_?",
+    "options": [
+      "Agar build lebih cepat",
+      "Karena nilai itu masuk ke bundle browser dan bisa dibaca siapa saja",
+      "Karena Next.js tidak mendukung https",
+      "Karena API key tidak dibutuhkan di frontend"
+    ],
+    "answer": 1,
+    "explain": "Variabel NEXT_PUBLIC_ dikirim ke browser. API key berkuota harus tetap di server, diproksikan, atau dibatasi ketat."
+  },
+  {
+    "q": "Apa yang harus dilakukan jika file .env pernah masuk commit?",
+    "options": [
+      "Cukup hapus filenya di commit berikutnya",
+      "Anggap secret bocor, buat akun baru, dan putar key",
+      "Ganti nama file menjadi .env.local",
+      "Abaikan karena testnet"
+    ],
+    "answer": 1,
+    "explain": "Riwayat git masih menyimpan secret. Hapus file saja tidak cukup. Buat key baru dan hentikan pemakaian yang lama."
+  },
+  {
+    "q": "cast chain-id mengembalikan 1 saat kamu memakai alias sepolia. Apa artinya?",
+    "options": [
+      "Sepolia sedang down",
+      "Endpoint atau alias menunjuk mainnet, bukan Sepolia",
+      "Wallet belum terhubung",
+      "Kontrak belum terverifikasi"
+    ],
+    "answer": 1,
+    "explain": "Chain ID adalah bukti endpoint. Jika hasilnya 1, kamu terhubung ke mainnet. Jangan broadcast sebelum memperbaikinya."
+  },
+  {
+    "q": "Mengapa dry run sebelum --broadcast penting?",
+    "options": [
+      "Agar gas menjadi nol",
+      "Untuk melihat dampak script terhadap state tanpa mengirim transaksi",
+      "Untuk menandatangani tanpa wallet",
+      "Untuk menghapus kebutuhan verifikasi"
+    ],
+    "answer": 1,
+    "explain": "Dry run mengeksekusi script terhadap state terkini tanpa mengirim transaksi. Kamu bisa menemukan constructor atau argumen yang salah lebih awal."
+  },
+  {
+    "q": "Apa bedanya gas limit dan gas used?",
+    "options": [
+      "Keduanya selalu sama",
+      "Gas limit adalah batas, gas used adalah pemakaian nyata",
+      "Gas used adalah harga per gas",
+      "Gas limit hanya ada di mainnet"
+    ],
+    "answer": 1,
+    "explain": "Gas limit adalah batas maksimum. Gas used adalah yang benar-benar dipakai. Sisa gas dikembalikan."
+  },
+  {
+    "q": "Dengan gas limit 250.000 dan max fee 3 gwei, berapa biaya maksimum?",
+    "options": [
+      "0,000075 ETH",
+      "0,00075 ETH",
+      "0,0075 ETH",
+      "0,075 ETH"
+    ],
+    "answer": 1,
+    "explain": "250.000 x 3 gwei = 750.000 gwei = 0,00075 ETH. Ini biaya maksimum, bukan selalu biaya yang dibayar."
+  },
+  {
+    "q": "Receipt dengan status 0x0 berarti apa?",
+    "options": [
+      "Transaksi belum dikirim",
+      "Wallet menolak tanda tangan",
+      "Transaksi masuk blok tetapi eksekusi gagal; gas tetap dibayar",
+      "Kontrak belum terverifikasi"
+    ],
+    "answer": 2,
+    "explain": "Status 0x0 adalah revert. Transaksi ada di blok, state tidak berubah, tetapi gas sudah dikonsumsi."
+  },
+  {
+    "q": "Apa bedanya mined dan finalized?",
+    "options": [
+      "Mined berarti sudah final",
+      "Mined masuk blok; finalized berarti sudah melewati finality dan kecil kemungkinan diganti",
+      "Finalized hanya berlaku di testnet",
+      "Keduanya sama saja"
+    ],
+    "answer": 1,
+    "explain": "Mined berarti masuk blok. Finality protokol datang setelah checkpoint, sekitar dua epoch pada kondisi normal. Reorg bisa terjadi sebelum final."
+  },
+  {
+    "q": "Apa yang dicocokkan saat verifikasi kontrak?",
+    "options": [
+      "Nama token dan harga",
+      "Source, compiler, optimizer, constructor args, dan pengaturan lain dengan bytecode",
+      "Saldo wallet deployer",
+      "Jumlah transaksi di mempool"
+    ],
+    "answer": 1,
+    "explain": "Verifier mengompilasi source dengan pengaturan yang dikirim, lalu membandingkan bytecode. Satu perbedaan bisa membuat verifikasi gagal."
+  },
+  {
+    "q": "Apakah kontrak terverifikasi otomatis aman?",
+    "options": [
+      "Ya, karena source sudah dibaca publik",
+      "Tidak; source bisa tetap memiliki bug atau hak admin berbahaya",
+      "Ya, jika memakai OpenZeppelin",
+      "Ya, jika sudah ada di Sepolia"
+    ],
+    "answer": 1,
+    "explain": "Verifikasi hanya membuktikan kecocokan source dan bytecode. Ia tidak melakukan audit dan tidak menghilangkan kekuatan owner."
+  },
+  {
+    "q": "Pada Etherscan API V2, parameter apa yang memilih chain?",
+    "options": [
+      "network",
+      "chainid",
+      "rpc",
+      "explorer"
+    ],
+    "answer": 1,
+    "explain": "Etherscan V2 memakai satu API key dan parameter chainid. Sepolia memakai 11155111."
+  },
+  {
+    "q": "Wallet berada di mainnet, aplikasi mengharapkan Sepolia. Apa yang harus dilakukan?",
+    "options": [
+      "Kirim transaksi karena alamat sama",
+      "Bandingkan chain ID, tampilkan peringatan, dan minta switch",
+      "Ganti alamat kontrak otomatis",
+      "Matikan validasi agar transaksi lewat"
+    ],
+    "answer": 1,
+    "explain": "Transaksi harus dikirim di chain yang benar. Tampilkan peringatan dan gunakan useSwitchChain, lalu tangani penolakan."
+  },
+  {
+    "q": "Pesan User rejected the request berarti apa?",
+    "options": [
+      "Transaksi revert dan gas dibayar",
+      "Pengguna menolak di wallet; tidak ada transaksi dan tidak ada gas",
+      "RPC kehabisan kuota",
+      "Kontrak belum diverifikasi"
+    ],
+    "answer": 1,
+    "explain": "Penolakan terjadi sebelum transaksi dikirim. Tidak ada hash dan tidak ada biaya. UI cukup berhenti dan menawarkan coba lagi."
+  },
+  {
+    "q": "Pesan nonce too low paling mungkin disebabkan oleh apa?",
+    "options": [
+      "Saldo test ETH kurang",
+      "Transaksi lain sudah memakai nonce tersebut",
+      "ABI salah",
+      "Verifikasi Etherscan gagal"
+    ],
+    "answer": 1,
+    "explain": "Nonce adalah urutan transaksi. Jika sudah dipakai, transaksi baru dengan nonce itu ditolak. Cek hash dan nonce on-chain."
+  }
+]

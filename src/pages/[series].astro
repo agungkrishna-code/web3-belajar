@@ -1,0 +1,90 @@
+---
+import Study from '../components/Study.astro';
+import { render } from 'astro:content';
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import Quiz from '../components/Quiz.astro';
+import { catalog, type Series } from '../lib/catalog';
+import reader from '../styles/reader.css?url';
+import fundamentals from '../styles/fundamentals.css?url';
+import seriesList from '../lib/series.json';
+
+const stages = import.meta.glob<string>('../styles/stage-*.css', {
+  eager: true, query: '?url', import: 'default',
+});
+export async function getStaticPaths() {
+  const all = await catalog();
+  return all.map((series, i) => ({
+    params: { series: series.dir },
+    props: { series, prev: all[i-1], next: all[i+1] },
+  }));
+}
+
+interface Props { series: Series; prev?: Series; next?: Series }
+const { series, prev, next } = Astro.props;
+const { items, count } = series;
+const index = seriesList.findIndex(item => item.dir === series.dir);
+const styles = index === 0 ? [fundamentals] : seriesList.slice(2, index + 1)
+  .map(item => stages[`../styles/stage-${item.dir}.css`]);
+const chapters = await Promise.all(items.map(async item => ({
+  ...item, ...await render(item.entry)
+})));
+---
+<Layout styles={[...styles, reader]} title={series.title} description={series.description} namespace={series.namespace} pass={series.pass}>
+  <Header series={series} />
+  <Study />
+  <div class="shell" data-series={series.dir}>
+    <aside class="sidebar" id="sidebar" aria-label="Navigasi materi">
+      <span class="sidebar-kicker">{series.kicker}</span>
+      <p class="sidebar-title">{series.short}</p>
+      <div class="progress-block">
+        <div class="progress-label">
+          <span>Progres belajar</span>
+          <span id="progress-text">0 dari {count}</span>
+        </div>
+        <progress class="progress-track" id="progress-track" max={count} value="0" aria-label="Progres belajar">0 dari {count}</progress>
+      </div>
+      <nav class="chapter-nav" aria-label="Daftar bab">
+        {items.map(({id,group,number,title,label},i) => <>
+          {items[i-1]?.group !== group && <p class="nav-group">{group}</p>}
+          <a class="nav-link" href={'#'+id} data-nav={id}>
+            <span class="nav-num" aria-hidden="true">{number}</span>
+            <span class="nav-label">{label ?? title}</span>
+            <span class="nav-check" aria-hidden="true"></span>
+          </a>
+        </>)}
+      </nav>
+      <div class="sidebar-foot">
+        <p>Semua lab berjalan di browser tanpa koneksi wallet. Progres dan skor tersimpan di perangkat ini.</p>
+        <p><a href="../#kurikulum">Semua seri</a></p>
+        {prev && <p><a href={'../'+prev.dir+'/'}>Sebelumnya · {prev.name}</a></p>}
+        {next && <p><a href={'../'+next.dir+'/'}>Berikutnya · {next.name}</a></p>}
+      </div>
+    </aside>
+    <div class="scrim" data-close-nav aria-hidden="true"></div>
+    <main class="content" id="konten" tabindex="-1">
+      {chapters.map(({id,kind,title,tracked,Content}) => (
+        <section class={kind} id={id} data-title={title} data-chapter={kind==='chapter'?id:undefined} data-track={tracked?'true':undefined}>
+          <Content components={{Quiz}} />
+          {tracked && <div data-chapter-end></div>}
+        </section>
+      ))}
+      <footer class="site-footer">
+        <p><a href="../#kurikulum">Kembali ke kurikulum</a></p>
+        {next && <p><a href={'../'+next.dir+'/'}>Lanjut ke {next.name}</a></p>}
+      </footer>
+    </main>
+    <aside class="toc" aria-label="Di halaman ini">
+      <p class="toc-title">Di halaman ini</p>
+      <nav class="toc-nav" id="toc-nav"></nav>
+      <a class="toc-top" href="#mulai">Kembali ke atas</a>
+    </aside>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</Layout>
+<script>
+  import '../lib/core.js';
+  const labs = import.meta.glob('../labs/*.js');
+  const series = document.querySelector<HTMLElement>('[data-series]')!.dataset.series;
+  await labs[`../labs/${series}.js`]();
+</script>

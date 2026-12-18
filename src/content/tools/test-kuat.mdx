@@ -1,0 +1,142 @@
+---
+order: 11
+title: "Test yang kuat"
+group: "Pengujian"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 09<span class="chapter-type">TESTING</span></p>
+  <h2>Test yang hijau belum tentu test yang bergigi.</h2>
+  <p class="chapter-lead">Test lemah adalah test yang tetap lulus setelah logika penting dihapus. Test kuat memeriksa batas, akses, event, dan transisi state, bukan hanya jalur bahagia.</p>
+  <ul class="goals">
+    <li>Menyusun matriks perilaku sebelum menulis test.</li>
+    <li>Menguji nilai batas dan jalur gagal.</li>
+    <li>Memakai table test untuk banyak kasus.</li>
+    <li>Melihat kenapa coverage tinggi bisa menyesatkan.</li>
+  </ul>
+</header>
+
+### Mulai dari matriks, bukan dari kode
+
+Sebelum membuka editor, tulis perilaku yang harus benar. Untuk fungsi `withdraw`, matriksnya bisa seperti ini:
+
+<div class="table-wrap">
+  <table>
+    <caption>Contoh matriks test untuk vault sederhana.</caption>
+    <thead>
+      <tr><th scope="col">Kondisi</th><th scope="col">Aksi</th><th scope="col">Hasil yang diharapkan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Saldo cukup</td><td>withdraw 1 ETH</td><td>Saldo turun, ETH terkirim, event</td></tr>
+      <tr><td>Saldo nol</td><td>withdraw 1 ETH</td><td>Revert InsufficientBalance</td></tr>
+      <tr><td>Jumlah nol</td><td>withdraw 0</td><td>Revert ZeroAmount</td></tr>
+      <tr><td>Kontrak dipause</td><td>withdraw</td><td>Revert EnforcedPause</td></tr>
+      <tr><td>Penerima menolak ETH</td><td>withdraw ke kontrak penolak</td><td>Revert TransferFailed, saldo tidak berubah</td></tr>
+      <tr><td>Rekursi saat menerima ETH</td><td>withdraw dari kontrak penyerang</td><td>Revert reentrancy, dana aman</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Setiap baris menjadi satu test atau satu cabang di fuzz test. Kalau kamu tidak bisa mengisi kolom hasil, kamu belum memahami kontraknya. Ini lebih berharga daripada menambah assertion acak.
+
+### Batas adalah tempat bug bersembunyi
+
+Uji `0`, `1`, nilai maksimum, dan nilai tepat di ambang. Untuk tipe `uint256`, maksimum adalah `type(uint256).max`. Untuk waktu, uji tepat sebelum, tepat pada, dan tepat sesudah deadline. Untuk pembagian, uji nilai yang tidak habis dibagi.
+
+<div class="code-block">
+  <div class="code-head"><span>test/Batas.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-09-boundary">Salin</button></div>
+  <Snippet id="code-09-boundary" lang="solidity" code={`function test_WithdrawJumlahNolRevert() public {
+      vm.prank(alice);
+      vm.expectRevert(Vault.ZeroAmount.selector);
+      vault.withdraw(0);
+  }
+
+  function test_WithdrawTepatSeluruhSaldo() public {
+      hoax(alice, 1 ether);
+      vault.deposit{value: 1 ether}();
+
+      vm.prank(alice);
+      vault.withdraw(1 ether);
+
+      assertEq(vault.balanceOf(alice), 0);
+      assertEq(vault.totalDeposits(), 0);
+  }
+
+  function test_WithdrawSatuWeiLebihRevert() public {
+      hoax(alice, 1 ether);
+      vault.deposit{value: 1 ether}();
+
+      vm.prank(alice);
+      vm.expectRevert(Vault.InsufficientBalance.selector);
+      vault.withdraw(1 ether + 1);
+  }`} />
+</div>
+
+### Table test
+
+Foundry 1.3+ mengenal table test: fungsi berawalan `table` menerima dataset dari fixture. Ini berguna untuk kombinasi input yang tetap dan ingin dibaca sebagai tabel. Untuk input yang ruangnya sangat besar, fuzz test lebih tepat.
+
+<div class="code-block">
+  <div class="code-head"><span>test/Table.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-09-table">Salin</button></div>
+  <Snippet id="code-09-table" lang="solidity" code={`struct Kasus {
+      uint256 masuk;
+      uint256 keluar;
+      uint256 sisa;
+  }
+
+  function fixtureKasus() public pure returns (Kasus[] memory) {
+      Kasus[] memory daftar = new Kasus[](3);
+      daftar[0] = Kasus(10, 4, 6);
+      daftar[1] = Kasus(10, 10, 0);
+      daftar[2] = Kasus(10, 0, 10);
+      return daftar;
+  }
+
+  function tableSisaSaldo(Kasus memory kasus) public pure {
+      uint256 hasil = kasus.masuk - kasus.keluar;
+      require(hasil == kasus.sisa, "sisa salah");
+  }`} />
+</div>
+
+Nama parameter harus cocok dengan nama fixture: parameter `kasus` mencari `fixtureKasus`. Kalau tidak cocok, Foundry memberi error bahwa table test tidak punya fixture. Table test bukan pengganti fuzz; ia hanya membuat kasus yang sudah kamu pikirkan lebih mudah dibaca.
+
+### Coverage bukan sertifikat
+
+Coverage mengukur baris atau cabang yang dieksekusi, bukan kebenaran assertion. Test berikut bisa mencapai 100% baris tanpa membuktikan apa pun:
+
+<div class="code-block">
+  <div class="code-head"><span>Test yang menipu</span><button class="copy-btn" type="button" data-copy-target="code-09-fake">Salin</button></div>
+  <Snippet id="code-09-fake" lang="solidity" code={`function test_Transfer() public {
+      token.transfer(bob, 1 ether);
+      // tidak ada assertion
+  }`} />
+</div>
+
+Jika `transfer` diam-diam tidak melakukan apa-apa, test ini tetap lulus. Selalu periksa state sesudah aksi. Untuk logika yang rumit, tambahkan invariant dan mutation test.
+
+### Mutation test: apakah test bisa membunuh perubahan?
+
+Mutation testing mengubah operator di source, misalnya `>` menjadi `>=`, lalu menjalankan test. Jika test tetap lulus, mutan itu "survived", tanda test tidak menangkap perubahan penting. Foundry menyediakan `forge test --mutate` sebagai fitur MVP. Fokus pada mutan yang survived, bukan hanya skor total.
+
+<div class="term">
+  <div class="term-head"><span>Terminal</span><span>mutasi</span></div>
+  <pre>{"$ forge test --mutate src/MiniVault.sol --match-contract MiniVaultTest\nbaseline: 8 test lulus\nkilled: 42\nsurvived: 3\nsrc/MiniVault.sol:87  >  menjadi  >="}</pre>
+</div>
+
+Angka di atas adalah ilustrasi bentuk output, bukan hasil proyek tertentu. Mutation test bisa lambat dan belum menjadi gate otomatis di semua tim. Gunakan sebagai sinyal, bukan satu-satunya ukuran.
+
+<aside class="note">
+  <span class="note-label">Inti bab</span>
+  <p>Test kuat lahir dari daftar perilaku, bukan dari mengejar persentase. Uji batas, jalur gagal, akses, event, dan transisi state. Coverage dan mutation test membantu menemukan celah, tetapi tidak menggantikan pemikiran tentang apa yang seharusnya benar.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Ambil fungsi `transfer` dari token Stage 3. Tulis matriks minimal enam baris: saldo cukup, saldo kurang, transfer ke nol, transfer nol, self-transfer, dan allowance habis. Lalu tulis test untuk tiga baris yang paling berisiko.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Jawaban bervariasi, tetapi minimal harus ada test saldo kurang yang memeriksa revert dan state tidak berubah, transfer nol yang memeriksa perilaku kontrak (boleh atau revert), dan allowance habis yang memastikan `transferFrom` gagal. Jangan hanya menguji transfer sukses.</p>
+  </details>
+</div>

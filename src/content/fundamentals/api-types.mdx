@@ -1,0 +1,165 @@
+---
+order: 16
+title: "Tipe API dan runtime"
+group: "TypeScript"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 14<span class="chapter-type">TIPE</span></p>
+  <h2>TypeScript hilang saat runtime. Data dari API tidak.</h2>
+  <p class="chapter-lead">Anotasi tidak mengubah JSON yang masuk. Kalau kamu menulis `const token: Token = await res.json()`, compiler percaya padamu, tetapi server belum tentu mengirim Token. Validasi runtime adalah satu-satunya cara mengetahui bentuk data yang sebenarnya.</p>
+  <ul class="goals">
+    <li>Memperlakukan hasil `JSON.parse` sebagai `unknown`.</li>
+    <li>Menulis type guard yang memeriksa field wajib dan tipe primitif.</li>
+    <li>Memisahkan state loading, success, error, dan empty.</li>
+    <li>Mengirim BigInt dan nilai besar lewat batas API dengan aman.</li>
+  </ul>
+</header>
+
+### Tiga lapisan kepercayaan
+
+<div class="grid-3">
+  <div>
+    <h4>Compile time</h4>
+    <p>TypeScript memeriksa kode dan tipe yang kamu tulis. Ia tidak melihat isi respons jaringan.</p>
+  </div>
+  <div>
+    <h4>Runtime</h4>
+    <p>JavaScript menjalankan nilai nyata. Di sini `undefined`, string, dan angka yang salah bentuk benar-benar terlihat.</p>
+  </div>
+  <div>
+    <h4>Kontrak</h4>
+    <p>Dokumentasi dan skema API menjelaskan bentuk yang dijanjikan. Kamu tetap perlu memeriksa apakah janji itu ditepati.</p>
+  </div>
+</div>
+
+<div class="code-block">
+  <div class="code-head"><span>parse-response.ts</span><button class="copy-btn" type="button" data-copy-target="code-14-parse">Salin</button></div>
+  <Snippet id="code-14-parse" lang="ts" code={`type Token = {
+    id: string;
+    symbol: string;
+    decimals: number;
+    supplyWei: bigint;
+  };
+
+  function isRecord(value: unknown): value is Record<string, unknown> {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+  }
+
+  function parseToken(value: unknown): Token {
+    if (!isRecord(value)) throw new Error("token bukan object");
+    if (typeof value.id !== "string") throw new Error("id tidak valid");
+    if (typeof value.symbol !== "string") throw new Error("symbol tidak valid");
+    if (typeof value.decimals !== "number" || !Number.isInteger(value.decimals)) {
+      throw new Error("decimals tidak valid");
+    }
+    if (typeof value.supplyWei !== "string" || !/^\\d+$/.test(value.supplyWei)) {
+      throw new Error("supplyWei harus string digit");
+    }
+
+    return {
+      id: value.id,
+      symbol: value.symbol,
+      decimals: value.decimals,
+      supplyWei: BigInt(value.supplyWei)
+    };
+  }`} />
+</div>
+
+Fungsi ini melakukan dua hal: memeriksa bentuk dan mengubah string menjadi BigInt. Setelah `parseToken` selesai, sisa aplikasi bisa memakai `Token` dengan percaya. Batas kepercayaan ada di satu tempat, bukan tersebar di setiap komponen.
+
+### Type guard atau library validasi
+
+Untuk dua atau tiga field, type guard manual cukup. Untuk payload besar dengan nested object, union, dan pesan error yang ramah, library seperti Zod atau Valibot lebih praktis. Yang penting bukan nama library, tetapi kebiasaan: validasi di batas, jangan di tengah render.
+
+<div class="code-block">
+  <div class="code-head"><span>zod-contoh.ts</span><button class="copy-btn" type="button" data-copy-target="code-14-zod">Salin</button></div>
+  <Snippet id="code-14-zod" lang="ts" code={`import { z } from "zod";
+
+  const TokenSchema = z.object({
+    id: z.string(),
+    symbol: z.string().min(1),
+    decimals: z.number().int().nonnegative(),
+    supplyWei: z.string().regex(/^\\d+$/)
+  });
+
+  type TokenDto = z.infer<typeof TokenSchema>;
+
+  const parsed = TokenSchema.parse(json);
+  const supply = BigInt(parsed.supplyWei);`} />
+</div>
+
+Skema memberi tipe sekaligus validasi. Kalau kamu tidak ingin menambah dependensi, tulis guard sendiri. Yang tidak boleh adalah menulis `as Token` pada data dari jaringan lalu berharap semuanya baik-baik saja.
+
+### State yang jujur
+
+<div class="code-block">
+  <div class="code-head"><span>state.ts</span><button class="copy-btn" type="button" data-copy-target="code-14-state">Salin</button></div>
+  <Snippet id="code-14-state" lang="ts" code={`type TokensState =
+    | { status: "idle" }
+    | { status: "loading" }
+    | { status: "success"; data: Token[]; fetchedAt: number }
+    | { status: "empty"; fetchedAt: number }
+    | { status: "error"; message: string; retryable: boolean };
+
+  function renderState(state: TokensState) {
+    switch (state.status) {
+      case "idle":
+        return "Belum dimuat";
+      case "loading":
+        return "Memuat...";
+      case "success":
+        return \`\${state.data.length} token\`;
+      case "empty":
+        return "Belum ada token";
+      case "error":
+        return state.retryable ? \`Gagal: \${state.message}. Coba lagi.\` : state.message;
+    }
+  }`} />
+</div>
+
+Memisahkan `empty` dari `success` mencegah UI menampilkan tabel kosong tanpa penjelasan. Menambahkan `retryable` mencegah tombol coba lagi muncul untuk error 401 yang tidak akan berubah tanpa login ulang.
+
+### Batas BigInt di API
+
+BigInt tidak bisa melewati JSON. Di server, ubah ke string sebelum `JSON.stringify`. Di klien, validasi string dan ubah kembali ke BigInt. Jangan mengirim BigInt mentah, dan jangan menerima number untuk nilai wei.
+
+<div class="code-block">
+  <div class="code-head"><span>serialisasi.ts</span><button class="copy-btn" type="button" data-copy-target="code-14-serialize">Salin</button></div>
+  <Snippet id="code-14-serialize" lang="ts" code={`type TokenDto = {
+    id: string;
+    symbol: string;
+    decimals: number;
+    supplyWei: string; // selalu string di wire
+  };
+
+  function toDto(token: Token): TokenDto {
+    return {
+      id: token.id,
+      symbol: token.symbol,
+      decimals: token.decimals,
+      supplyWei: token.supplyWei.toString()
+    };
+  }
+
+  function fromDto(dto: unknown): Token {
+    // Validasi dulu seperti parseToken di atas
+    return parseToken(dto);
+  }`} />
+</div>
+
+<aside class="warn">
+  <span class="note-label">as bukan validasi</span>
+  <p>`value as Token` hanya memberitahu compiler untuk berhenti memeriksa. Ia tidak menambah field, tidak mengubah string menjadi bigint, dan tidak menangkap data yang hilang. Gunakan `as` untuk narrowing yang sudah kamu buktikan, bukan untuk berharap.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>API mengirim `{"decimals":"18","supplyWei":"1000"}`. Tulis validasi yang menolak response ini dan jelaskan mengapa menolaknya lebih baik daripada memperbaiki diam-diam.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>`decimals` seharusnya number, bukan string. Validasi ketat menolak bentuk yang berbeda dari kontrak. Memperbaiki diam-diam menyembunyikan perubahan API dan bisa menyebabkan bug lain, misalnya `decimals + 1` menghasilkan "181". Lebih baik gagal di batas dengan pesan jelas.</p>
+  </details>
+</div>

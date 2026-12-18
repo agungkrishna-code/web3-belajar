@@ -1,0 +1,230 @@
+---
+order: 14
+title: "Proyek: Todo List"
+label: "Todo List"
+group: "Lima proyek"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 12<span class="chapter-type">PROYEK</span></p>
+  <h2>Proyek 2: Todo List.</h2>
+  <p class="chapter-lead">Todo list adalah latihan terbaik untuk mapping, struct, dan event. Ia juga menunjukkan batas blockchain: menyimpan teks panjang on-chain itu mahal dan sering tidak perlu.</p>
+  <ul class="goals">
+    <li>Menggabungkan mapping, struct, array id, dan modifier.</li>
+    <li>Membedakan data per pengguna dan data global.</li>
+    <li>Membuat event yang cukup untuk aplikasi.</li>
+    <li>Menilai kapan teks sebaiknya disimpan off-chain.</li>
+  </ul>
+</header>
+
+<h3>Spesifikasi</h3>
+
+<ul>
+  <li>Setiap pengguna punya daftar todo sendiri.</li>
+  <li>Teks maksimal 140 byte, tidak boleh kosong.</li>
+  <li>Pemilik bisa menambah, menandai selesai, dan menghapus.</li>
+  <li>Setiap todo punya id yang stabil dan tidak dipakai ulang.</li>
+  <li>Aplikasi bisa membaca satu todo atau seluruh todo milik satu pengguna.</li>
+</ul>
+
+<div class="code-block">
+  <div class="code-head"><span>src/TodoList.sol</span><button class="copy-btn" type="button" data-copy-target="code-12a">Salin</button></div>
+  <Snippet id="code-12a" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  contract TodoList {
+      struct Todo {
+          uint256 id;
+          string text;
+          bool done;
+          uint64 createdAt;
+      }
+
+      // pengguna => id => todo
+      mapping(address => mapping(uint256 => Todo)) private todos;
+
+      // pengguna => daftar id miliknya
+      mapping(address => uint256[]) private ids;
+
+      // id berikutnya per pengguna
+      mapping(address => uint256) public nextId;
+
+      event TodoCreated(address indexed owner, uint256 indexed id, string text);
+      event TodoToggled(address indexed owner, uint256 indexed id, bool done);
+      event TodoRemoved(address indexed owner, uint256 indexed id);
+
+      error TextKosong();
+      error TextTerlaluPanjang();
+      error TodoTidakAda();
+
+      modifier onlyTodoOwner(uint256 id) {
+          if (todos[msg.sender][id].id == 0) revert TodoTidakAda();
+          _;
+      }
+
+      function create(string calldata text) external returns (uint256 id) {
+          uint256 panjang = bytes(text).length;
+          if (panjang == 0) revert TextKosong();
+          if (panjang > 140) revert TextTerlaluPanjang();
+
+          id = ++nextId[msg.sender];         // mulai dari 1
+          todos[msg.sender][id] = Todo({
+              id: id,
+              text: text,
+              done: false,
+              createdAt: uint64(block.timestamp)
+          });
+          ids[msg.sender].push(id);
+
+          emit TodoCreated(msg.sender, id, text);
+      }
+
+      function toggle(uint256 id) external onlyTodoOwner(id) {
+          Todo storage todo = todos[msg.sender][id];
+          todo.done = !todo.done;
+          emit TodoToggled(msg.sender, id, todo.done);
+      }
+
+      function remove(uint256 id) external onlyTodoOwner(id) {
+          delete todos[msg.sender][id];
+
+          uint256[] storage daftar = ids[msg.sender];
+          for (uint256 i = 0; i < daftar.length; i++) {
+              if (daftar[i] == id) {
+                  daftar[i] = daftar[daftar.length - 1];
+                  daftar.pop();
+                  break;
+              }
+          }
+
+          emit TodoRemoved(msg.sender, id);
+      }
+
+      function get(address owner, uint256 id)
+          external
+          view
+          returns (Todo memory)
+      {
+          return todos[owner][id];
+      }
+
+      function list(address owner)
+          external
+          view
+          returns (Todo[] memory hasil)
+      {
+          uint256[] storage daftar = ids[owner];
+          hasil = new Todo[](daftar.length);
+
+          for (uint256 i = 0; i < daftar.length; i++) {
+              hasil[i] = todos[owner][daftar[i]];
+          }
+      }
+
+      function count(address owner) external view returns (uint256) {
+          return ids[owner].length;
+      }
+  }`} />
+</div>
+
+Perhatikan penggunaan `uint64(block.timestamp)`. Timestamp saat ini muat di `uint64` untuk waktu yang sangat lama, dan menyimpannya lebih kecil dari `uint256`. Packing dengan `bool done` dan `uint256 id` tetap tidak banyak menolong karena `string` memaksa layout sendiri, tetapi biasakan memilih ukuran yang masuk akal.
+
+### Kenapa id per pengguna
+
+Id yang dimulai dari 1 untuk setiap pengguna membuat penanda "tidak ada" menjadi jelas: `id == 0` berarti tidak ada. Kalau satu penghitung global dipakai, dua pengguna bisa memiliki id berbeda dan relasi antar data lebih rumit. Konsekuensinya, id tidak unik secara global. Kalau aplikasi butuh id global, gunakan penghitung global atau pasangan `(owner, id)`.
+
+### Gas dan batas desain
+
+Menyimpan string 140 byte ke storage bisa memakai beberapa slot. `list()` mengembalikan seluruh todo dan menyalin semuanya ke memory. Kalau satu pengguna punya ratusan todo, fungsi ini bisa kehabisan gas saat dipanggil dari kontrak lain, meskipun pemanggilan `view` dari luar biasanya hanya dibatasi RPC provider. Untuk aplikasi nyata, pertimbangkan:
+
+<ul>
+  <li>Simpan teks di IPFS atau database, on-chain hanya hash dan status.</li>
+  <li>Tambahkan pagination: `list(owner, offset, limit)`.</li>
+  <li>Pisahkan data yang perlu konsensus dari data yang hanya perlu ditampilkan.</li>
+</ul>
+
+<div class="code-block">
+  <div class="code-head"><span>test/TodoList.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-12b">Salin</button></div>
+  <Snippet id="code-12b" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  import {Test} from "forge-std/Test.sol";
+  import {TodoList} from "../src/TodoList.sol";
+
+  contract TodoListTest is Test {
+      TodoList todo;
+      address alice = address(0xA11CE);
+      address bob = address(0xB0B);
+
+      function setUp() public {
+          todo = new TodoList();
+      }
+
+      function testBuatDanToggle() public {
+          vm.prank(alice);
+          uint256 id = todo.create("belajar storage");
+
+          vm.prank(alice);
+          todo.toggle(id);
+
+          TodoList.Todo memory item = todo.get(alice, id);
+          assertEq(item.text, "belajar storage");
+          assertTrue(item.done);
+      }
+
+      function testTidakBisaToggleMilikOrangLain() public {
+          vm.prank(alice);
+          uint256 id = todo.create("milik alice");
+
+          vm.prank(bob);
+          vm.expectRevert(TodoList.TodoTidakAda.selector);
+          todo.toggle(id);
+      }
+
+      function testHapusMengurangiDaftar() public {
+          vm.startPrank(alice);
+          uint256 id = todo.create("hapus aku");
+          todo.remove(id);
+          vm.stopPrank();
+
+          assertEq(todo.count(alice), 0);
+          assertEq(todo.get(alice, id).id, 0);
+      }
+  }`} />
+</div>
+
+Test terakhir memeriksa dua hal: daftar id berkurang dan struct kembali ke default. Itu penting karena `delete` harus benar-benar mereset semua field.
+
+<div class="lab" id="lab-todo2">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab lanjutan</p>
+    <h3>Uji alur kontrak dari sisi pengguna</h3>
+    <p>Lab 04 di Bab 06 adalah versi sederhana. Di sini kamu bisa melihat alur yang sama seperti aplikasi nyata: buat, toggle, hapus, lalu baca daftar.</p>
+  </div>
+  <div class="lab-body">
+    <div class="inline-form">
+      <div class="field"> <label for="todo2-input">Todo baru</label> <input id="todo2-input" type="text" maxlength="140" placeholder="Tulis maksimal 140 karakter" autocomplete="off" /> </div>
+      <button class="btn btn-primary" id="todo2-add" type="button">create()</button>
+    </div>
+    <ul class="data-list" id="todo2-list" aria-label="Daftar todo"></ul>
+    <p class="status" id="todo2-status" role="status" aria-live="polite">Daftar kosong.</p>
+    <p class="lab-note">Teks kosong dan teks lebih dari 140 karakter ditolak, sama seperti kontrak. Setiap perubahan menghasilkan event yang bisa dibaca aplikasi.</p>
+  </div>
+</div>
+
+<aside class="warn">
+  <span class="note-label">Privasi</span>
+  <p>Semua teks todo tersimpan publik di blockchain. Siapa pun bisa membacanya, meskipun tidak ada fungsi baca. Jangan menyimpan catatan pribadi, alamat, atau informasi sensitif di kontrak publik. Untuk data privat, simpan terenkripsi off-chain dan on-chain hanya hash atau izin akses.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Tambahkan fungsi `rename(uint256 id, string calldata text)`. Aturan apa yang perlu kamu tegakkan, dan event apa yang perlu dibuat?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Fungsi harus memakai pengecekan pemilik, menolak teks kosong dan lebih dari 140 byte, serta memperbarui field `text`. Event `TodoRenamed(owner, id, text)` membantu aplikasi memperbarui tampilan tanpa membaca ulang semuanya. Uji juga bahwa pengguna lain tidak bisa mengganti nama todo milik orang lain.</p>
+  </details>
+</div>

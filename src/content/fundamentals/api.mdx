@@ -1,0 +1,154 @@
+---
+order: 11
+title: "HTTP dan API"
+group: "Async dan data"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 09<span class="chapter-type">DATA</span></p>
+  <h2>API adalah percakapan. Status adalah jawaban pertama.</h2>
+  <p class="chapter-lead">Request HTTP punya method, URL, header, dan kadang body. Response punya status, header, dan body. Sebagian besar bug integrasi bukan soal JSON, tetapi soal salah membaca status: menganggap 404 sebagai sukses, mengabaikan 429, atau mengira fetch reject saat server membalas 500.</p>
+  <ul class="goals">
+    <li>Memilih method dan status yang sesuai.</li>
+    <li>Memahami bahwa `fetch` hanya reject saat gagal jaringan.</li>
+    <li>Menangani error HTTP, timeout, rate limit, dan body yang tidak valid.</li>
+    <li>Menulis request yang tidak membocorkan secret dan tidak membanjiri server.</li>
+  </ul>
+</header>
+
+### Anatomi request dan response
+
+<div class="code-block">
+  <div class="code-head"><span>request.json</span><button class="copy-btn" type="button" data-copy-target="code-09-request">Salin</button></div>
+  <Snippet id="code-09-request" lang="http" code={`GET /api/tokens?chain=sepolia&limit=20 HTTP/1.1
+  Host: example.com
+  Accept: application/json
+  Authorization: Bearer <token>
+
+  HTTP/1.1 200 OK
+  Content-Type: application/json; charset=utf-8
+  Cache-Control: max-age=60
+
+  {
+    "data": [
+      { "symbol": "ETH", "decimals": 18, "supplyWei": "120000000000000000000000000" }
+    ],
+    "next": null
+  }`} />
+</div>
+
+Method menjelaskan niat. `GET` membaca dan tidak boleh mengubah state. `POST` membuat resource atau memicu aksi. `PUT` mengganti seluruh resource. `PATCH` mengubah sebagian. `DELETE` menghapus. Method yang aman dan idempoten bisa diulang tanpa efek tambahan; `POST` biasanya tidak.
+
+### Kelas status
+
+<div class="table-wrap">
+  <table>
+    <caption>Yang harus dilakukan berbeda untuk setiap kelas.</caption>
+    <thead>
+      <tr><th scope="col">Kelas</th><th scope="col">Arti</th><th scope="col">Tindakan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>2xx</td><td>Sukses</td><td>Baca body sesuai content-type. 204 berarti tidak ada body.</td></tr>
+      <tr><td>3xx</td><td>Redirect</td><td>fetch mengikuti redirect secara default. Periksa `redirect` bila perlu.</td></tr>
+      <tr><td>4xx</td><td>Kesalahan pemanggil</td><td>Perbaiki input, autentikasi, atau path. Jangan retry buta.</td></tr>
+      <tr><td>5xx</td><td>Kesalahan server</td><td>Retry terbatas dengan backoff. Tampilkan pesan jujur.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="lab" id="lab-api">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 07</p>
+    <h3>Pilih status, lihat respons, dan tentukan tindakan.</h3>
+    <p>Lab menampilkan respons simulasi untuk beberapa status HTTP dan satu kegagalan jaringan. Perhatikan kapan `res.ok` bernilai true dan kapan fetch justru reject.</p>
+  </div>
+  <div class="lab-body">
+    <div class="api-grid">
+      <div class="api-controls">
+        <div class="field"> <label for="api-method">Method</label> <select id="api-method"> <option value="GET">GET</option> <option value="POST">POST</option> </select> </div>
+        <div class="field"> <label for="api-status">Status respons</label> <select id="api-status"> <option value="200">200 OK</option> <option value="201">201 Created</option> <option value="204">204 No Content</option> <option value="400">400 Bad Request</option> <option value="401">401 Unauthorized</option> <option value="404">404 Not Found</option> <option value="429">429 Too Many Requests</option> <option value="500">500 Internal Server Error</option> <option value="503">503 Service Unavailable</option> <option value="network">Jaringan gagal (fetch reject)</option> </select> </div>
+        <div class="lab-actions"> <button class="btn btn-primary" id="api-run" type="button">Tampilkan respons</button> </div>
+        <p class="status" id="api-verdict" role="status" aria-live="polite"></p>
+      </div>
+      <div>
+        <span class="api-badge" id="api-badge">HTTP</span>
+        <pre class="api-response" id="api-response" aria-live="polite">{""}</pre>
+        <ul class="api-checklist" id="api-checklist"></ul>
+      </div>
+    </div>
+    <aside class="note">
+      <span class="note-label">Yang diamati</span>
+      <p>`fetch` resolve untuk 404 dan 500. Ia hanya reject saat request tidak pernah mendapat respons, misalnya DNS gagal, offline, atau dibatalkan. Karena itu periksa `response.ok` sebelum membaca body sebagai data sukses.</p>
+    </aside>
+  </div>
+</div>
+
+### Pola fetch yang jujur
+
+<div class="code-block">
+  <div class="code-head"><span>fetch-token.js</span><button class="copy-btn" type="button" data-copy-target="code-09-fetch">Salin</button></div>
+  <Snippet id="code-09-fetch" lang="js" code={`async function getTokens(signal) {
+    const response = await fetch("/api/tokens", {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal
+    });
+
+    const type = response.headers.get("content-type") || "";
+
+    if (!response.ok) {
+      const body = type.includes("application/json")
+        ? await response.json().catch(() => null)
+        : null;
+      throw new Error(
+        body?.message || \`Permintaan gagal dengan status \${response.status}\`
+      );
+    }
+
+    if (response.status === 204) return [];
+
+    if (!type.includes("application/json")) {
+      throw new Error("Respons bukan JSON. Periksa endpoint atau proxy.");
+    }
+
+    return response.json();
+  }`} />
+</div>
+
+Response body hanya bisa dibaca sekali. Kalau kamu sudah memanggil `response.json()`, memanggilnya lagi akan error. Simpan hasilnya di variabel. Untuk response error, baca body dengan aman memakai `.catch(() => null)` agar kegagalan parsing tidak menutupi status aslinya.
+
+### Query, pagination, dan cache
+
+Query parameter dipakai untuk filter dan pagination. Jangan menaruh data sensitif di URL karena URL tercatat di log, histori browser, dan referer. Gunakan cursor atau page yang eksplisit; jangan mengandalkan urutan yang tidak dijamin. Untuk data yang jarang berubah, manfaatkan `Cache-Control` atau cache di framework.
+
+<div class="code-block">
+  <div class="code-head"><span>query.js</span><button class="copy-btn" type="button" data-copy-target="code-09-query">Salin</button></div>
+  <Snippet id="code-09-query" lang="js" code={`const params = new URLSearchParams({
+    chain: "sepolia",
+    limit: "20",
+    cursor: lastId ?? ""
+  });
+
+  const response = await fetch(\`/api/tokens?\${params.toString()}\`);
+  const page = await response.json();
+
+  // page = { data: [...], next: "cursor-berikutnya" }
+  // Hentikan saat next null, bukan saat data.length === 0.`} />
+</div>
+
+<aside class="warn">
+  <span class="note-label">Secret tidak pernah di client</span>
+  <p>API key yang ditulis di kode frontend bisa dibaca siapa saja. Simpan di server, gunakan route handler sebagai proxy, dan batasi izin key tersebut. Prefix `NEXT_PUBLIC_` berarti nilai itu memang publik; jangan memakainya untuk secret.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Endpoint mengembalikan 429 dengan header `Retry-After: 30`. Apa yang salah dari kode `while (true) { await fetch(url); }`? Tulis perbaikan singkatnya.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Kode itu membanjiri server tanpa batas dan mengabaikan instruksi retry. Perbaikan: baca header, tunggu minimal 30 detik, batasi percobaan, dan hentikan bila pengguna membatalkan. Jangan retry 429 secara agresif.</p>
+  </details>
+</div>

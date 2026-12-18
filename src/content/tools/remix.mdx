@@ -1,0 +1,144 @@
+---
+order: 7
+title: "Remix IDE"
+group: "Fondasi"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 05<span class="chapter-type">PRAKTIK</span></p>
+  <h2>Remix adalah meja kerja yang bisa dibuka di mana saja.</h2>
+  <p class="chapter-lead">Remix menghapus hambatan instalasi. Kamu bisa menulis, mengompilasi, men-deploy ke VM browser, dan menelusuri transaksi dalam hitungan menit. Keterbatasannya baru terasa saat proyek tumbuh.</p>
+  <ul class="goals">
+    <li>Menjalankan alur compile, deploy, dan panggil di Remix VM.</li>
+    <li>Membedakan Remix VM, browser extension, dan provider lokal.</li>
+    <li>Membaca call trace dan state di debugger.</li>
+    <li>Tahu kapan pindah ke Foundry.</li>
+  </ul>
+</header>
+
+### Alur pertama di Remix
+
+<ol class="steps">
+  <li>
+    <strong>Buka dan buat file</strong>
+    <p>Kunjungi <a href="https://remix.ethereum.org" target="_blank" rel="noopener noreferrer">remix.ethereum.org</a>, buat file di `contracts/Counter.sol`, lalu tempel kontrak sederhana.</p>
+  </li>
+  <li>
+    <strong>Pilih compiler yang cocok</strong>
+    <p>Buka plugin Solidity Compiler. Pilih versi yang memenuhi pragma, misalnya 0.8.24 atau lebih baru. Perhatikan optimizer dan EVM version sebelum menekan Compile.</p>
+  </li>
+  <li>
+    <strong>Deploy ke Remix VM</strong>
+    <p>Buka Deploy &amp; Run. Pilih environment <em>Remix VM</em>. Remix menyediakan 10 akun dengan 100 ETH masing-masing. Deploy, lalu buka kontrak di daftar Deployed Contracts.</p>
+  </li>
+  <li>
+    <strong>Panggil dan baca terminal</strong>
+    <p>Panggil `increment()`. Setiap klik adalah transaksi. Terminal menampilkan status, gas, dan tombol Debug. Panggil `count()` untuk membaca state tanpa transaksi.</p>
+  </li>
+  <li>
+    <strong>Hancurkan state dengan sengaja</strong>
+    <p>Kirim nilai yang memicu `require`, lalu baca pesan revert. State kembali, tetapi gas tetap dipakai. Ini pengalaman yang harus kamu rasakan sekali.</p>
+  </li>
+</ol>
+
+<div class="code-block">
+  <div class="code-head"><span>Counter.sol untuk Remix</span><button class="copy-btn" type="button" data-copy-target="code-05-counter">Salin</button></div>
+  <Snippet id="code-05-counter" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  contract Counter {
+      uint256 public count;
+      address public immutable owner;
+
+      error BukanOwner();
+
+      constructor() {
+          owner = msg.sender;
+      }
+
+      function increment() external {
+          if (msg.sender != owner) revert BukanOwner();
+          count += 1;
+      }
+
+      function reset() external {
+          if (msg.sender != owner) revert BukanOwner();
+          count = 0;
+      }
+  }`} />
+</div>
+
+### Environment, bukan sekadar tombol deploy
+
+<div class="table-wrap">
+  <table>
+    <caption>Pilihan environment di Deploy &amp; Run dan konsekuensinya.</caption>
+    <thead>
+      <tr><th scope="col">Environment</th><th scope="col">Transaksi ditandatangani oleh</th><th scope="col">Cocok untuk</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Remix VM</td><td>Akun simulasi di browser</td><td>Belajar, eksperimen, test manual cepat</td></tr>
+      <tr><td>Browser Extension</td><td>Wallet seperti MetaMask</td><td>Deploy ke testnet dengan akunmu</td></tr>
+      <tr><td>WalletConnect</td><td>Wallet di perangkat lain</td><td>Alur signature mobile</td></tr>
+      <tr><td>Foundry Provider</td><td>Anvil lokal</td><td>Menghubungkan Remix ke node Foundry</td></tr>
+      <tr><td>External HTTP Provider</td><td>Node RPC yang kamu tentukan</td><td>Node lokal atau jaringan khusus</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Remix VM menyimpan state di browser. Kamu bisa me-refresh halaman tanpa kehilangan state jika opsi simpan aktif, tetapi penyimpanan browser bukan jaminan. Untuk eksperimen yang ingin diulang, simpan source di Git atau ekspor workspace. Untuk proyek nyata, jangan menjadikan Remix satu-satunya tempat kode hidup.
+
+### Debugger: melihat ke dalam transaksi
+
+Klik tombol Debug di samping transaksi di terminal. Panel debugger menampilkan call trace, state dan variabel lokal, stack, memory, serta opcode. Kamu bisa memasang breakpoint di editor dan melangkah per opcode. Untuk mencari penyebab revert, mulai dari call trace lalu masuk ke call yang gagal.
+
+Jangan mencoba memahami semua opcode pada hari pertama. Cari tiga hal: fungsi mana yang dipanggil, nilai argumennya, dan di baris mana eksekusi berhenti. Setelah itu, cek state sebelum dan sesudah call.
+
+### Plugin unit testing
+
+Remix punya plugin Solidity Unit Testing. Aktifkan dari Plugin Manager, tentukan folder `tests`, lalu tulis file berakhiran `_test.sol`. Test memakai `Assert.equal` dan fungsi lifecycle seperti `beforeAll` dan `beforeEach`. Untuk mengatur pengirim dan nilai, pakai NatSpec seperti `/// #sender: account-1` dan `/// #value: 100`.
+
+Plugin ini berguna untuk latihan cepat, tetapi tidak menggantikan test Foundry yang bisa dijalankan di CI, memakai fuzz, dan menyimpan hasil dalam repository.
+
+<div class="lab" id="lab-remix">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 04</p>
+    <h3>Deploy ke Remix VM, lalu ganti environment.</h3>
+    <p>Simulasi ini menunjukkan perbedaan environment. Remix VM bisa langsung deploy. Browser Extension membutuhkan wallet yang tidak ada di lab ini, jadi deploy ditahan.</p>
+  </div>
+  <div class="lab-body">
+    <div class="remix-bar"> <label class="mono" for="remix-env">Environment <select id="remix-env"> <option value="vm">Remix VM</option> <option value="browser">Browser Extension</option> </select> </label> <span id="remix-chain">chain 31337 / akun uji</span> </div>
+    <div class="remix-body">
+      <div class="field"> <label for="remix-account">Akun pengirim</label> <select id="remix-account"> <option value="0x5B38Da6a701c568545dCfcB03FcB875f56beddC4">account-0</option> <option value="0xAb8483F64d9C6d1EcF9b849Ae677dD3315835cb2">account-1</option> </select> </div>
+      <div class="lab-actions"> <button class="btn btn-primary" id="remix-deploy" type="button">Deploy Counter</button> <button class="btn btn-quiet" id="remix-reset" type="button">Reset VM</button> </div>
+      <div class="remix-contract" id="remix-contract" hidden="">
+        <h4>Counter</h4>
+        <span class="addr" id="remix-address">0x5FbD...0Aa3</span>
+        <div class="fn-row">`count() view`<span class="fn-val" id="remix-count">0</span></div>
+        <div class="fn-row"><button class="btn btn-small btn-quiet" id="remix-inc" type="button">increment()</button><span class="fn-val" id="remix-owner">owner</span></div>
+      </div>
+      <ul class="event-log" id="remix-log">
+        <li class="event-log-empty"><span class="log-no">--</span><span>Belum ada transaksi.</span></li>
+      </ul>
+      <p class="status" id="remix-status" role="status" aria-live="polite">Pilih environment lalu deploy.</p>
+    </div>
+    <p class="lab-note">Di Remix sungguhan, Browser Extension akan memunculkan popup wallet. Di lab ini tidak ada wallet, jadi tombol deploy sengaja ditahan agar kamu tidak mengira transaksi nyata sudah terjadi.</p>
+  </div>
+</div>
+
+<aside class="note">
+  <span class="note-label">Inti bab</span>
+  <p>Remix adalah tempat tercepat untuk melihat hubungan kode, transaksi, dan state. Ia juga punya debugger visual yang bagus. Pindah ke Foundry saat kamu butuh test otomatis, fuzz, invariant, dan pipeline CI.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Deploy Counter di Remix VM, panggil `increment()` dari akun pertama, lalu ganti ke akun kedua dan coba lagi. Baca revert yang muncul, lalu jelaskan mengapa state tidak berubah.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Akun kedua bukan `owner`, sehingga fungsi revert dengan `BukanOwner`. Transaksi gagal dan state `count` kembali ke nilai sebelumnya, tetapi gas tetap dibayar. Ini contoh access control yang benar dan biaya kegagalan yang nyata.</p>
+  </details>
+</div>

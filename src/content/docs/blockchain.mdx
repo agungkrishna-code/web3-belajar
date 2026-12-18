@@ -1,0 +1,69 @@
+---
+order: 3
+title: "Apa itu blockchain"
+group: "Fondasi"
+---
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 01</p>
+  <h2>Apa itu blockchain?</h2>
+  <p class="chapter-lead">Blockchain adalah buku besar yang disimpan banyak komputer, di mana setiap halaman baru mengunci halaman sebelumnya. Kalau satu angka diubah, semua kunci setelahnya patah.</p>
+  <ul class="goals">
+    <li>Menjelaskan blockchain tanpa memakai kata "revolusioner".</li>
+    <li>Menyebut empat bagian yang selalu ada: transaksi, blok, hash, dan konsensus.</li>
+    <li>Memahami kenapa riwayat lama sulit diubah, tetapi bukan mustahil.</li>
+    <li>Mengenali hal yang tidak dijamin oleh blockchain.</li>
+  </ul>
+</header>
+
+### Bagaimana riwayat perubahan diperiksa?
+
+Database bisa menyimpan saldo terkini sekaligus riwayat perubahan melalui log audit. Dalam sistem terpusat, pengelola menentukan siapa yang boleh memperbarui data dan memeriksa log tersebut. Blockchain menyimpan riwayat perubahan yang sudah disepakati. Setiap komputer yang menyimpan salinan bisa memeriksa apakah riwayat itu masih konsisten.
+
+Setiap kumpulan transaksi dibungkus menjadi <strong>blok</strong>. Blok baru menyimpan sidik jari (<strong>hash</strong>) blok sebelumnya. Karena sidik jari itu ikut berubah kalau isi blok lama berubah, blok-blok membentuk rantai yang saling mengunci. Itulah asal nama <em>blockchain</em>.
+
+<div class="definition"> <strong>Definisi kerja:</strong> blockchain adalah urutan blok yang saling terhubung oleh hash, disimpan dan divalidasi oleh banyak node, lalu diperbarui mengikuti aturan konsensus yang sama. </div>
+
+### Empat bagian yang selalu ada
+
+<ul>
+  <li><strong>Transaksi:</strong> instruksi bertanda tangan, misalnya "kirim 0,5 ETH ke alamat ini" atau "panggil fungsi kontrak dengan data ini".</li>
+  <li><strong>Blok:</strong> paket transaksi yang disepakati untuk ditambahkan pada urutan. Satu blok punya nomor, waktu, dan batas ukuran.</li>
+  <li><strong>Hash:</strong> sidik jari data. Fungsinya mengunci isi blok dan memungkinkan komputer lain memeriksa perubahan dengan cepat.</li>
+  <li><strong>Konsensus dan node:</strong> aturan dan komputer yang memutuskan blok mana yang sah. Tanpa ini, rantai hanya file lokal yang bisa disunting siapa saja.</li>
+</ul>
+
+<div class="diagram">
+  <svg viewBox="0 0 720 210" role="img" aria-labelledby="chain-title chain-desc"> <title id="chain-title">Tiga blok yang saling terhubung oleh hash</title> <desc id="chain-desc">Blok 11 punya hash 9f2c. Blok 12 menyimpan prev 9f2c dan punya hash 00a1. Blok 13 menyimpan prev 00a1 dan punya hash 3d7e.</desc> <rect class="svg-box" x="14" y="30" width="204" height="144" rx="2"></rect> <text class="svg-label" x="30" y="56">Blok 11</text> <text class="svg-small" x="30" y="82">3 transaksi</text> <text class="svg-small" x="30" y="104">hash: 9f2c...</text> <text class="svg-small" x="30" y="126">prev: 71be...</text> <text class="svg-small" x="30" y="148">waktu: 12:00</text> <rect class="svg-box" x="258" y="30" width="204" height="144" rx="2"></rect> <text class="svg-label" x="274" y="56">Blok 12</text> <text class="svg-small" x="274" y="82">5 transaksi</text> <text class="svg-small" x="274" y="104">hash: 00a1...</text> <text class="svg-small" x="274" y="126">prev: 9f2c...</text> <text class="svg-small" x="274" y="148">waktu: 12:12</text> <rect class="svg-box-accent svg-box" x="502" y="30" width="204" height="144" rx="2"></rect> <text class="svg-label" x="518" y="56">Blok 13</text> <text class="svg-small" x="518" y="82">2 transaksi</text> <text class="svg-small" x="518" y="104">hash: 3d7e...</text> <text class="svg-small" x="518" y="126">prev: 00a1...</text> <text class="svg-small" x="518" y="148">waktu: 12:24</text> <line class="svg-arrow" x1="220" y1="102" x2="250" y2="102"></line> <path class="svg-arrow-head" d="M250 102l-7 -4v8z"></path> <line class="svg-arrow" x1="464" y1="102" x2="494" y2="102"></line> <path class="svg-arrow-head" d="M494 102l-7 -4v8z"></path> </svg>
+  <p class="diagram-caption">Blok 13 menyimpan hash Blok 12. Kalau isi Blok 12 berubah, hash-nya berubah, dan tautan dari Blok 13 tidak lagi cocok. Ilustrasi angka, bukan data jaringan nyata.</p>
+</div>
+
+### Kenapa data lama sulit diubah
+
+Bayangkan kamu mengubah satu transaksi di Blok 12. Hash Blok 12 berubah. Blok 13 masih menunjuk ke hash lama, jadi tautannya putus. Kamu bisa menghitung ulang hash pada salinanmu, tetapi node lain tetap memeriksa riwayat itu menurut aturan jaringan.
+
+Di jaringan proof of work seperti Bitcoin, penyerang perlu menghasilkan rantai valid dengan kerja kumulatif lebih besar untuk menggantikan riwayat. Di [Ethereum dengan proof of stake](https://ethereum.org/en/developers/docs/consensus-mechanisms/pos/), validator mengusulkan blok dan memberi suara. Menghitung ulang hash saja tidak menghasilkan suara validator yang diperlukan untuk finalitas.
+
+### Apa yang blockchain tidak janjikan
+
+<ul>
+  <li><strong>Bukan otomatis privat.</strong> Alamat bersifat pseudonim, bukan anonim. Semua transaksi bisa dibaca siapa saja.</li>
+  <li><strong>Bukan otomatis gratis.</strong> Menulis state ke jaringan membutuhkan biaya komputasi yang disebut gas.</li>
+  <li><strong>Bukan tempat semua data.</strong> Menyimpan foto, video, atau data pribadi on-chain mahal dan sering kali tidak pantas.</li>
+  <li><strong>Bukan jaminan bebas bug.</strong> Smart contract bisa salah, dapat dieksploitasi, atau memiliki admin key.</li>
+  <li><strong>Bukan jaminan data dunia nyata benar.</strong> Kalau oracle memasukkan harga yang salah, jaringan bisa sepakat pada angka yang salah.</li>
+</ul>
+
+<aside class="note">
+  <span class="note-label">Inti bab</span>
+  <p>Blockchain menjamin integritas riwayat yang sudah ditulis dan disepakati. Blockchain tidak menjamin bahwa isi dunia nyata benar, bahwa kode bebas bug, atau bahwa penggunanya terlindungi.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Jelaskan dengan kata-katamu sendiri: kenapa mengubah satu transaksi di blok lama memaksa mengubah semua blok setelahnya?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Karena setiap blok menyimpan hash blok sebelumnya. Mengubah isi satu blok mengubah hash-nya. Blok berikutnya masih menunjuk ke hash lama, sehingga tautannya tidak valid. Untuk membuat rantai baru yang konsisten, semua blok setelah titik perubahan harus dihitung ulang dan disepakati ulang oleh jaringan.</p>
+  </details>
+</div>

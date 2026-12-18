@@ -1,0 +1,147 @@
+---
+order: 17
+title: "Frontend ke Sepolia"
+group: "Frontend dan rilis"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 15<span class="chapter-type">PRAKTIK</span></p>
+  <h2>Frontend tidak boleh menebak chain.</h2>
+  <p class="chapter-lead">Aplikasi yang terhubung ke Sepolia harus tahu chain ID, RPC, alamat kontrak, dan ABI. Kalau salah satu berbeda, pengguna bisa melihat data kosong, mengirim ke alamat yang tidak ada, atau menandatangani transaksi di jaringan yang salah. Konfigurasi chain adalah bagian dari keamanan, bukan hanya convenience.</p>
+  <ul class="goals">
+    <li>Mengonfigurasi Wagmi untuk Sepolia dengan transport yang jelas.</li>
+    <li>Mendeteksi chain wallet yang salah dan meminta switch.</li>
+    <li>Memisahkan environment publik dari secret.</li>
+    <li>Men-deploy frontend tanpa mengunci alamat lama.</li>
+  </ul>
+</header>
+
+### Config Wagmi untuk Sepolia
+
+Contoh memakai Wagmi 2 dan Viem 2. Kalau kamu memasang versi mayor yang lebih baru, periksa panduan migrasinya. Nama hook dan opsi transport bisa berubah.
+
+<div class="code-block">
+  <div class="code-head"><span>lib/wagmi.ts</span><button class="copy-btn" type="button" data-copy-target="code-15-config">Salin</button></div>
+  <Snippet id="code-15-config" lang="ts" code={`import { createConfig, http } from "wagmi";
+  import { sepolia } from "wagmi/chains";
+  import { injected } from "wagmi/connectors";
+
+  const rpcUrl =
+    process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL ??
+    "https://ethereum-sepolia-rpc.publicnode.com";
+
+  export const config = createConfig({
+    chains: [sepolia],
+    connectors: [injected()],
+    transports: {
+      [sepolia.id]: http(rpcUrl)
+    },
+    ssr: true
+  });`} />
+</div>
+
+Kalau `NEXT_PUBLIC_SEPOLIA_RPC_URL` berisi API key berkuota, key itu akan terlihat di browser. Untuk aplikasi publik, pakai endpoint yang memang untuk klien, key yang dibatasi domain, atau proxy server. Jangan menaruh key rahasia di variabel publik hanya karena lebih mudah.
+
+### Mendeteksi chain yang salah
+
+Wallet bisa berada di mainnet saat aplikasi mengharapkan Sepolia. Jangan mengirim transaksi dan berharap wallet memilih chain yang benar. Bandingkan `useChainId()` dengan chain target, tampilkan peringatan, dan sediakan tombol switch.
+
+<div class="code-block">
+  <div class="code-head"><span>components/network-guard.tsx</span><button class="copy-btn" type="button" data-copy-target="code-15-switch">Salin</button></div>
+  <Snippet id="code-15-switch" lang="tsx" code={`"use client";
+
+  import { sepolia } from "wagmi/chains";
+  import { useChainId, useSwitchChain } from "wagmi";
+
+  export function NetworkGuard() {
+    const chainId = useChainId();
+    const { switchChain, isPending } = useSwitchChain();
+
+    if (chainId === sepolia.id) return null;
+
+    return (
+      <div role="alert" className="warn">
+        <p>Wallet berada di chain {chainId}. Aplikasi ini hanya mendukung Sepolia.</p>
+        <button
+          type="button"
+          disabled={isPending}
+          onClick={() => switchChain({ chainId: sepolia.id })}
+        >
+          {isPending ? "Menunggu wallet..." : "Pindah ke Sepolia"}
+        </button>
+      </div>
+    );
+  }`} />
+</div>
+
+Kalau wallet belum mengenal Sepolia, pengguna mungkin perlu menambahkan chain. Viem menyediakan aksi `addChain` pada wallet client. Jangan memaksa; tampilkan instruksi dan tangani penolakan sebagai keadaan normal.
+
+<div class="code-block">
+  <div class="code-head"><span>Menambahkan chain jika belum ada</span><button class="copy-btn" type="button" data-copy-target="code-15-add">Salin</button></div>
+  <Snippet id="code-15-add" lang="tsx" code={`import { sepolia } from "viem/chains";
+  import { useWalletClient } from "wagmi";
+
+  const { data: walletClient } = useWalletClient();
+
+  async function addSepolia() {
+    if (!walletClient) return;
+    await walletClient.addChain({ chain: sepolia });
+  }`} />
+</div>
+
+### Environment publik
+
+<div class="code-block">
+  <div class="code-head"><span>.env.local</span><button class="copy-btn" type="button" data-copy-target="code-15-env">Salin</button></div>
+  <Snippet id="code-15-env" lang="bash" code={`# Aman terlihat di browser
+  NEXT_PUBLIC_CHAIN_ID=11155111
+  NEXT_PUBLIC_MINI_VAULT_ADDRESS=0xALAMAT_KONTRAK_SEPOLIA
+  NEXT_PUBLIC_SEPOLIA_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
+
+  # Jangan beri prefix NEXT_PUBLIC_
+  # SEPOLIA_DEPLOYER_PRIVATE_KEY=...
+  # ETHERSCAN_API_KEY=...`} />
+</div>
+
+Alamat kontrak dan chain ID boleh publik. Private key deployer tidak pernah masuk ke frontend. API key Etherscan untuk verifikasi juga tidak. Kalau aplikasi membutuhkan API key untuk membaca data, buat route server yang memproksikan request, lalu batasi key itu ke domain dan kuota.
+
+### Deploy frontend
+
+Vercel, Netlify, Cloudflare Pages, atau hosting statis lain bisa menayangkan frontend. Yang perlu diperhatikan: environment variable harus diisi di platform, build harus memakai alamat kontrak yang benar, dan redeploy diperlukan saat alamat berubah. Jangan mengandalkan cache lama setelah deploy ulang kontrak.
+
+<ul>
+  <li>Simpan alamat kontrak di satu modul konfigurasi, bukan tersebar di komponen.</li>
+  <li>Tambahkan halaman atau pesan yang jelas jika chain tidak didukung.</li>
+  <li>Uji build produksi, bukan hanya dev server.</li>
+  <li>Cantumkan tautan explorer di UI dan README.</li>
+  <li>Jangan menaruh secret di build log atau variabel publik.</li>
+</ul>
+
+<div class="warn">
+  <span class="note-label">Alamat lama di cache</span>
+  <p>Setelah deploy kontrak baru, frontend lama bisa masih menunjuk alamat sebelumnya. Periksa build env dan redeploy. Kalau memakai CDN, pastikan HTML dan bundle terbaru tidak tertahan cache.</p>
+</div>
+
+<div class="lab" id="lab-chain">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 10</p>
+    <h3>Cocokkan chain wallet dengan chain aplikasi.</h3>
+    <p>Pilih chain wallet dan chain yang diharapkan aplikasi. Lab menunjukkan apakah transaksi aman dikirim, dan apa yang harus dilakukan jika tidak cocok.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field-row">
+      <div class="field"> <label for="wallet-chain">Chain di wallet</label> <select id="wallet-chain"> <option value="11155111">Sepolia (11155111)</option> <option value="1">Ethereum Mainnet (1)</option> <option value="31337">Anvil (31337)</option> </select> </div>
+      <div class="field"> <label for="app-chain">Chain yang diharapkan aplikasi</label> <select id="app-chain"> <option value="11155111">Sepolia (11155111)</option> <option value="1">Ethereum Mainnet (1)</option> <option value="31337">Anvil (31337)</option> </select> </div>
+    </div>
+    <div class="chain-switcher">
+      <div class="chain-card" id="wallet-chain-card"><strong>Wallet</strong><span>Sepolia, chain 11155111</span></div>
+      <div class="chain-card" id="app-chain-card"><strong>Aplikasi</strong><span>Sepolia, chain 11155111</span></div>
+    </div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="chain-check" type="button">Periksa konfigurasi</button> <button class="btn btn-quiet" id="chain-switch" type="button">Minta wallet pindah</button> </div>
+    <p class="status" id="chain-status" role="status" aria-live="polite">Pilih chain lalu periksa.</p>
+    <p class="lab-note">Transaksi yang dikirim di chain salah bisa memanggil alamat yang tidak ada atau kontrak lain. Selalu bandingkan chain ID, bukan nama jaringan yang tampil di wallet.</p>
+  </div>
+</div>

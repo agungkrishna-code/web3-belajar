@@ -1,0 +1,111 @@
+---
+order: 17
+title: "Git dari nol"
+group: "Kerja dan proyek"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 15<span class="chapter-type">KERJA</span></p>
+  <h2>Git adalah mesin waktu untuk pohon file, bukan tombol simpan.</h2>
+  <p class="chapter-lead">Git mencatat snapshot dari isi proyek. Tiga tempat perlu kamu bedakan: working tree yang kamu edit, index yang kamu siapkan, dan commit yang sudah tersimpan. Sebagian besar kebingungan Git hilang saat tiga tempat ini jelas.</p>
+  <ul class="goals">
+    <li>Menjelaskan working tree, staging area, dan commit.</li>
+    <li>Memakai `status`, `add`, `commit`, `diff`, dan `log`.</li>
+    <li>Membuat branch, menggabungkan, dan menyelesaikan konflik sederhana.</li>
+    <li>Membatalkan perubahan tanpa menghancurkan pekerjaan yang belum disimpan.</li>
+  </ul>
+</header>
+
+### Tiga tempat
+
+<div class="diagram">
+  <svg viewBox="0 0 720 230" role="img" aria-labelledby="git-title git-desc"> <title id="git-title">Working tree, staging area, dan repository</title> <desc id="git-desc">File yang diedit berada di working tree. git add memindahkan snapshot ke staging area atau index. git commit menyimpan isi staging sebagai commit permanen di repository. git restore membuang perubahan working tree. git restore --staged mengeluarkan file dari staging tanpa menyentuh working tree.</desc> <rect class="svg-box" x="14" y="60" width="190" height="100" rx="2"></rect> <text class="svg-label" x="30" y="88">Working tree</text> <text class="svg-small" x="30" y="112">file yang kamu edit</text> <text class="svg-small" x="30" y="132">belum tentu di-stage</text> <rect class="svg-box-accent svg-box" x="264" y="60" width="190" height="100" rx="2"></rect> <text class="svg-label" x="280" y="88">Staging / index</text> <text class="svg-small" x="280" y="112">snapshot untuk commit</text> <text class="svg-small" x="280" y="132">dipilih dengan git add</text> <rect class="svg-box" x="514" y="60" width="190" height="100" rx="2"></rect> <text class="svg-label" x="530" y="88">Repository</text> <text class="svg-small" x="530" y="112">commit permanen</text> <text class="svg-small" x="530" y="132">riwayat yang bisa dibagikan</text> <line class="svg-arrow" x1="206" y1="95" x2="256" y2="95"></line> <path class="svg-arrow-head" d="M256 95l-7 -4v8z"></path> <text class="svg-small" x="206" y="86">git add</text> <line class="svg-arrow" x1="456" y1="95" x2="506" y2="95"></line> <path class="svg-arrow-head" d="M506 95l-7 -4v8z"></path> <text class="svg-small" x="456" y="86">git commit</text> <path class="svg-line" d="M256 140H200V182H104" stroke-dasharray="4 4"></path> <path class="svg-arrow-head" d="M104 182l7 -4v8z"></path> <text class="svg-small" x="118" y="198">git restore file</text> <path class="svg-line" d="M506 140H456V182H360" stroke-dasharray="4 4"></path> <path class="svg-arrow-head" d="M360 182l7 -4v8z"></path> <text class="svg-small" x="370" y="198">git restore --staged</text> </svg>
+  <p class="diagram-caption">Commit hanya berisi apa yang ada di staging. File yang diubah tetapi tidak di-add tidak ikut commit. Itu sebabnya `git add` bukan formalitas.</p>
+</div>
+
+### Perintah inti
+
+<div class="code-block">
+  <div class="code-head"><span>terminal</span><button class="copy-btn" type="button" data-copy-target="code-15-core">Salin</button></div>
+  <Snippet id="code-15-core" lang="bash" code={`git init
+  git status
+  git add app/page.tsx
+  git add .
+  git commit -m "feat: tampilkan daftar token"
+  git log --oneline
+  git diff
+  git diff --staged
+
+  # Branch
+  git branch
+  git switch -c feat/filter
+  git switch main
+  git merge feat/filter
+
+  # Undo yang aman
+  git restore app/page.tsx          # buang perubahan working tree
+  git restore --staged app/page.tsx # keluarkan dari staging
+  git revert <hash>                  # buat commit pembatalan
+  git reset --soft HEAD~1            # batalkan commit, simpan di staging
+
+  # Simpan sementara
+  git stash
+  git stash pop`} />
+</div>
+
+`git reset --hard` menghapus perubahan working tree. Jangan memakainya sebelum kamu yakin tidak ada pekerjaan yang belum disimpan. Untuk commit yang sudah didorong ke remote, `git revert` lebih aman karena tidak menulis ulang riwayat.
+
+<div class="lab" id="lab-git">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 12</p>
+    <h3>Pindahkan file dari working tree ke commit.</h3>
+    <p>Gunakan tombol untuk menjalankan perintah Git pada proyek contoh. File `.env.local` sengaja cocok dengan `.gitignore`. Lihat apa yang terjadi saat kamu memakai `git add .`.</p>
+  </div>
+  <div class="lab-body">
+    <div class="git-board" id="git-board" aria-live="polite"></div>
+    <div class="git-toolbar"> <input id="git-message" type="text" placeholder="Pesan commit, misalnya feat: token table" aria-label="Pesan commit" /> <button class="btn btn-quiet btn-small" id="git-add-all" type="button">git add .</button> <button class="btn btn-primary btn-small" id="git-commit" type="button">git commit</button> <button class="btn btn-quiet btn-small" id="git-status" type="button">git status</button> <button class="btn btn-quiet btn-small" id="git-log" type="button">git log</button> <button class="btn btn-quiet btn-small" id="git-reset" type="button">Reset lab</button> </div>
+    <pre class="git-console" id="git-console" aria-live="polite">{""}</pre>
+    <aside class="note">
+      <span class="note-label">.gitignore</span>
+      <p>File yang cocok dengan pola `.env*` tidak akan masuk staging lewat `git add .`. Kalau secret pernah ter-commit, menghapus filenya di commit berikutnya tidak cukup. Anggap nilainya bocor, ganti key, dan bersihkan riwayat bila perlu.</p>
+    </aside>
+  </div>
+</div>
+
+### Branch dan konflik
+
+Branch hanyalah penunjuk ke commit. Membuat branch murah. Gunakan branch untuk satu perubahan yang bisa dijelaskan dalam satu kalimat. Konflik terjadi saat dua branch mengubah baris yang sama. Git menandai bagian konflik; kamu memilih hasil akhir, menghapus penanda, lalu commit.
+
+<div class="code-block">
+  <div class="code-head"><span>konflik.txt</span><button class="copy-btn" type="button" data-copy-target="code-15-conflict">Salin</button></div>
+  <Snippet id="code-15-conflict" lang="text" code={`<<<<<<< HEAD
+  const decimals = 18;
+  =======
+  const decimals = 6;
+  >>>>>>> feat/usdc
+
+  // Pilih satu hasil yang benar, hapus penanda, lalu:
+  git add lib/tokens.ts
+  git commit -m "fix: gunakan 6 desimal untuk USDC"`} />
+</div>
+
+### Pesan commit
+
+Pesan commit adalah dokumentasi untuk dirimu enam bulan kemudian. Mulai dengan kata kerja dan alasan, bukan daftar file. Contoh yang berguna: `fix: tolak amountWei nol`, `feat: tambah filter status transaksi`, `refactor: pisahkan parseUnits dari komponen`. Hindari "update", "fix bug", atau "changes".
+
+<aside class="warn">
+  <span class="note-label">Jangan commit secret</span>
+  <p>Periksa `git status` sebelum commit. File `.env.local`, private key, dan token API tidak boleh masuk repository. Kalau tidak sengaja ter-commit, ganti secret segera. Menghapus file di commit berikutnya tidak menghapusnya dari riwayat.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Kamu mengubah tiga file. Hanya dua yang ingin kamu commit. Tulis urutan perintahnya, lalu jelaskan mengapa `git add .` bukan pilihan di situ.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>`git add file-a file-b`, lalu `git commit -m "..."`. `git add .` akan memasukkan file ketiga yang belum siap. Staging yang selektif membuat commit tetap kecil dan bisa dijelaskan.</p>
+  </details>
+</div>

@@ -1,0 +1,117 @@
+---
+order: 10
+title: "Cheatcode dan skenario"
+group: "Pengujian"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 08<span class="chapter-type">TESTING</span></p>
+  <h2>Cheatcode mengubah dunia test, bukan dunia nyata.</h2>
+  <p class="chapter-lead">Kontrak tidak bisa mengubah waktu, memberi dirinya ETH, atau berbohong tentang pengirim. Di test, kamu bisa. Itu bukan kecurangan; itu cara menguji skenario yang sulit ditunggu di jaringan nyata.</p>
+  <ul class="goals">
+    <li>Menggunakan prank, deal, warp, roll, dan label.</li>
+    <li>Membedakan prank sekali pakai dan startPrank.</li>
+    <li>Menguji akses, waktu, saldo, dan event.</li>
+    <li>Menghindari cheatcode yang membuat test tidak lagi realistis.</li>
+  </ul>
+</header>
+
+### Cheatcode yang paling sering dipakai
+
+<div class="table-wrap">
+  <table>
+    <caption>Semua dipanggil lewat objek `vm` di dalam test. Cheatcode tidak tersedia di kontrak produksi.</caption>
+    <thead>
+      <tr><th scope="col">Cheatcode</th><th scope="col">Efek</th><th scope="col">Catatan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`vm.prank(addr)`</td><td>Panggilan berikutnya berasal dari addr</td><td>Hanya satu panggilan. Bisa juga mengatur tx.origin.</td></tr>
+      <tr><td>`vm.startPrank(addr)`</td><td>Semua panggilan sampai stopPrank</td><td>Jangan lupa `vm.stopPrank()`.</td></tr>
+      <tr><td>`vm.deal(addr, amount)`</td><td>Mengatur saldo ETH addr</td><td>Berguna untuk deposit dan pembayaran.</td></tr>
+      <tr><td>`hoax(addr, amount)`</td><td>deal + prank dalam satu langkah</td><td>Helper forge-std, bukan cheatcode murni.</td></tr>
+      <tr><td>`vm.warp(timestamp)`</td><td>Mengatur block.timestamp</td><td>Uji deadline, vesting, dan cooldown.</td></tr>
+      <tr><td>`vm.roll(blockNumber)`</td><td>Mengatur block.number</td><td>Uji logika per blok.</td></tr>
+      <tr><td>`vm.label(addr, name)`</td><td>Memberi nama pada trace</td><td>Tidak mengubah state, hanya memperjelas output.</td></tr>
+      <tr><td>`vm.expectRevert(...)`</td><td>Panggilan berikutnya harus revert</td><td>Pasang tepat sebelum panggilan.</td></tr>
+      <tr><td>`vm.expectEmit(...)`</td><td>Event berikutnya harus cocok</td><td>Bisa memeriksa topik dan data.</td></tr>
+      <tr><td>`vm.snapshot()`</td><td>Menyimpan state EVM</td><td>Kembalikan dengan `vm.revertTo(id)`.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Prank bukan sihir akses
+
+`vm.prank(alice)` membuat panggilan berikutnya terlihat berasal dari alice. Ia tidak mengubah owner kontrak, tidak memberi saldo, dan tidak melewati `require` yang memeriksa alamat lain. Kalau kontrak memeriksa `owner` dan owner adalah contract test, memprank alice justru membuat test gagal. Selalu cocokkan prank dengan state yang kamu siapkan.
+
+<div class="code-block">
+  <div class="code-head"><span>test/Vault.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-08-cheat">Salin</button></div>
+  <Snippet id="code-08-cheat" lang="solidity" code={`function test_DepositDariAlice() public {
+      // alice punya ETH dan menjadi msg.sender untuk panggilan berikutnya
+      hoax(alice, 10 ether);
+
+      vault.deposit{value: 1 ether}();
+
+      assertEq(vault.balanceOf(alice), 1 ether);
+      assertEq(address(vault).balance, 1 ether);
+  }
+
+  function test_WithdrawSetelahDeadline() public {
+      uint256 deadline = vault.deadline();
+
+      // tepat sebelum deadline: masih boleh
+      vm.warp(deadline - 1);
+      vm.prank(alice);
+      vault.withdraw();
+
+      // sesudah deadline: harus revert
+      vm.warp(deadline + 1);
+      vm.prank(alice);
+      vm.expectRevert(Vault.Terlambat.selector);
+      vault.withdraw();
+  }`} />
+</div>
+
+Perhatikan urutan: `vm.warp` mengubah waktu untuk panggilan berikutnya dan seterusnya sampai diubah lagi. `vm.prank` hanya berlaku untuk satu panggilan. Kalau kamu memakai `expectRevert`, ia juga menunggu panggilan berikutnya, jadi urutan pemasangan penting.
+
+### Membuat test tetap realistis
+
+<ul>
+  <li>Gunakan `bound` atau asumsi yang masuk akal, bukan nilai yang mustahil.</li>
+  <li>Jangan memakai `vm.store` untuk menciptakan state yang tidak mungkin terjadi lewat fungsi publik, kecuali kamu memang menguji pertahanan terhadap state rusak.</li>
+  <li>Jangan memprank alamat yang tidak punya saldo lalu berharap deposit berhasil.</li>
+  <li>Setelah mengubah waktu atau saldo, pastikan kontrak memang seharusnya berperilaku demikian di dunia nyata.</li>
+  <li>Test yang lulus karena cheatcode berlebihan bisa menyembunyikan bug.</li>
+</ul>
+
+<div class="lab" id="lab-cheat">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 07</p>
+    <h3>Aktifkan cheatcode yang tepat.</h3>
+    <p>Pilih skenario, lihat test tanpa cheatcode, lalu nyalakan cheatcode dan jalankan lagi. Perhatikan bahwa cheatcode hanya menyiapkan kondisi, bukan mengubah aturan kontrak.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field"> <label for="cheat-scenario">Skenario</label> <select id="cheat-scenario"> <option value="akses">Uji akses owner</option> <option value="waktu">Uji deadline</option> <option value="saldo">Uji deposit dengan saldo</option> </select> </div>
+    <pre class="readout" id="cheat-code">{""}</pre>
+    <label class="check-row" for="cheat-on"> <input id="cheat-on" type="checkbox" /> <span><strong>Aktifkan cheatcode</strong><small id="cheat-name">vm.prank(alice)</small></span> </label>
+    <div class="lab-actions"> <button class="btn btn-primary" id="cheat-run" type="button">Jalankan test</button> <button class="btn btn-quiet" id="cheat-reset" type="button">Reset</button> </div>
+    <p class="status" id="cheat-status" role="status" aria-live="polite">Pilih skenario dan jalankan.</p>
+    <pre class="cmd-out" id="cheat-out" aria-live="polite">{"$ forge test --match-test ..."}</pre>
+  </div>
+</div>
+
+<aside class="note">
+  <span class="note-label">Inti bab</span>
+  <p>Cheatcode menyiapkan dunia yang sulit dibuat manual: pemanggil tertentu, waktu tertentu, saldo tertentu. Gunakan secukupnya. Test yang hanya lulus karena state mustahil tidak membuktikan apa pun tentang kontrak di jaringan nyata.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Uji fungsi `withdraw` yang menolak penarikan setelah 7 hari. Tulis satu test sebelum batas dan satu test setelah batas, memakai `vm.warp`.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Simpan `deadline` saat deploy. Warp ke `deadline - 1` dan pastikan penarikan berhasil. Warp ke `deadline + 1`, pasang `expectRevert`, lalu panggil lagi. Jangan lupa memberi saldo dan memprank pemilik saldo sebelum penarikan.</p>
+  </details>
+</div>

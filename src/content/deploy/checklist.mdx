@@ -1,0 +1,86 @@
+---
+order: 21
+title: "Checklist rilis"
+group: "Frontend dan rilis"
+labs: 1
+---
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 19<span class="chapter-type">RILIS</span></p>
+  <h2>Rilis adalah daftar periksa, bukan perasaan.</h2>
+  <p class="chapter-lead">Deploy yang terasa berhasil bisa tetap meninggalkan masalah: source belum terverifikasi, owner salah, frontend menunjuk alamat lama, atau smoke test belum pernah dijalankan. Checklist memisahkan "sudah dicoba" dari "sudah dibuktikan".</p>
+  <ul class="goals">
+    <li>Menyusun pemeriksaan sebelum, saat, dan setelah deploy.</li>
+    <li>Menentukan bukti yang harus disimpan untuk setiap langkah.</li>
+    <li>Menjalankan gate rilis yang bisa diulang.</li>
+    <li>Mengetahui kapan rilis testnet dianggap selesai.</li>
+  </ul>
+</header>
+
+### Bukti yang harus disimpan
+
+<div class="table-wrap">
+  <table>
+    <caption>Bukti minimum untuk rilis testnet.</caption>
+    <thead>
+      <tr><th scope="col">Bukti</th><th scope="col">Di mana</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Alamat kontrak dan chain ID</td><td>Deployment manifest di repositori.</td></tr>
+      <tr><td>Hash transaksi deploy</td><td>Manifest dan explorer.</td></tr>
+      <tr><td>Source commit dan pengaturan compiler</td><td>Manifest atau build artifact.</td></tr>
+      <tr><td>Halaman verifikasi</td><td>Etherscan atau Sourcify.</td></tr>
+      <tr><td>URL frontend</td><td>README dan pesan rilis.</td></tr>
+      <tr><td>Hasil smoke test</td><td>Catatan rilis atau issue yang ditutup.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="lab" id="lab-gate">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 13</p>
+    <h3>Jalankan gate rilis testnet.</h3>
+    <p>Centang butir yang sudah kamu buktikan. Lab menyusun laporan rilis dan menunjukkan blocker yang tersisa. Pilihan disimpan di perangkatmu.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field-row">
+      <div class="field"> <label for="gate-name">Nama rilis</label> <input id="gate-name" type="text" value="minivault-sepolia-01" /> </div>
+      <div class="field"> <label for="gate-address">Alamat kontrak</label> <input id="gate-address" type="text" spellcheck="false" placeholder="0x..." /> </div>
+    </div>
+    <h4>Sebelum deploy</h4>
+    <div class="checklist">
+      <ul>
+        <li><label><input type="checkbox" id="gate-tests" /><span><strong>Semua test lulus</strong><small>Unit, fuzz, dan invariant yang relevan. Bukan hanya test yang kamu ingat.</small></span></label></li>
+        <li><label><input type="checkbox" id="gate-build" /><span><strong>Build reproducible</strong><small>Compiler, optimizer, dan source commit tercatat.</small></span></label></li>
+        <li><label><input type="checkbox" id="gate-owner" /><span><strong>Owner dan constructor args benar</strong><small>Alamat owner sudah diperiksa, bukan placeholder.</small></span></label></li>
+        <li><label><input type="checkbox" id="gate-dry" /><span><strong>Dry run terhadap Sepolia selesai</strong><small>Script berjalan tanpa broadcast dan tanpa error.</small></span></label></li>
+        <li><label><input type="checkbox" id="gate-chain" /><span><strong>Chain ID 11155111 terverifikasi</strong><small>Bukan hanya nama "Sepolia" di dashboard.</small></span></label></li>
+        <li><label><input type="checkbox" id="gate-balance" /><span><strong>Saldo cukup untuk deploy dan smoke test</strong><small>Termasuk buffer gas dan beberapa transaksi tulis.</small></span></label></li>
+        <li><label><input type="checkbox" id="gate-verify" /><span><strong>Rencana verifikasi siap</strong><small>API key atau Sourcify, constructor args, dan pengaturan compiler.</small></span></label></li>
+      </ul>
+    </div>
+    <h4>Saat deploy</h4>
+    <div class="checklist">
+      <ul>
+        <li><label><input type="checkbox" id="gate-receipt" /><span><strong>Receipt sukses dan alamat tercatat</strong><small>Alamat diambil dari receipt, bukan ditebak.</small></span></label></li>
+        <li><label><input type="checkbox" id="gate-code" /><span><strong>Code ada di alamat</strong><small>`cast code` tidak mengembalikan `0x`.</small></span></label></li>
+        <li><label><input type="checkbox" id="gate-owner-read" /><span><strong>Owner dan state awal benar</strong><small>Baca `owner()` dan state yang diinisialisasi constructor.</small></span></label></li>
+        <li><label><input type="checkbox" id="gate-verified" /><span><strong>Source terverifikasi</strong><small>Explorer menampilkan source dan ABI yang cocok.</small></span></label></li>
+      </ul>
+    </div>
+    <h4>Setelah deploy</h4>
+    <div class="checklist">
+      <ul>
+        <li><label><input type="checkbox" id="gate-frontend" /><span><strong>Frontend memakai alamat dan chain yang benar</strong><small>Bukan alamat dari deployment lama.</small></span></label></li>
+        <li><label><input type="checkbox" id="gate-smoke" /><span><strong>Smoke test baca dan tulis lulus</strong><small>Saldo, deposit, withdraw, event, dan error state.</small></span></label></li>
+        <li><label><input type="checkbox" id="gate-explorer-link" /><span><strong>Tautan explorer berfungsi</strong><small>Transaksi dan kontrak bisa dibuka dari UI.</small></span></label></li>
+        <li><label><input type="checkbox" id="gate-docs" /><span><strong>README dan manifest diperbarui</strong><small>Alamat, chain, commit, dan cara menjalankan.</small></span></label></li>
+        <li><label><input type="checkbox" id="gate-tag" /><span><strong>Commit atau tag rilis dibuat</strong><small>Kamu bisa kembali ke kode yang di-deploy.</small></span></label></li>
+      </ul>
+    </div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="gate-run" type="button">Buat laporan rilis</button> <button class="btn btn-quiet" id="gate-reset" type="button">Kosongkan centang</button> </div>
+    <p class="status" id="gate-status" role="status" aria-live="polite">Belum ada laporan.</p>
+    <pre class="release-report" id="gate-report">{"Laporan akan muncul di sini setelah kamu menekan tombol."}</pre>
+    <p class="lab-note">Centang hanya jika kamu punya bukti. Gate ini tidak mengirim data dan tidak memeriksa jaringan. Ia membantu kamu jujur pada diri sendiri sebelum menyebut sesuatu "sudah rilis".</p>
+  </div>
+</div>

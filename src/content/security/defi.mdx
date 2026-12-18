@@ -1,0 +1,68 @@
+---
+order: 17
+title: "DeFi"
+group: "Eksplorasi"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 15<span class="chapter-type">EKSPLORASI</span></p>
+  <h2>DeFi adalah kontrak yang saling meminjamkan asumsi.</h2>
+  <p class="chapter-lead">Decentralized finance menggabungkan pasar, pinjaman, dan derivatif tanpa perantara. Kekuatannya berasal dari komposabilitas: kontrak bisa memanggil kontrak lain seperti blok bangunan. Kelemahannya berasal dari hal yang sama. Setiap protokol mewarisi risiko protokol yang ia panggil, dan harga yang salah di satu tempat bisa menjadi kerugian di tempat lain.</p>
+  <ul class="goals">
+    <li>Menjelaskan AMM constant product dan dampak slippage.</li>
+    <li>Membaca LTV, likuidasi, dan bad debt pada protokol pinjaman.</li>
+    <li>Mengenali risiko komposabilitas dan ketergantungan oracle.</li>
+    <li>Menyusun pertanyaan keamanan sebelum berinteraksi dengan protokol baru.</li>
+  </ul>
+</header>
+
+### AMM: harga ditentukan oleh cadangan
+
+Automated market maker memegang dua aset dan menjaga hasil kali cadangan tetap konstan. Untuk pool ETH dan USD, `x * y = k`. Membeli ETH menambah USD dan mengurangi ETH. Harga bergerak semakin cepat ketika cadangan semakin tipis.
+
+<div class="code-block">
+  <div class="code-head"><span>Hitung output dengan biaya</span><button class="copy-btn" type="button" data-copy-target="code-15-amm">Salin</button></div>
+  <Snippet id="code-15-amm" lang="solidity" code={`// x = cadangan ETH, y = cadangan USD, fee 0,3 persen.
+  uint256 amountInWithFee = amountIn * 997;
+  uint256 numerator = amountInWithFee * reserveOut;
+  uint256 denominator = reserveIn * 1000 + amountInWithFee;
+  uint256 amountOut = numerator / denominator;`} />
+</div>
+
+Penyedia likuiditas menyetor kedua aset dan menerima share pool. Mereka mendapat biaya, tetapi menanggung impermanent loss ketika harga kedua aset bergerak menjauh dari rasio awal. Bagi pengguna, slippage adalah biaya tersembunyi yang harus dibatasi dengan `amountOutMin`.
+
+### Pinjaman: kolateral, LTV, dan likuidasi
+
+<div class="table-wrap">
+  <table>
+    <caption>Istilah yang menentukan risiko posisi.</caption>
+    <thead>
+      <tr><th scope="col">Istilah</th><th scope="col">Arti</th><th scope="col">Risiko</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>LTV</td><td>Batas pinjaman terhadap nilai kolateral.</td><td>LTV tinggi memberi ruang lebih besar untuk bad debt.</td></tr>
+      <tr><td>Threshold likuidasi</td><td>Rasio saat posisi boleh dilikuidasi.</td><td>Terlalu dekat dengan LTV membuat posisi rapuh.</td></tr>
+      <tr><td>Bonus likuidasi</td><td>Diskon untuk pelikuidasi.</td><td>Bonus besar memicu likuidasi berantai saat pasar turun.</td></tr>
+      <tr><td>Utilization</td><td>Bagian likuiditas yang sudah dipinjam.</td><td>Utilization tinggi menyulitkan penarikan.</td></tr>
+      <tr><td>Bad debt</td><td>Utang yang melebihi nilai kolateral setelah likuidasi.</td><td>Ditanggung protokol atau penyedia likuiditas.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Likuidasi bukan hukuman, melainkan mekanisme agar protokol tetap solvent. Ia bergantung pada oracle yang benar, likuiditas pasar, dan insentif yang cukup. Jika harga jatuh terlalu cepat atau oracle terlambat, posisi bisa melewati titik di mana likuidasi masih menutup utang.
+
+### Komposabilitas memperbesar radius kerusakan
+
+<ul>
+  <li>Vault memakai share dari protokol lain sebagai kolateral. Jika harga share itu salah, pinjaman di vault ikut salah.</li>
+  <li>Protokol A memakai oracle yang membaca pool B. Serangan di pool B menjadi serangan di A.</li>
+  <li>Sebuah aset dipakai di beberapa protokol. Likuidasi besar di satu tempat menekan harga di tempat lain.</li>
+  <li>Admin key yang sama menguasai beberapa kontrak. Satu kebocoran membuka semuanya.</li>
+</ul>
+
+<div class="note">
+  <span class="note-label">Pertanyaan sebelum memakai protokol</span>
+  <p>Dari mana harganya? Siapa yang bisa mengubah parameter? Apa yang terjadi jika oracle mati? Apakah ada batas penarikan? Apakah kode bisa di-upgrade? Apakah audit mencakup kontrak yang sedang dipakai? Jika jawabannya tidak jelas, ukuran dana yang kamu taruh harus mencerminkan ketidakjelasan itu.</p>
+</div>

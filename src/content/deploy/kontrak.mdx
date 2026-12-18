@@ -1,0 +1,198 @@
+---
+order: 18
+title: "Baca dan tulis kontrak"
+group: "Frontend dan rilis"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 16<span class="chapter-type">PRAKTIK</span></p>
+  <h2>ABI adalah kontrak antara frontend dan bytecode.</h2>
+  <p class="chapter-lead">Frontend tidak mengirim nama fungsi sebagai teks. Ia meng-encode selector dan argumen menjadi calldata, lalu mengirimkannya ke alamat kontrak. ABI memberi tahu encoder urutan dan tipe yang benar. Tanpa ABI yang cocok, tombol terlihat benar tetapi panggilannya salah.</p>
+  <ul class="goals">
+    <li>Membaca fungsi view dengan ABI, alamat, dan argumen bertipe.</li>
+    <li>Menulis transaksi, menyimulasikan, dan menunggu receipt.</li>
+    <li>Membedakan read dan write dari sisi gas dan tanda tangan.</li>
+    <li>Memperbarui UI setelah transaksi berhasil.</li>
+  </ul>
+</header>
+
+### Membaca kontrak
+
+Fungsi `view` dan `pure` tidak mengubah state. Panggilan dilakukan lewat `eth_call`, tidak membutuhkan wallet, dan tidak memakai gas. Hasilnya dikembalikan sebagai data yang di-decode sesuai ABI.
+
+<div class="code-block">
+  <div class="code-head"><span>Membaca MiniVault</span><button class="copy-btn" type="button" data-copy-target="code-16-read">Salin</button></div>
+  <Snippet id="code-16-read" lang="tsx" code={`"use client";
+
+  import { useAccount, useReadContract } from "wagmi";
+  import { formatEther } from "viem";
+  import { miniVaultAbi } from "@/contracts/mini-vault.abi";
+  import { getMiniVault } from "@/contracts/addresses";
+
+  export function VaultSummary() {
+    const { address, chainId } = useAccount();
+    const vault = chainId ? getMiniVault(chainId) : undefined;
+
+    const { data: total, refetch } = useReadContract({
+      address: vault,
+      abi: miniVaultAbi,
+      functionName: "totalDeposits",
+      query: { enabled: Boolean(vault) }
+    });
+
+    const { data: saldo } = useReadContract({
+      address: vault,
+      abi: miniVaultAbi,
+      functionName: "balanceOf",
+      args: address ? [address] : undefined,
+      query: { enabled: Boolean(vault && address) }
+    });
+
+    if (!vault) return <p>Chain belum didukung.</p>;
+    return (
+      <div>
+        <p>Total deposit: {total ? formatEther(total) : "..."} ETH</p>
+        <p>Saldo kamu: {saldo ? formatEther(saldo) : "..."} ETH</p>
+        <button type="button" onClick={() => refetch()}>Muat ulang</button>
+      </div>
+    );
+  }`} />
+</div>
+
+`query.enabled` mencegah panggilan saat alamat atau wallet belum siap. Tanpa itu, hook bisa mengirim request dengan argumen undefined dan menghasilkan error yang membingungkan.
+
+### Menulis kontrak
+
+Fungsi yang mengubah state membutuhkan transaksi. Alurnya: simulasikan untuk menangkap revert lebih awal, minta wallet menandatangani, kirim, lalu tunggu receipt. Jangan menganggap hash berarti sukses.
+
+<div class="code-block">
+  <div class="code-head"><span>Deposit ke MiniVault</span><button class="copy-btn" type="button" data-copy-target="code-16-write">Salin</button></div>
+  <Snippet id="code-16-write" lang="tsx" code={`"use client";
+
+  import { parseEther } from "viem";
+  import {
+    useAccount,
+    useSimulateContract,
+    useWriteContract,
+    useWaitForTransactionReceipt
+  } from "wagmi";
+  import { miniVaultAbi } from "@/contracts/mini-vault.abi";
+  import { getMiniVault } from "@/contracts/addresses";
+
+  export function DepositForm({ amount }: { amount: string }) {
+    const { chainId } = useAccount();
+    const vault = chainId ? getMiniVault(chainId) : undefined;
+    const value = parseEther(amount || "0");
+
+    const { data: simulation, error: simError } = useSimulateContract({
+      address: vault,
+      abi: miniVaultAbi,
+      functionName: "deposit",
+      value,
+      query: { enabled: Boolean(vault && value > 0n) }
+    });
+
+    const { writeContract, data: hash, isPending, error } = useWriteContract();
+    const { data: receipt, isLoading: confirming } =
+      useWaitForTransactionReceipt({ hash });
+
+    return (
+      <div>
+        <button
+          type="button"
+          disabled={!simulation || isPending || confirming}
+          onClick={() => simulation && writeContract(simulation.request)}
+        >
+          {isPending ? "Konfirmasi di wallet..." : confirming ? "Menunggu blok..." : "Deposit"}
+        </button>
+        {simError && <p role="alert">Simulasi gagal: {simError.message}</p>}
+        {error && <p role="alert">Transaksi gagal dikirim: {error.message}</p>}
+        {receipt && <p>Status: {receipt.status}</p>}
+      </div>
+    );
+  }`} />
+</div>
+
+Simulasi memakai state terbaru. Kalau state berubah setelah simulasi, transaksi tetap bisa revert. Karena itu, tetap tangani receipt status `reverted` dan tampilkan pesan yang bisa dipahami.
+
+### Calldata dan selector
+
+Empat byte pertama calldata adalah selector fungsi, yaitu empat byte pertama hash Keccak-256 dari signature. Argumen di-encode setelahnya, masing-masing 32 byte untuk tipe statis. Kamu tidak perlu menghitung ini manual, tetapi membacanya membantu saat debug.
+
+<div class="code-block">
+  <div class="code-head"><span>Calldata dengan Cast</span><button class="copy-btn" type="button" data-copy-target="code-16-calldata">Salin</button></div>
+  <Snippet id="code-16-calldata" lang="bash" code={`cast calldata "deposit()"
+  # 0xd0e30db0
+
+  cast calldata "withdraw(uint256)" 10000000000000000
+  # 0x2e1a7d4d + argumen 32 byte
+
+  cast calldata "balanceOf(address)" 0x2222222222222222222222222222222222222222
+  # 0x70a08231 + alamat yang di-pad`} />
+</div>
+
+Kalau calldata di explorer tidak cocok dengan fungsi yang kamu harapkan, periksa ABI dan urutan argumen. Address harus di-pad ke 32 byte, bukan dikirim sebagai string 42 karakter.
+
+### Memperbarui UI setelah sukses
+
+Setelah receipt sukses, data lama masih ada di cache. Panggil `refetch` pada query yang relevan, atau invalidasi query key. Kalau memakai event, jangan mengandalkan event sebagai satu-satunya pembaruan; event bisa terlambat atau terlewat saat koneksi putus.
+
+<div class="code-block">
+  <div class="code-head"><span>Invalidasi setelah sukses</span><button class="copy-btn" type="button" data-copy-target="code-16-invalidate">Salin</button></div>
+  <Snippet id="code-16-invalidate" lang="ts" code={`import { useQueryClient } from "@tanstack/react-query";
+  import { useEffect } from "react";
+
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (receipt?.status === "success") {
+      queryClient.invalidateQueries();
+    }
+  }, [receipt?.status, queryClient]);`} />
+</div>
+
+<div class="note">
+  <span class="note-label">Baca dan tulis punya kegagalan berbeda</span>
+  <p>Baca bisa gagal karena RPC, alamat salah, ABI salah, atau chain salah. Tulis bisa gagal karena penolakan wallet, saldo, revert, nonce, atau gas. Pisahkan pesan error berdasarkan lapisan; jangan menampilkan "transaksi gagal" untuk masalah baca.</p>
+</div>
+
+<div class="lab" id="lab-call">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 11</p>
+    <h3>Susun panggilan kontrak dan lihat calldata-nya.</h3>
+    <p>Pilih fungsi, isi argumen, lalu lihat apakah panggilan itu read atau write. Selector di bawah adalah selector nyata untuk signature tersebut. Tidak ada request dikirim.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field-row">
+      <div class="field"> <label for="call-function">Fungsi</label> <select id="call-function"> <option value="unpause">unpause()</option> <option value="owner">owner()</option> <option value="balanceOf">balanceOf(address)</option> <option value="deposit">deposit()</option> <option value="withdraw">withdraw(uint256)</option> <option value="pause">pause()</option> </select> </div>
+      <div class="field">
+        <label for="call-arg">Argumen</label>
+        <input id="call-arg" type="text" spellcheck="false" placeholder="0x... atau jumlah wei" disabled="" />
+        <p class="hint" id="call-arg-hint">Fungsi ini tidak membutuhkan argumen.</p>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="call-value">Value (ETH)</label>
+        <input id="call-value" type="text" inputmode="decimal" value="0" />
+        <p class="hint">Hanya untuk fungsi payable. Contoh: deposit.</p>
+      </div>
+      <div class="field">
+        <span class="field-label">Jenis panggilan</span>
+        <p class="readout" id="call-kind"><strong>Read</strong> memakai eth&#95;call, tanpa gas dan tanda tangan.</p>
+      </div>
+    </div>
+    <div class="calldata-box"> <span class="cd-label">Calldata</span> <code id="call-data">0x...</code> </div>
+    <ul class="call-lines">
+      <li><span>Selector</span><code id="call-selector">-</code></li>
+      <li><span>Argumen</span><code id="call-encoded">-</code></li>
+      <li><span>Gas</span><code id="call-gas">tidak perlu gas</code></li>
+      <li><span>Tanda tangan</span><code id="call-sign">tidak perlu</code></li>
+    </ul>
+    <p class="status" id="call-status" role="status" aria-live="polite">Pilih fungsi untuk melihat calldata.</p>
+    <p class="lab-note">Calldata yang benar belum tentu transaksi yang berhasil. Kontrak bisa revert karena aturan, saldo, atau hak akses. Simulasikan sebelum mengirim.</p>
+  </div>
+</div>

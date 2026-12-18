@@ -1,0 +1,156 @@
+---
+order: 13
+title: "Estimasi gas"
+group: "Bukti dan biaya"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 11<span class="chapter-type">FONDASI</span></p>
+  <h2>Gas adalah biaya komputasi, bukan harga tetap.</h2>
+  <p class="chapter-lead">Deploy kontrak tidak punya tarif tetap. Biayanya bergantung pada ukuran bytecode, operasi constructor, harga base fee saat blok dibuat, dan priority fee yang kamu berikan. Estimasi membantu, tetapi estimasi bukan jaminan. Kamu tetap perlu buffer dan receipt untuk mengetahui biaya sebenarnya.</p>
+  <ul class="goals">
+    <li>Membedakan gas limit, gas used, dan harga per gas.</li>
+    <li>Menghitung biaya maksimum dan biaya efektif pada EIP-1559.</li>
+    <li>Membaca estimasi deploy dan menambahkan buffer yang wajar.</li>
+    <li>Memahami mengapa estimasi bisa gagal atau berubah.</li>
+  </ul>
+</header>
+
+### Tiga angka yang jangan dicampur
+
+<div class="table-wrap">
+  <table>
+    <caption>Istilah gas yang muncul di wallet dan explorer.</caption>
+    <thead>
+      <tr><th scope="col">Istilah</th><th scope="col">Artinya</th><th scope="col">Ditentukan oleh</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Gas limit</td><td>Batas maksimum gas yang boleh dipakai transaksi.</td><td>Kamu, wallet, atau estimasi node.</td></tr>
+      <tr><td>Gas used</td><td>Gas yang benar-benar dipakai saat eksekusi.</td><td>EVM dan state saat transaksi masuk.</td></tr>
+      <tr><td>Base fee</td><td>Harga dasar per gas untuk blok tersebut.</td><td>Protokol, berdasarkan kepadatan blok sebelumnya.</td></tr>
+      <tr><td>Priority fee</td><td>Tip tambahan untuk validator.</td><td>Kamu atau wallet.</td></tr>
+      <tr><td>Max fee per gas</td><td>Batas harga total per gas yang mau kamu bayar.</td><td>Kamu atau wallet.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Kalau transaksi memakai lebih sedikit gas dari limit, sisa gas dikembalikan. Kalau eksekusi kehabisan gas, transaksi revert, state tidak berubah, tetapi gas yang sudah dipakai tetap dibayar. Karena itu gas limit terlalu rendah berbahaya, sedangkan gas limit terlalu tinggi tidak selalu mahal.
+
+### Rumus EIP-1559
+
+<div class="code-block">
+  <div class="code-head"><span>Rumus biaya</span><button class="copy-btn" type="button" data-copy-target="code-11-formula">Salin</button></div>
+  <Snippet id="code-11-formula" lang="text" code={`maxFeePerGas      = baseFee + priorityFee        (atau baseFee * 2 + priority)
+  effectiveGasPrice = min(maxFeePerGas, baseFee + priorityFee)
+  biaya maksimum    = gasLimit * maxFeePerGas
+  biaya efektif     = gasUsed * effectiveGasPrice
+  refund gas        = (gasLimit - gasUsed) * effectiveGasPrice`} />
+</div>
+
+Banyak wallet memakai `baseFee * 2 + priorityFee` sebagai max fee untuk memberi ruang jika base fee naik beberapa blok. Kamu tidak selalu membayar max fee. Yang dibayar adalah `baseFee + priorityFee`, dibatasi max fee.
+
+Untuk deploy, estimasi awal bisa datang dari `eth_estimateGas`, `forge script`, atau panel wallet. Tambahkan buffer 10 sampai 20 persen. Jangan menaikkan gas limit sepuluh kali lipat hanya karena takut gagal; itu membuat wallet menahan saldo lebih besar untuk biaya maksimum.
+
+### Contoh hitung
+
+Angka berikut adalah contoh aritmetika, bukan data jaringan. Harga ETH tidak dimasukkan karena tidak diperlukan untuk memahami biaya dalam ETH.
+
+<dl class="readout-grid">
+  <div>
+    <dt>Gas limit</dt>
+    <dd>250.000</dd>
+  </div>
+  <div>
+    <dt>Base fee</dt>
+    <dd>2 gwei</dd>
+  </div>
+  <div>
+    <dt>Priority fee</dt>
+    <dd>1 gwei</dd>
+  </div>
+  <div>
+    <dt>Max fee per gas</dt>
+    <dd>3 gwei</dd>
+  </div>
+</dl>
+
+<div class="gas-out">
+  <div><span>Biaya maksimum</span><strong>0,00075 ETH</strong><small>250.000 x 3 gwei. Ini jumlah maksimum yang bisa dibayar.</small></div>
+  <div><span>Jika gas used 180.000</span><strong>0,00054 ETH</strong><small>180.000 x 3 gwei. Sisa gas dikembalikan.</small></div>
+</div>
+
+Kalau kamu memakai max fee `baseFee * 2 + priority` menjadi 5 gwei, biaya maksimum naik menjadi 0,00125 ETH, tetapi biaya efektif tetap 0,00054 ETH selama base fee tidak naik. Buffer bukan biaya tambahan yang otomatis hilang.
+
+<div class="note">
+  <span class="note-label">Satuan</span>
+  <p>1 ETH = 10^18 wei. 1 gwei = 10^9 wei. Gas price biasanya ditampilkan dalam gwei. Biaya dalam ETH adalah hasil kali gas dan harga per gas, dibagi 10^18.</p>
+</div>
+
+### Mengapa estimasi bisa gagal
+
+<ul>
+  <li>Transaksi akan revert karena aturan kontrak, misalnya constructor menolak argumen.</li>
+  <li>Saldo tidak cukup untuk nilai plus gas pada saat estimasi.</li>
+  <li>State berubah antara estimasi dan eksekusi, misalnya orang lain mengubah harga atau status pause.</li>
+  <li>RPC membatasi `eth_estimateGas` atau tidak mendukung beberapa parameter.</li>
+  <li>Kontrak terlalu besar dan melewati batas ukuran, sehingga deploy tidak mungkin.</li>
+</ul>
+
+Estimasi yang berhasil bukan janji transaksi akan berhasil. Ia hanya berarti pada state saat itu, dengan gas yang diberikan, eksekusi tidak revert. Selalu baca receipt setelah transaksi masuk.
+
+### Deploy lebih mahal dari transfer biasa
+
+Transfer ETH biasa memakai 21.000 gas. Deploy menambah biaya untuk calldata, penyimpanan code, dan eksekusi constructor. Kontrak dengan banyak storage atau loop di constructor bisa jauh lebih mahal. Di L2, ada komponen biaya data yang dikirim ke L1, jadi rumusnya tidak identik dengan Sepolia.
+
+<div class="code-block">
+  <div class="code-head"><span>Melihat estimasi dan gas report</span><button class="copy-btn" type="button" data-copy-target="code-11-estimate">Salin</button></div>
+  <Snippet id="code-11-estimate" lang="bash" code={`# estimasi transaksi deploy dari Foundry
+  forge script script/DeployMiniVault.s.sol:DeployMiniVault \\
+    --rpc-url sepolia -vvv
+
+  # estimasi dengan Cast untuk panggilan kontrak
+  cast estimate 0xAlamatKontrak "deposit()" \\
+    --value 0.01ether \\
+    --rpc-url sepolia
+
+  # gas report test
+  forge test --gas-report`} />
+</div>
+
+<div class="lab" id="lab-gas">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 06</p>
+    <h3>Hitung biaya sebelum wallet menampilkan angka.</h3>
+    <p>Ubah gas limit, base fee, dan priority fee. Lab menghitung biaya maksimum dan biaya efektif dengan aritmetika nyata. Hasilnya bukan prediksi harga jaringan.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field-row-3">
+      <div class="field"> <label for="gas-limit">Gas limit</label> <input id="gas-limit" type="number" min="21000" step="1000" value="250000" /> </div>
+      <div class="field"> <label for="gas-base">Base fee (gwei)</label> <input id="gas-base" type="number" min="0" step="0.1" value="2" /> </div>
+      <div class="field"> <label for="gas-priority">Priority fee (gwei)</label> <input id="gas-priority" type="number" min="0" step="0.1" value="1" /> </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="gas-used">Asumsi gas used</label>
+        <input id="gas-used" type="number" min="21000" step="1000" value="180000" />
+        <p class="hint">Isi perkiraan gas yang benar-benar terpakai, bukan gas limit.</p>
+      </div>
+      <div class="field"> <label for="gas-buffer">Buffer gas limit</label> <select id="gas-buffer"> <option value="1">Tanpa buffer</option> <option value="1.1">10 persen</option> <option value="1.2" selected="">20 persen</option> <option value="1.5">50 persen</option> </select> </div>
+    </div>
+    <div class="lab-actions" role="group" aria-label="Preset biaya"> <button class="btn btn-quiet" type="button" data-gas-preset="slow">Lambat</button> <button class="btn btn-quiet" type="button" data-gas-preset="standard">Standar</button> <button class="btn btn-quiet" type="button" data-gas-preset="fast">Cepat</button> </div>
+    <div class="gas-grid">
+      <div class="gas-cell"><span>Max fee</span><strong id="gas-maxfee">3 gwei</strong></div>
+      <div class="gas-cell"><span>Biaya maksimum</span><strong id="gas-maxcost">0,00075 ETH</strong></div>
+      <div class="gas-cell"><span>Biaya efektif</span><strong id="gas-effcost">0,00054 ETH</strong></div>
+    </div>
+    <div class="gas-out">
+      <div><span>Gas limit setelah buffer</span><strong id="gas-buffered">300.000</strong><small>Cadangan untuk variasi eksekusi.</small></div>
+      <div><span>Refund jika gas used lebih rendah</span><strong id="gas-refund">0,00036 ETH</strong><small>Perkiraan, sebelum pembulatan.</small></div>
+    </div>
+    <p class="status" id="gas-status" role="status" aria-live="polite">Angka awal adalah contoh, bukan data Sepolia.</p>
+    <p class="lab-note">Biaya maksimum memakai gas limit setelah buffer. Biaya efektif memakai gas used. Wallet bisa menahan saldo sebesar biaya maksimum sampai transaksi selesai.</p>
+  </div>
+</div>

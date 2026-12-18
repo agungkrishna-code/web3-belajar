@@ -1,0 +1,71 @@
+---
+order: 22
+title: "IPFS dan indexing"
+group: "Eksplorasi"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 20<span class="chapter-type">EKSPLORASI</span></p>
+  <h2>Data off-chain tetap bagian dari sistem keamanan.</h2>
+  <p class="chapter-lead">Kontrak tidak menyimpan gambar, riwayat lengkap, atau hasil pencarian. Data itu hidup di IPFS, server, atau database indexer. Setiap kali kontrak menunjuk ke sana, ia membuat janji tentang ketersediaan dan konsistensi yang tidak bisa dijamin oleh EVM. Indexer menambahkan masalah lain: reorg dan event yang terlewat.</p>
+  <ul class="goals">
+    <li>Menjelaskan content addressing dan batas IPFS.</li>
+    <li>Memilih antara metadata on-chain dan off-chain.</li>
+    <li>Merancang indexer yang tahan reorg dan gagal sebagian.</li>
+    <li>Menghindari mempercayai data indexer sebagai kebenaran on-chain.</li>
+  </ul>
+</header>
+
+### IPFS: alamat berdasarkan isi
+
+File di IPFS diidentifikasi oleh CID yang diturunkan dari isinya. Jika satu byte berubah, CID berubah. Ini membuat integritas mudah diperiksa, tetapi tidak menjamin file tetap tersedia. File hanya ada selama ada node yang menyimpannya. Pinning adalah janji untuk menyimpan, bukan janji abadi.
+
+<div class="table-wrap">
+  <table>
+    <caption>Pilihan penyimpanan metadata.</caption>
+    <thead>
+      <tr><th scope="col">Pilihan</th><th scope="col">Kelebihan</th><th scope="col">Kekurangan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>On-chain</td><td>Selalu tersedia bersama state kontrak.</td><td>Mahal dan terbatas ukuran.</td></tr>
+      <tr><td>IPFS dengan pinning</td><td>Integritas isi dan desentralisasi penyimpanan.</td><td>Butuh pinning dan gateway yang hidup.</td></tr>
+      <tr><td>Server terpusat</td><td>Murah, mudah diubah.</td><td>Bisa dimatikan atau diubah pemiliknya.</td></tr>
+      <tr><td>Arweave</td><td>Model bayar sekali untuk penyimpanan jangka panjang.</td><td>Biaya awal dan ketergantungan pada jaringan.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Indexing: dari event ke tampilan
+
+Frontend tidak bisa membaca seluruh riwayat kontrak lewat RPC tanpa biaya besar. Indexer mendengarkan event, menyimpannya di database, lalu melayani query. Masalah muncul ketika event terlewat, blok di-reorg, atau kontrak di-upgrade dan nama event berubah.
+
+<ul>
+  <li>Simpan `blockNumber`, `blockHash`, dan `transactionHash` untuk setiap event.</li>
+  <li>Tangani reorg dengan menunggu konfirmasi atau memproses ulang dari blok yang stabil.</li>
+  <li>Jangan memakai data indexer sebagai sumber kebenaran untuk keputusan dana. Baca state kontrak langsung.</li>
+  <li>Pantau lag indexer: selisih blok terakhir dengan blok yang sudah diproses.</li>
+</ul>
+
+<div class="code-block">
+  <div class="code-head"><span>Event yang cukup untuk indexer</span><button class="copy-btn" type="button" data-copy-target="code-20-event">Salin</button></div>
+  <Snippet id="code-20-event" lang="solidity" code={`event Deposited(
+      address indexed owner,
+      uint256 assets,
+      uint256 shares
+  );
+
+  function deposit(uint256 assets) external {
+      uint256 shares = previewDeposit(assets);
+      _mint(msg.sender, shares);
+      emit Deposited(msg.sender, assets, shares);
+  }`} />
+</div>
+
+Field `indexed` memudahkan filter berdasarkan pemilik, tetapi topik log terbatas. Jangan menaruh data besar di event hanya karena tampilan membutuhkannya. Simpan data minimum yang cukup untuk membangun ulang state turunan.
+
+<div class="note">
+  <span class="note-label">Ketersediaan adalah bagian dari keamanan</span>
+  <p>Jika frontend mati, pengguna masih bisa berinteraksi lewat kontrak langsung. Jika metadata mati, NFT kehilangan gambar. Jika indexer mati, riwayat transaksi tidak hilang, tetapi tampilan bisa menyesatkan. Rancang jalur cadangan untuk setiap komponen off-chain yang penting.</p>
+</div>

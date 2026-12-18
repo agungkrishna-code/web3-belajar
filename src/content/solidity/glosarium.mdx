@@ -1,0 +1,324 @@
+---
+order: 24
+title: "Glosarium dan cheatsheet"
+group: "Produksi dan ujian"
+tracked: false
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Referensi<span class="chapter-type">RUJUKAN</span></p>
+  <h2>Glosarium dan cheatsheet.</h2>
+  <p class="chapter-lead">Tempat kembali ketika istilah atau sintaks lupa. Bukan untuk dibaca sekali duduk.</p>
+</header>
+
+<h3>Glosarium</h3>
+
+<dl class="glossary">
+  <div>
+    <dt>ABI</dt>
+    <dd>Deskripsi antarmuka kontrak: nama fungsi, tipe parameter, dan return. Dipakai aplikasi untuk meng-encode panggilan.</dd>
+  </div>
+  <div>
+    <dt>Account abstraction</dt>
+    <dd>Desain yang membuat akun kontrak bisa bertindak seperti wallet, dengan aturan signature dan pembayaran gas sendiri.</dd>
+  </div>
+  <div>
+    <dt>Allowance</dt>
+    <dd>Jumlah token yang diizinkan pemilik untuk ditarik spender melalui `transferFrom`.</dd>
+  </div>
+  <div>
+    <dt>ABI encoding</dt>
+    <dd>Cara menyerialisasikan argumen fungsi menjadi data biner 32 byte per nilai sebelum dikirim ke EVM.</dd>
+  </div>
+  <div>
+    <dt>Bytecode</dt>
+    <dd>Kode mesin EVM hasil kompilasi Solidity. Disimpan di akun kontrak dan dieksekusi saat dipanggil.</dd>
+  </div>
+  <div>
+    <dt>Calldata</dt>
+    <dd>Data panggilan eksternal yang read-only dan paling murah untuk parameter fungsi `external`.</dd>
+  </div>
+  <div>
+    <dt>CEI</dt>
+    <dd>Checks-effects-interactions. Urutan aman: validasi, ubah state, baru panggil kontrak atau kirim ETH.</dd>
+  </div>
+  <div>
+    <dt>Custom error</dt>
+    <dd>Error yang dideklarasikan dengan `error Nama(...)`. Lebih murah dan lebih terstruktur daripada string.</dd>
+  </div>
+  <div>
+    <dt>Delegatecall</dt>
+    <dd>Menjalankan kode kontrak lain di storage kontrak pemanggil. Dasar pola proxy, tetapi berisiko jika layout salah.</dd>
+  </div>
+  <div>
+    <dt>EIP</dt>
+    <dd>Ethereum Improvement Proposal. Standar dan perubahan protokol, misalnya EIP-20 untuk ERC-20 dan EIP-721 untuk NFT.</dd>
+  </div>
+  <div>
+    <dt>EOA</dt>
+    <dd>Externally owned account. Akun dengan private key yang bisa memulai transaksi.</dd>
+  </div>
+  <div>
+    <dt>Event</dt>
+    <dd>Log yang dipancarkan kontrak. Tidak bisa dibaca kontrak, tetapi bisa dibaca aplikasi dan explorer.</dd>
+  </div>
+  <div>
+    <dt>Fungible</dt>
+    <dd>Dapat dipertukarkan satu sama lain dengan nilai sama, seperti unit token.</dd>
+  </div>
+  <div>
+    <dt>Gas</dt>
+    <dd>Satuan biaya komputasi dan penyimpanan. Transaksi gagal tetap membayar gas yang terpakai.</dd>
+  </div>
+  <div>
+    <dt>Immutable</dt>
+    <dd>Variabel yang diisi sekali saat konstruksi dan disimpan di code, bukan storage.</dd>
+  </div>
+  <div>
+    <dt>Interface</dt>
+    <dd>Kontrak tanpa state dan implementasi, berisi deklarasi fungsi `external` untuk berkomunikasi.</dd>
+  </div>
+  <div>
+    <dt>Mapping</dt>
+    <dd>Struktur key-value tanpa iterasi dan tanpa length. Nilai yang belum diset mengembalikan default.</dd>
+  </div>
+  <div>
+    <dt>Memory</dt>
+    <dd>Area data sementara selama panggilan fungsi. Perubahan hilang setelah fungsi selesai.</dd>
+  </div>
+  <div>
+    <dt>Modifier</dt>
+    <dd>Potongan kode yang membungkus fungsi. Simbol `_` menandai posisi badan fungsi.</dd>
+  </div>
+  <div>
+    <dt>msg.sender</dt>
+    <dd>Alamat pemanggil langsung. Bisa EOA atau kontrak. Jangan diganti dengan `tx.origin` untuk otorisasi.</dd>
+  </div>
+  <div>
+    <dt>msg.value</dt>
+    <dd>Jumlah wei yang dikirim bersama panggilan. Fungsi nonpayable akan revert jika nilainya lebih dari nol.</dd>
+  </div>
+  <div>
+    <dt>Nonce</dt>
+    <dd>Penghitung transaksi per akun, atau nilai anti-replay pada signature.</dd>
+  </div>
+  <div>
+    <dt>Payable</dt>
+    <dd>Menandai fungsi atau alamat yang boleh menerima ETH.</dd>
+  </div>
+  <div>
+    <dt>Proxy</dt>
+    <dd>Kontrak yang meneruskan panggilan ke implementasi lewat delegatecall. Memungkinkan upgrade dengan storage tetap.</dd>
+  </div>
+  <div>
+    <dt>Reentrancy</dt>
+    <dd>Serangan yang memanggil balik fungsi sebelum state selesai diperbarui, sering lewat penerimaan ETH.</dd>
+  </div>
+  <div>
+    <dt>Selector</dt>
+    <dd>Empat byte pertama hash signature fungsi, dipakai di calldata untuk menentukan fungsi yang dipanggil.</dd>
+  </div>
+  <div>
+    <dt>Storage</dt>
+    <dd>Penyimpanan persisten kontrak, terdiri dari slot 32 byte. Operasi tulis paling mahal.</dd>
+  </div>
+  <div>
+    <dt>Struct</dt>
+    <dd>Tipe data gabungan dengan beberapa field yang dideklarasikan bersama.</dd>
+  </div>
+  <div>
+    <dt>Total supply</dt>
+    <dd>Jumlah seluruh token yang beredar. Untuk token yang bisa mint atau burn, nilainya berubah dan harus dijaga konsisten.</dd>
+  </div>
+  <div>
+    <dt>tx.origin</dt>
+    <dd>Alamat EOA yang memulai rantai transaksi. Tidak aman untuk otorisasi karena bisa dieksploitasi lewat phishing.</dd>
+  </div>
+</dl>
+
+### Cheatsheet sintaks
+
+<div class="cheat-grid">
+  <div>
+    <h3>Kerangka kontrak</h3>
+    <div class="code-block">
+      <div class="code-head"><span>Solidity</span><button class="copy-btn" type="button" data-copy-target="cheat-1">Salin</button></div>
+      <Snippet id="cheat-1" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  contract Nama {
+      uint256 public nilai;
+      mapping(address => uint256) public saldo;
+
+      event Diubah(uint256 baru);
+      error TidakBoleh();
+
+      constructor(uint256 awal) {
+          nilai = awal;
+      }
+
+      function ubah(uint256 baru) external {
+          nilai = baru;
+          emit Diubah(baru);
+      }
+  }`} />
+    </div>
+  </div>
+  <div>
+    <h3>Tipe dan satuan</h3>
+    <div class="code-block">
+      <div class="code-head"><span>Solidity</span><button class="copy-btn" type="button" data-copy-target="cheat-2">Salin</button></div>
+      <Snippet id="cheat-2" lang="solidity" code={`bool aktif = true;
+  uint256 jumlah = 1 ether;
+  int256 suhu = -5;
+  address pemilik = msg.sender;
+  bytes32 hash = keccak256("abc");
+  string pesan = "halo";
+  uint256[] daftar;
+  mapping(address => bool) izin;
+
+  // satuan
+  1 wei;
+  1 gwei = 1e9 wei;
+  1 ether = 1e18 wei;
+  1 days = 86400;
+  1 weeks = 604800;`} />
+    </div>
+  </div>
+  <div>
+    <h3>Visibility dan mutability</h3>
+    <div class="code-block">
+      <div class="code-head"><span>Solidity</span><button class="copy-btn" type="button" data-copy-target="cheat-3">Salin</button></div>
+      <Snippet id="cheat-3" lang="solidity" code={`function baca() public view returns (uint256) {}
+  function hitung(uint x) external pure returns (uint) {}
+  function bayar() external payable {}
+  function internalSaja() internal {}
+  function rahasia() private {}
+  function publik() public {}
+
+  // external hanya bisa dipanggil dari dalam lewat this.publik()
+  // view: baca state; pure: tidak baca/tulis state
+  // payable: boleh menerima ETH`} />
+    </div>
+  </div>
+  <div>
+    <h3>Data location</h3>
+    <div class="code-block">
+      <div class="code-head"><span>Solidity</span><button class="copy-btn" type="button" data-copy-target="cheat-4">Salin</button></div>
+      <Snippet id="cheat-4" lang="solidity" code={`// parameter external: calldata paling murah
+  function simpan(string calldata teks) external {}
+
+  // salinan kerja di memori
+  function olah(string memory teks) internal {}
+
+  // referensi langsung ke storage
+  function tambah(address akun) external {
+      Profil storage p = profil[akun];
+      p.poin += 1;
+  }
+
+  // salinan, perubahan tidak bertahan
+  Profil memory salinan = profil[akun];`} />
+    </div>
+  </div>
+  <div>
+    <h3>Error handling</h3>
+    <div class="code-block">
+      <div class="code-head"><span>Solidity</span><button class="copy-btn" type="button" data-copy-target="cheat-5">Salin</button></div>
+      <Snippet id="cheat-5" lang="solidity" code={`error TidakBerhak(address who);
+  error SaldoKurang(uint256 diminta, uint256 ada);
+
+  if (msg.sender != owner) revert TidakBerhak(msg.sender);
+  require(jumlah > 0, "jumlah nol");
+  assert(invariant);
+
+  try kontrak.fungsi() returns (uint256 x) {
+      // sukses
+  } catch Error(string memory alasan) {
+      // revert dengan pesan
+  } catch (bytes memory) {
+      // panic atau custom error
+  }`} />
+    </div>
+  </div>
+  <div>
+    <h3>Modifier dan event</h3>
+    <div class="code-block">
+      <div class="code-head"><span>Solidity</span><button class="copy-btn" type="button" data-copy-target="cheat-6">Salin</button></div>
+      <Snippet id="cheat-6" lang="solidity" code={`modifier onlyOwner() {
+      require(msg.sender == owner, "bukan owner");
+      _;
+  }
+
+  event Transfer(
+      address indexed from,
+      address indexed to,
+      uint256 value
+  );
+
+  event Umum(string pesan);
+  emit Transfer(a, b, 100);`} />
+    </div>
+  </div>
+</div>
+
+### Cheatsheet command dan gas
+
+<div class="cheat-grid">
+  <div>
+    <h3>Foundry</h3>
+    <div class="code-block">
+      <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="cheat-7">Salin</button></div>
+      <Snippet id="cheat-7" lang="bash" code={`forge init
+  forge build
+  forge test -vvv
+  forge test --match-test testNama
+  forge coverage
+  forge snapshot
+  forge fmt
+  forge script script/Deploy.s.sol \\
+    --rpc-url $RPC --broadcast --verify
+  cast call ALAMAT "count()(uint256)" \\
+    --rpc-url $RPC
+  cast send ALAMAT "increment()" \\
+    --private-key $KEY --rpc-url $RPC`} />
+    </div>
+  </div>
+  <div>
+    <h3>Gas perkiraan</h3>
+    <div class="table-wrap">
+      <table>
+        <caption>Angka berubah mengikuti EIP dan kondisi jaringan. Gunakan untuk intuisi, bukan estimasi biaya final.</caption>
+        <thead>
+          <tr><th scope="col">Operasi</th><th scope="col">Perkiraan</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Transfer ETH</td><td>21.000</td></tr>
+          <tr><td>SSTORE slot baru</td><td>20.000</td></tr>
+          <tr><td>SSTORE ubah nilai</td><td>2.900 sampai 5.000</td></tr>
+          <tr><td>SLOAD dingin</td><td>2.100</td></tr>
+          <tr><td>SLOAD hangat</td><td>100</td></tr>
+          <tr><td>Calldata byte nol</td><td>4</td></tr>
+          <tr><td>Calldata byte bukan nol</td><td>16</td></tr>
+          <tr><td>Log event</td><td>375 + data</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+### EIP yang sering disebut
+
+<ul>
+  <li><strong>EIP-20:</strong> interface token fungible (ERC-20).</li>
+  <li><strong>EIP-721:</strong> token non-fungible (ERC-721).</li>
+  <li><strong>EIP-1155:</strong> multi-token (ERC-1155).</li>
+  <li><strong>EIP-165:</strong> deteksi interface melalui `supportsInterface`.</li>
+  <li><strong>EIP-2981:</strong> info royalti NFT.</li>
+  <li><strong>EIP-2612:</strong> permit untuk ERC-20 lewat signature.</li>
+  <li><strong>EIP-712:</strong> penandatanganan data terstruktur.</li>
+  <li><strong>EIP-1153:</strong> transient storage.</li>
+  <li><strong>EIP-6780:</strong> membatasi efek `selfdestruct`.</li>
+</ul>

@@ -1,0 +1,58 @@
+---
+order: 2
+title: "Cara pakai dan versi"
+group: "Orientasi"
+kind: "home-block"
+tracked: false
+---
+
+<h2>Yang kamu bangun di tahap ini bukan hanya kontrak. Ini rilis pertama yang bisa diperiksa.</h2>
+
+<p class="block-lead">Tahap 6 menyatukan tiga pekerjaan yang sering dianggap satu: men-deploy kontrak, memverifikasi sumbernya, dan menayangkan frontend. Ketiganya punya bukti sendiri. Kontrak punya alamat, verifikasi punya halaman source, frontend punya URL. Rilis yang baik menunjukkan ketiganya.</p>
+
+<div class="table-wrap">
+  <table>
+    <caption>Empat hasil yang harus bisa kamu tunjukkan di akhir tahap ini.</caption>
+    <thead>
+      <tr><th scope="col">Hasil</th><th scope="col">Bukti</th><th scope="col">Bukan bukti</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Kontrak ter-deploy</td><td>Alamat kontrak di Sepolia dan receipt status sukses.</td><td>Log terminal yang hanya menampilkan simulasi.</td></tr>
+      <tr><td>Source terverifikasi</td><td>Tab Contract di explorer menampilkan source dan ABI yang cocok.</td><td>Kontrak yang bisa dipanggil tetapi source-nya kosong.</td></tr>
+      <tr><td>Frontend terhubung</td><td>Tombol baca dan tulis bekerja ke alamat yang sama.</td><td>Tombol yang hanya menampilkan toast tanpa transaksi.</td></tr>
+      <tr><td>Rilis tercatat</td><td>Alamat, chain ID, commit, dan ABI tersimpan di repositori.</td><td>Alamat yang hanya ada di riwayat chat atau clipboard.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="diagram">
+  <svg viewBox="0 0 720 250" role="img" aria-labelledby="alur-title alur-desc"> <title id="alur-title">Alur deploy dan verifikasi</title> <desc id="alur-desc">Kontrak diuji di Anvil, lalu dikompilasi dengan pengaturan yang dicatat. Transaksi deploy dikirim lewat RPC ke Sepolia. Explorer menampilkan alamat dan receipt. Source dan constructor args dikirim ke verifier. Frontend membaca ABI dan alamat yang sama, lalu smoke test dijalankan.</desc> <rect class="svg-box" x="10" y="32" width="124" height="64" rx="2"></rect> <text class="svg-label" x="24" y="58">Anvil</text> <text class="svg-small" x="24" y="77">test dan alamat lokal</text> <rect class="svg-box" x="164" y="32" width="124" height="64" rx="2"></rect> <text class="svg-label" x="178" y="58">Foundry</text> <text class="svg-small" x="178" y="77">compile dan script</text> <rect class="svg-box-accent svg-box" x="318" y="32" width="124" height="64" rx="2"></rect> <text class="svg-label" x="332" y="58">Sepolia</text> <text class="svg-small" x="332" y="77">transaksi deploy</text> <rect class="svg-box" x="472" y="32" width="108" height="64" rx="2"></rect> <text class="svg-label" x="486" y="58">Explorer</text> <text class="svg-small" x="486" y="77">alamat dan receipt</text> <rect class="svg-box" x="610" y="32" width="100" height="64" rx="2"></rect> <text class="svg-label" x="624" y="58">Verifier</text> <text class="svg-small" x="624" y="77">source dan ABI</text> <rect class="svg-box" x="318" y="156" width="262" height="64" rx="2"></rect> <text class="svg-label" x="332" y="182">Frontend</text> <text class="svg-small" x="332" y="201">alamat, ABI, RPC, chain</text> <line class="svg-arrow" x1="134" y1="64" x2="158" y2="64"></line> <path class="svg-arrow-head" d="M158 64l-7 -4v8z"></path> <line class="svg-arrow" x1="288" y1="64" x2="312" y2="64"></line> <path class="svg-arrow-head" d="M312 64l-7 -4v8z"></path> <line class="svg-arrow" x1="442" y1="64" x2="466" y2="64"></line> <path class="svg-arrow-head" d="M466 64l-7 -4v8z"></path> <line class="svg-arrow" x1="580" y1="64" x2="604" y2="64"></line> <path class="svg-arrow-head" d="M604 64l-7 -4v8z"></path> <path class="svg-line" d="M449 96v54" stroke-dasharray="4 4"></path> <path class="svg-arrow-head" d="M449 156l-4 -8h8z"></path> <text class="svg-small" x="10" y="136">Alamat dan ABI yang sama dipakai explorer, verifier, dan frontend.</text> <text class="svg-small" x="10" y="156">Kalau salah satunya berbeda, pengguna tidak bisa memastikan apa yang dipanggil.</text> </svg>
+  <p class="diagram-caption">Empat bukti, satu alamat. Simpan alamat dan ABI di repositori, bukan di catatan pribadi.</p>
+</div>
+
+### Asumsi versi
+
+<div class="grid-3">
+  <div>
+    <h4>Foundry 1.x</h4>
+    <p>Perintah memakai `forge script`, `forge create`, `cast`, dan `forge verify-contract`. Opsi dan perilaku resume bisa berbeda antar rilis. Cek `forge --version` sebelum mengikuti contoh.</p>
+  </div>
+  <div>
+    <h4>Solidity ^0.8.24 dan OpenZeppelin 5.x</h4>
+    <p>Kontrak MiniVault memakai `Ownable`, `Pausable`, dan `ReentrancyGuard`. Di OpenZeppelin 5, `Ownable` membutuhkan alamat awal pada constructor.</p>
+  </div>
+  <div>
+    <h4>Sepolia dan Etherscan V2</h4>
+    <p>Chain ID 11155111. Verifikasi memakai Etherscan API V2 dengan satu API key untuk banyak chain, atau Sourcify tanpa API key. Frontend memakai Wagmi 2 dan Viem 2.</p>
+  </div>
+</div>
+
+<div class="warn">
+  <span class="note-label">Batas simulasi</span>
+  <p>Lab tidak memanggil MetaMask, RPC, faucet, atau kontrak. Hash, gas, saldo, dan status di lab adalah ilustrasi. Untuk menjalankan alur sungguhan, ikuti Bab 04 sampai Bab 07 dengan wallet khusus development dan test ETH.</p>
+</div>
+
+<div class="note">
+  <span class="note-label">Satu aturan yang tidak berubah</span>
+  <p>Jangan memakai private key wallet utama untuk eksperimen. Testnet memang tidak memakai uang nyata, tetapi kebiasaan buruk yang kamu latih di testnet akan terbawa ke mainnet. Buat wallet development sejak awal.</p>
+</div>

@@ -1,0 +1,140 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { catalog } from '../lib/catalog';
+import home from '../styles/home.css?url';
+
+const series = await catalog();
+const total = series.reduce((sum, s) => sum + s.count, 0);
+const labs = series.reduce((sum, s) => sum + s.labs, 0);
+const search = series.flatMap(({dir, name, intro, items}, i) => [
+  {href: dir+'/', title: name, text: name+' '+intro, mark: 'Seri '+String(i+1).padStart(2,'0')},
+  ...items.filter(item => item.tracked || item.id === 'uji').map(({id, title}) => ({
+    href: dir+'/#'+id, title, text: title, mark: name
+  }))
+]);
+---
+<Layout styles={[home]} title="Buku Besar | Belajar Web3 dari nol" description={`Belajar Web3 dalam bahasa Indonesia. Ikuti ${series.length} seri dan ${labs} lab interaktif, dari JavaScript hingga keamanan smart contract.`}>
+  <script type="application/json" id="catalog-data" is:inline set:html={JSON.stringify(search).replaceAll('<', '\\u003c')} />
+  <svg width="0" height="0" class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4 6 4 2 4v15q6-1 10 1 4-2 10-1V4c-4 0-7 0-10 2v14"/></symbol>
+    <symbol id="lab" viewBox="0 0 24 24"><path d="M8 3h8m-6 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8"/></symbol>
+    <symbol id="quiz" viewBox="0 0 24 24"><path d="M9 5H5v16h14V5h-4M9 3h6v4H9zM9 14l2 2 4-5"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+    <symbol id="layers" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+  </svg>
+  <header class="site-header">
+    <div class="wrap-home top flex items-center">
+      <a class="brand" href="#beranda"><img src="assets/book.svg" width="36" height="36" alt="">Buku Besar</a>
+      <nav aria-label="Navigasi utama" id="main-nav">
+        <a href="#beranda" aria-current="location">Beranda</a>
+        <a href="#kurikulum">Kurikulum</a>
+        <a href="#panduan">Panduan</a>
+      </nav>
+      <div class="header-tools">
+        <div class="search" role="search">
+          <label for="search-input" class="sr-only">Cari seri atau bab</label>
+          <input id="search-input" type="search" placeholder="Cari materi..." aria-controls="search-results" autocomplete="off" data-hint="Coba JavaScript, wallet, atau Solidity.">
+          <kbd aria-hidden="true">/</kbd>
+          <div class="search-results" id="search-results" hidden></div>
+        </div>
+        <button type="button" class="icon-btn" id="theme-toggle" aria-label="Ganti ke mode gelap">
+          <svg class="moon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14A9.5 9.5 0 0 1 10 3a9 9 0 1 0 11 11Z"/></svg>
+          <svg class="sun" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="home-menu" aria-expanded="false" aria-controls="main-nav" aria-label="Menu utama">
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <dialog id="library" aria-labelledby="library-title">
+    <form method="dialog"><h2 id="library-title">Belajarku</h2><button class="icon-btn" aria-label="Tutup">×</button></form>
+    <p id="learned"></p>
+    {series.map(({name,dir,questions}) => <div class="report">
+      <a href={dir+'/'}>{name}</a>
+      <progress aria-label={name} value="0"></progress>
+      <small data-total={questions.length}></small>
+    </div>)}
+    <h3>Penanda dan catatan</h3>
+    <div id="notebook"></div>
+    <button id="offline" class="btn btn-quiet" hidden>Simpan semua seri untuk dibaca offline</button>
+    <p role="status" id="download-status"></p>
+  </dialog>
+  <main id="konten">
+    <section class="cover">
+      <div class="wrap-home spread">
+        <div class="intro">
+          <h1>Belajar <span>Web3</span><br>dari nol.</h1>
+          <p>Bangun dApp pertamamu, dari dasar pemrograman sampai rilis di testnet. Ikuti materi berbahasa Indonesia dan praktik langsung di browser.</p>
+          <div class="actions flex items-center flex-wrap">
+            <a class="btn btn-primary" href="fundamentals/" id="start"><span>Mulai belajar</span><svg width="21" height="21" aria-hidden="true"><use href="#arrow"/></svg></a>
+            <a class="btn btn-quiet" href="#kurikulum"><svg width="19" height="19" aria-hidden="true"><use href="#layers"/></svg>Lihat kurikulum</a>
+          </div>
+        </div>
+        <img class="blocks" src="assets/blocks.svg" width="640" height="460" fetchpriority="high" alt="Tumpukan blok Ethereum terhubung ke kode, kontrak, dan perisai keamanan.">
+      </div>
+    </section>
+    <section class="wrap-home catalog" id="kurikulum" aria-labelledby="list-title">
+      <div class="heading flex items-center flex-wrap">
+        <h2 id="list-title">Jalur belajar</h2>
+        <div class="summary flex items-center"><span>{series.length} seri</span><span>{total} bab</span><span>{labs} lab interaktif</span></div>
+        <div class="progress-home flex items-center">
+          <button id="belajarku" aria-haspopup="dialog" aria-controls="library">Belajarku</button>
+          <label class="sr-only" for="overall">Progres kamu</label>
+          <progress id="overall" max={total} value="0"></progress>
+          <span id="percent">0%</span>
+        </div>
+      </div>
+      <ol class="series">
+        {series.map(({dir, namespace, items, name, intro, icon, count, labs, questions}, i) => (
+          <li>
+            <a class="entry" href={dir+'/'} data-namespace={namespace} data-chapters={items.filter(c => c.tracked).map(c => c.id).join(',')}>
+              <span class="number">{String(i + 1).padStart(2,'0')}</span>
+              <svg class="topic" width="52" height="52" viewBox="0 0 32 32" aria-hidden="true"><path d={icon}/></svg>
+              <div class="subject">
+                <h3>{name}</h3>
+                <p>{intro}</p>
+                <span class="saved"></span>
+              </div>
+              <div class="counts flex items-center">
+                <span><svg aria-hidden="true"><use href="#book"/></svg>{count} bab</span>
+                <span><svg aria-hidden="true"><use href="#lab"/></svg>{labs} lab</span>
+                <span><svg aria-hidden="true"><use href="#quiz"/></svg>{questions.length} soal</span>
+              </div>
+              <svg class="open-series" aria-hidden="true"><use href="#arrow"/></svg>
+            </a>
+          </li>
+        ))}
+      </ol>
+    </section>
+    <section class="wrap-home guide" id="panduan" aria-labelledby="guide-title">
+      <h2 id="guide-title">Panduan belajar</h2>
+      <div>
+        <details open>
+          <summary>Mulai dari seri mana?</summary>
+          <p>Jika kamu baru belajar pemrograman, buka <a href="fundamentals/">seri pertama</a>. Jika sudah terbiasa memakai JavaScript dan TypeScript, kamu bisa langsung mempelajari <a href="docs/">cara kerja blockchain</a>.</p>
+        </details>
+        <details>
+          <summary>Apakah lab perlu wallet?</summary>
+          <p>Kamu bisa menjalankan lab simulasi di browser tanpa akun atau wallet. Saat mengikuti latihan di luar lab, gunakan wallet khusus pengembangan dan dana testnet.</p>
+        </details>
+        <details>
+          <summary>Bagaimana cara melanjutkan belajar?</summary>
+          <p>Pilih “Tandai bab selesai” di akhir setiap bab. Tombol di beranda membawamu ke bab yang belum selesai. Browser ini menyimpan progres bab dan skor kuis secara terpisah. Jika kamu menghapus data situs, keduanya ikut terhapus.</p>
+        </details>
+        <details>
+          <summary>Bagaimana cara belajar secara lokal?</summary>
+          <p>Di folder proyek, jalankan <code>npm ci</code> sekali, lalu <code>npm run dev</code>. Buka alamat lokal yang muncul di terminal.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap-home end flex items-center">
+    <a class="brand" href="#beranda"><img src="assets/book.svg" alt="" width="29" height="29">Buku Besar</a>
+    <a href="#beranda">Kembali ke atas ↑</a>
+  </footer>
+</Layout>
+<script>
+  import '../lib/core.js';
+  import '../lib/home';
+</script>

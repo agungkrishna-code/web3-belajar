@@ -1,0 +1,132 @@
+---
+order: 12
+title: "Fuzz testing"
+group: "Pengujian"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 10<span class="chapter-type">TESTING</span></p>
+  <h2>Fuzzer mencari input yang tidak kamu pikirkan.</h2>
+  <p class="chapter-lead">Unit test memeriksa contoh yang kamu pilih. Fuzz test memberi ribuan contoh dan membiarkan mesin mencari yang mematahkan assertion. Saat gagal, input itu di-shrink menjadi versi terkecil yang masih gagal.</p>
+  <ul class="goals">
+    <li>Menulis testFuzz&#95; dan memahami siklus input.</li>
+    <li>Membatasi input dengan bound dan vm.assume.</li>
+    <li>Mengatur runs, seed, dan reject limit.</li>
+    <li>Mereproduksi kegagalan dan menyimpan corpus.</li>
+  </ul>
+</header>
+
+### Cara kerja fuzz test
+
+Fungsi test yang menerima parameter dianggap fuzz test. Foundry menghasilkan nilai acak untuk parameter itu, menjalankan test, lalu mengulang. Secara default ia menjalankan 256 run. Kalau satu input gagal, Foundry mencoba mengecilkan input tersebut agar kamu mendapat contoh minimal, lalu menampilkan seed dan input yang gagal.
+
+<div class="code-block">
+  <div class="code-head"><span>test/Vault.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-10-fuzz">Salin</button></div>
+  <Snippet id="code-10-fuzz" lang="solidity" code={`function testFuzz_Deposit(uint256 jumlah) public {
+      // batasi ke rentang yang masuk akal
+      jumlah = bound(jumlah, 0.01 ether, 100 ether);
+
+      vm.deal(alice, jumlah);
+      vm.prank(alice);
+      vault.deposit{value: jumlah}();
+
+      assertEq(vault.balanceOf(alice), jumlah);
+      assertEq(vault.totalDeposits(), jumlah);
+  }`} />
+</div>
+
+Parameter bisa lebih dari satu. Setiap parameter mendapat input acak. Kalau kamu memakai dua parameter yang saling bergantung, misalnya `amount` dan `saldo`, batasi keduanya dengan urutan yang jelas agar tidak menghasilkan kombinasi mustahil.
+
+### Bound atau assume?
+
+<div class="table-wrap">
+  <table>
+    <caption>Dua cara membatasi input, dengan konsekuensi berbeda.</caption>
+    <thead>
+      <tr><th scope="col">Pendekatan</th><th scope="col">Cara kerja</th><th scope="col">Kapan dipakai</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`bound(x, min, max)`</td><td>Memetakan nilai ke rentang, tidak membuang input</td><td>Paling sering. Input selalu valid dan setiap run terpakai.</td></tr>
+      <tr><td>`vm.assume(kondisi)`</td><td>Membuang input yang tidak memenuhi kondisi</td><td>Untuk kondisi yang sulit dipetakan, misalnya dua alamat harus berbeda.</td></tr>
+      <tr><td>Tanpa batas</td><td>Fuzzer bebas memilih seluruh ruang tipe</td><td>Untuk menguji ketahanan terhadap input ekstrem.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Terlalu banyak `assume` membuat fuzzer membuang sebagian besar input. Foundry punya batas reject; setelah itu test dianggap gagal karena tidak menemukan input valid. Kalau kamu melihat reject tinggi, ganti ke `bound` atau perbaiki logika asumsi.
+
+### Konfigurasi yang bisa direproduksi
+
+<div class="code-block">
+  <div class="code-head"><span>foundry.toml</span><button class="copy-btn" type="button" data-copy-target="code-10-config">Salin</button></div>
+  <Snippet id="code-10-config" lang="toml" code={`[fuzz]
+  runs = 1000
+  max_test_rejects = 65536
+  seed = "0x1234"`} />
+</div>
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-10-run">Salin</button></div>
+  <Snippet id="code-10-run" lang="bash" code={`# jalankan hanya fuzz test yang cocok
+  forge test --match-test testFuzz -vvv
+
+  # tambah run untuk satu invokasi
+  forge test --match-test testFuzz --fuzz-runs 10000
+
+  # reproduksi dengan seed tertentu
+  forge test --match-test testFuzz --fuzz-seed 0x1234
+
+  # hanya fuzz dan invariant
+  forge fuzz run`} />
+</div>
+
+Seed membantu reproduksi, tetapi bukan jaminan mutlak. Jumlah worker, versi Foundry, dan corpus juga memengaruhi input yang dihasilkan. Catat semuanya saat melaporkan bug yang hanya muncul di CI.
+
+### Membaca kegagalan
+
+<div class="term">
+  <div class="term-head"><span>forge test -vvv</span><span>contoh bentuk output</span></div>
+  <pre>{"[FAIL: panic: arithmetic underflow or overflow] testFuzz_Withdraw(uint256) (runs: 12, seed: 0x...)\n  counterexample: amount = 0\n  shrunk: amount = 0\n  calldata: 0x...\n  vault.withdraw(0)"}</pre>
+</div>
+
+Contoh di atas adalah bentuk output, bukan hasil proyek tertentu. Yang penting: baca jenis kegagalan, input minimal, dan fungsi yang dipanggil. Setelah memperbaiki, jalankan ulang dengan seed yang sama. Lalu jalankan tanpa seed untuk mencari input lain.
+
+### Corpus dan kegagalan yang tersimpan
+
+Foundry menyimpan corpus fuzz dan invariant. Kamu bisa menjalankan ulang kegagalan yang tersimpan, melihat isinya, dan meminimalkan corpus. Ini berguna saat bug sulit direproduksi karena input acak. Baca panduan fuzz corpus di dokumentasi resmi untuk perintah versi yang kamu pakai, karena nama dan lokasi file bisa berubah.
+
+<div class="lab" id="lab-fuzz">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 08</p>
+    <h3>Fuzzer menemukan nol, kamu memilih batasnya.</h3>
+    <p>Kontrak lab menolak penarikan nol, tetapi test mengharapkan semua jumlah berhasil. Jalankan dengan strategi berbeda dan lihat mengapa input nol selalu muncul.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field-row">
+      <div class="field"> <label for="fuzz-strategy">Strategi input</label> <select id="fuzz-strategy"> <option value="raw">Tanpa batas (uint256 acak)</option> <option value="bound">bound(1, 100 ether)</option> <option value="assume">vm.assume(amount != 0)</option> </select> </div>
+      <div class="field"> <label for="fuzz-runs">Runs: <span id="fuzz-runs-val">128</span></label> <input id="fuzz-runs" type="range" min="16" max="512" step="16" value="128" /> </div>
+    </div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="fuzz-run" type="button">forge test --match-test testFuzz</button> <button class="btn btn-quiet" id="fuzz-reset" type="button">Reset</button> </div>
+    <ul class="fuzz-bars" id="fuzz-bars" aria-label="Sampel input fuzz"></ul>
+    <pre class="cmd-out" id="fuzz-out" aria-live="polite">{"$ menunggu"}</pre>
+    <p class="status" id="fuzz-status" role="status" aria-live="polite">Pilih strategi lalu jalankan.</p>
+    <p class="lab-note">Nilai batang adalah sampel yang disederhanakan, bukan output fuzzer sungguhan. Perhatikan bahwa input nol valid secara tipe, tetapi tidak valid secara bisnis. Itu tugasmu untuk menjelaskannya di test atau di kontrak.</p>
+  </div>
+</div>
+
+<aside class="note">
+  <span class="note-label">Inti bab</span>
+  <p>Fuzz test mencari input yang mematahkan assertion. Batasi ruang input dengan sadar, catat seed dan versi, dan baca input minimal yang di-shrink. Fuzz tidak tahu aturan bisnis; kamu yang harus menyatakan aturan itu.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Ubah test di atas agar amount nol dianggap sebagai revert yang benar, bukan kegagalan. Tulis dua test: satu untuk amount nol, satu fuzz untuk amount positif.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Test pertama memakai `vm.expectRevert(Vault.ZeroAmount.selector)` sebelum `withdraw(0)`. Test kedua memakai `bound(amount, 1, saldo)` dan mengharapkan sukses. Dengan begitu, aturan bisnis dinyatakan eksplisit dan fuzzer tidak lagi menemukan konflik yang sama.</p>
+  </details>
+</div>

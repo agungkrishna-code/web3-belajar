@@ -1,0 +1,147 @@
+---
+order: 6
+title: "Compile dan error"
+group: "Fondasi"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 04<span class="chapter-type">PRAKTIK</span></p>
+  <h2>Compiler adalah reviewer pertama, bukan musuh.</h2>
+  <p class="chapter-lead">Error compiler biasanya lebih jelas daripada error transaksi. Sayangnya pemula sering menyalin pesan ke mesin pencari sebelum membaca file, baris, dan jenis errornya.</p>
+  <ul class="goals">
+    <li>Menjalankan build dan membaca artifact yang dihasilkan.</li>
+    <li>Memakai inspect untuk melihat ABI, bytecode, dan storage layout.</li>
+    <li>Membedakan error parser, type, import, ukuran, dan stack.</li>
+    <li>Memperbaiki error tanpa menonaktifkan peringatan secara buta.</li>
+  </ul>
+</header>
+
+### Build dan artifact
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-04-build">Salin</button></div>
+  <Snippet id="code-04-build" lang="bash" code={`forge build
+
+  # build ulang dari nol
+  forge build --force
+
+  # build saat file berubah
+  forge build --watch
+
+  # lihat ukuran kontrak
+  forge build --sizes
+
+  # paksa versi compiler tertentu
+  forge build --use 0.8.24
+
+  # tanpa jaringan, memakai cache compiler
+  forge build --offline`} />
+</div>
+
+Hasil build ada di `out/`. Untuk setiap kontrak, Foundry menulis JSON yang berisi ABI, bytecode, deployed bytecode, metadata, daftar method, dan kadang storage layout. File ini yang dipakai script, cast, dan tool lain. Jangan mengedit artifact; ia akan dibuat ulang saat build berikutnya.
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-04-inspect">Salin</button></div>
+  <Snippet id="code-04-inspect" lang="bash" code={`# ABI saja
+  forge inspect Counter abi
+
+  # bytecode
+  forge inspect Counter bytecode
+
+  # layout storage
+  forge inspect Counter storageLayout
+
+  # daftar method dan selector
+  forge inspect Counter methodIdentifiers
+
+  # konfigurasi efektif
+  forge config`} />
+</div>
+
+`storageLayout` sangat berguna saat memakai proxy atau saat curiga slot bergeser. Ia menunjukkan slot, offset, dan tipe setiap variabel. Untuk kontrak baru, biasakan melihat layout sebelum menambah variabel di kontrak yang sudah dipakai.
+
+### Tiga level kegagalan
+
+Jangan mencampur tiga hal: compiler tidak bisa memahami kode, test menemukan perilaku yang salah, dan transaksi ditolak oleh jaringan. Ketiganya punya pesan dan alat yang berbeda.
+
+<div class="grid-3">
+  <div>
+    <h4>Compile error</h4>
+    <p>Kode belum menjadi bytecode. Perbaiki tipe, import, versi, atau sintaks. Tidak ada gas yang dibayar.</p>
+  </div>
+  <div>
+    <h4>Test failure</h4>
+    <p>Kode berjalan, tetapi assertion tidak cocok atau fungsi revert. Ini informasi tentang perilaku, bukan selalu bug compiler.</p>
+  </div>
+  <div>
+    <h4>Transaction error</h4>
+    <p>Transaksi dikirim lalu revert, kehabisan gas, atau ditolak RPC. State mungkin sudah berubah sebelum revert, tetapi seluruh transaksi dibatalkan.</p>
+  </div>
+</div>
+
+### Peta error yang sering muncul
+
+<div class="table-wrap">
+  <table>
+    <caption>Baca bagian pertama pesan, lalu cari lokasi yang ditunjuk. Jangan mengubah pragma hanya untuk membuat error hilang.</caption>
+    <thead>
+      <tr><th scope="col">Pesan</th><th scope="col">Arti</th><th scope="col">Langkah pertama</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`Source file requires different compiler version`</td><td>Pragma tidak cocok dengan compiler yang dipakai</td><td>Pin `solc` di foundry.toml atau longgarkan pragma dengan sadar.</td></tr>
+      <tr><td>`File not found` / `Source not found`</td><td>Import tidak menemukan file</td><td>Cek path, instal dependency, lalu lihat `forge remappings`.</td></tr>
+      <tr><td>`TypeError: Member ... not found`</td><td>Fungsi atau variabel tidak ada di versi library yang dipakai</td><td>Cek versi OpenZeppelin dan baca API versi tersebut.</td></tr>
+      <tr><td>`Stack too deep`</td><td>Terlalu banyak nilai lokal di satu fungsi</td><td>Pecah fungsi, pakai struct, atau pertimbangkan `via_ir` setelah refactor.</td></tr>
+      <tr><td>`Contract code size exceeds 24576 bytes`</td><td>Runtime code melewati batas EIP-170</td><td>Aktifkan optimizer, pindahkan logika ke library, atau pecah kontrak.</td></tr>
+      <tr><td>`Identifier not found`</td><td>Salah nama, salah scope, atau lupa import</td><td>Baca baris yang ditunjuk dan cek deklarasi di file lain.</td></tr>
+      <tr><td>`Warning: Unused local variable`</td><td>Variabel tidak dipakai</td><td>Hapus atau gunakan. Jangan biarkan peringatan menumpuk.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="lab" id="lab-error">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 03</p>
+    <h3>Triase empat error compiler.</h3>
+    <p>Pilih penyebab yang paling mungkin untuk setiap pesan. Fokus pada jenis error dan file yang ditunjuk, bukan pada tebakan.</p>
+  </div>
+  <div class="lab-body">
+    <div id="error-cases">
+      <div class="error-case" data-answer="versi">
+        <code class="err-code">Error: Source file requires different compiler version (current compiler is 0.8.20) - note that this pragma is ^0.8.24.</code>
+        <div class="field"> <label for="err-1">Penyebab</label> <select id="err-1"> <option value="">Pilih penyebab</option> <option value="versi">Pragma meminta versi compiler yang berbeda</option> <option value="import">Dependency belum terpasang</option> <option value="size">Runtime code melewati batas ukuran</option> </select> </div>
+      </div>
+      <div class="error-case" data-answer="import">
+        <code class="err-code">Error: Source "@openzeppelin/contracts/token/ERC20/ERC20.sol" not found File not found.</code>
+        <div class="field"> <label for="err-2">Penyebab</label> <select id="err-2"> <option value="">Pilih penyebab</option> <option value="versi">Pragma meminta versi compiler yang berbeda</option> <option value="import">Dependency atau remapping belum siap</option> <option value="stack">Terlalu banyak variabel lokal</option> </select> </div>
+      </div>
+      <div class="error-case" data-answer="stack">
+        <code class="err-code">CompilerError: Stack too deep. Try compiling with --via-ir or refactor the function.</code>
+        <div class="field"> <label for="err-3">Penyebab</label> <select id="err-3"> <option value="">Pilih penyebab</option> <option value="import">Dependency belum terpasang</option> <option value="stack">Terlalu banyak nilai lokal di satu fungsi</option> <option value="size">Kontrak terlalu besar</option> </select> </div>
+      </div>
+      <div class="error-case" data-answer="size">
+        <code class="err-code">Warning: Contract code size exceeds 24576 bytes. This is a warning, but deployment may fail on mainnet.</code>
+        <div class="field"> <label for="err-4">Penyebab</label> <select id="err-4"> <option value="">Pilih penyebab</option> <option value="versi">Pragma meminta versi compiler yang berbeda</option> <option value="stack">Terlalu banyak variabel lokal</option> <option value="size">Runtime code melewati batas EIP-170</option> </select> </div>
+      </div>
+    </div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="error-check" type="button">Periksa jawaban</button> <button class="btn btn-quiet" id="error-reset" type="button">Reset</button> </div>
+    <p class="status" id="error-status" role="status" aria-live="polite">Belum ada jawaban.</p>
+  </div>
+</div>
+
+<aside class="note">
+  <span class="note-label">Inti bab</span>
+  <p>Compiler memberitahu jenis masalah dan lokasinya. Build menghasilkan artifact. Inspect membuka isi artifact. Sebelum mengubah kode, pastikan kamu tahu apakah masalahnya versi, import, tipe, ukuran, atau desain fungsi.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Hapus satu titik koma di kontrak latihan, jalankan `forge build`, lalu baca error yang muncul. Kembalikan titik koma dan jalankan lagi. Perhatikan bahwa compiler berhenti pada error pertama atau sekumpulan error yang saling terkait.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Error parser menunjuk lokasi dan token yang tidak diharapkan. Perbaikan biasanya lokal. Jika setelah diperbaiki muncul error lain, itu normal: compiler baru bisa memeriksa tahap berikutnya setelah sintaks benar.</p>
+  </details>
+</div>

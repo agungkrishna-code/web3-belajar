@@ -1,0 +1,86 @@
+---
+order: 7
+title: "Hashing dan kriptografi"
+group: "Fondasi"
+labs: 1
+---
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 05</p>
+  <h2>Hashing dan kriptografi.</h2>
+  <p class="chapter-lead">Hash adalah sidik jari data. Panjangnya selalu sama, isinya tidak bisa dibalik, dan satu perubahan kecil mengubah seluruh hasil.</p>
+  <ul class="goals">
+    <li>Menyebut empat sifat fungsi hash.</li>
+    <li>Membedakan SHA-256 dan Keccak-256 di Ethereum.</li>
+    <li>Menjelaskan kegunaan Merkle tree.</li>
+    <li>Memahami batas kriptografi: matematika kuat, implementasi bisa salah.</li>
+  </ul>
+</header>
+
+### Empat sifat fungsi hash
+
+<ul>
+  <li><strong>Deterministik:</strong> input yang sama selalu menghasilkan output yang sama.</li>
+  <li><strong>Satu arah:</strong> dari output, sangat sulit menemukan input aslinya. Ini bukan enkripsi, karena tidak ada kunci untuk membuka.</li>
+  <li><strong>Avalanche effect:</strong> perubahan satu bit pada input mengubah kira-kira setengah bit output. Hasilnya terlihat acak total.</li>
+  <li><strong>Tahan tabrakan:</strong> sangat sulit menemukan dua input berbeda dengan hash yang sama.</li>
+</ul>
+
+Fungsi hash mengubah data dengan panjang berapa pun menjadi string dengan panjang tetap. SHA-256 selalu menghasilkan 256 bit, atau 64 karakter heksadesimal. File 1 KB dan file 4 GB sama-sama menghasilkan 64 karakter.
+
+### SHA-256 dan Keccak-256
+
+Bitcoin memakai SHA-256. Ethereum memakai <strong>Keccak-256</strong> untuk hash transaksi, alamat, slot penyimpanan, dan banyak turunan lainnya. Keccak-256 adalah fungsi yang menjadi dasar SHA-3, tetapi Ethereum memakai parameter asli Keccak, bukan versi yang distandarkan NIST. Hasil keduanya berbeda.
+
+Lab di halaman ini memakai SHA-256 karena Web Crypto API menyediakannya di browser. Itu cukup untuk menunjukkan sifat hash. Jangan memakai hasil lab ini sebagai hash Ethereum atau alamat wallet.
+
+<div class="lab" id="lab-hash">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 04</p>
+    <h3>Lihat avalanche effect</h3>
+    <p>Ketik teks, lihat hash-nya, lalu ubah satu karakter. Perhatikan berapa banyak karakter heksadesimal yang berubah.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field"> <label for="hash-input">Masukan</label> <input id="hash-input" type="text" value="Blockchain adalah buku besar bersama" autocomplete="off" spellcheck="false" /> </div>
+    <div class="lab-actions"> <button class="btn btn-primary btn-small" id="hash-mutate" type="button">Ubah satu karakter</button> <button class="btn btn-quiet btn-small" id="hash-reset" type="button">Kembalikan contoh</button> </div>
+    <p class="readout" id="hash-output" aria-live="polite"></p>
+    <div id="hash-compare" hidden="">
+      <p class="field-label">Perbandingan hash</p>
+      <p class="readout" id="hash-before"></p>
+      <p class="readout" id="hash-after"></p>
+      <p class="status" id="hash-diff" role="status" aria-live="polite"></p>
+    </div>
+    <p class="inst-note">Hasil dihitung dengan SHA-256 di browser ini. 64 karakter heksadesimal sama dengan 256 bit.</p>
+  </div>
+</div>
+
+### Merkle tree: ringkasan ribuan transaksi
+
+Blok bisa berisi ratusan transaksi. Menyimpan semua hash transaksi di header blok akan membuat header besar. Solusinya adalah <strong>Merkle tree</strong>: hash transaksi dipasangkan, lalu hasil pasangannya di-hash lagi, berulang sampai tersisa satu <strong>Merkle root</strong>.
+
+Root itu masuk ke header blok. Kalau satu transaksi berubah, root berubah. Untuk membuktikan bahwa satu transaksi ada di blok, kamu tidak perlu mengunduh seluruh blok. Kamu hanya perlu beberapa hash di sepanjang jalur dari daun ke root. Bukti inilah yang disebut Merkle proof.
+
+<div class="diagram">
+  <svg viewBox="0 0 720 270" role="img" aria-labelledby="merkle-title merkle-desc"> <title id="merkle-title">Struktur Merkle tree dengan empat transaksi</title> <desc id="merkle-desc">Empat hash transaksi dipasangkan menjadi dua hash induk, lalu kedua hash induk menghasilkan Merkle root.</desc> <rect class="svg-box-accent svg-box" x="280" y="18" width="160" height="44" rx="2"></rect> <text class="svg-label" x="360" y="45" text-anchor="middle">Merkle root</text> <rect class="svg-box" x="140" y="110" width="160" height="40" rx="2"></rect> <text class="svg-small" x="220" y="134" text-anchor="middle">hash(H1 + H2)</text> <rect class="svg-box" x="420" y="110" width="160" height="40" rx="2"></rect> <text class="svg-small" x="500" y="134" text-anchor="middle">hash(H3 + H4)</text> <line class="svg-line" x1="330" y1="62" x2="240" y2="106"></line> <line class="svg-line" x1="390" y1="62" x2="480" y2="106"></line> <line class="svg-line" x1="220" y1="150" x2="140" y2="196"></line> <line class="svg-line" x1="220" y1="150" x2="300" y2="196"></line> <line class="svg-line" x1="500" y1="150" x2="420" y2="196"></line> <line class="svg-line" x1="500" y1="150" x2="580" y2="196"></line> <rect class="svg-box" x="80" y="200" width="120" height="38" rx="2"></rect> <text class="svg-small" x="140" y="223" text-anchor="middle">H1: tx 1</text> <rect class="svg-box" x="240" y="200" width="120" height="38" rx="2"></rect> <text class="svg-small" x="300" y="223" text-anchor="middle">H2: tx 2</text> <rect class="svg-box" x="360" y="200" width="120" height="38" rx="2"></rect> <text class="svg-small" x="420" y="223" text-anchor="middle">H3: tx 3</text> <rect class="svg-box" x="520" y="200" width="120" height="38" rx="2"></rect> <text class="svg-small" x="580" y="223" text-anchor="middle">H4: tx 4</text> </svg>
+  <p class="diagram-caption">Empat transaksi diringkas menjadi satu root. Untuk membuktikan H2 ada di blok, cukup kirim H2, H1, dan hash(H3 + H4). Kamu tidak perlu seluruh isi blok.</p>
+</div>
+
+### Kriptografi bukan tameng ajaib
+
+Kriptografi yang kuat tidak menutup semua kesalahan. Private key bisa bocor lewat phishing. Smart contract bisa punya bug logika. Data on-chain bisa dibaca siapa saja, dan hash tidak membuat data rahasia kalau input-nya bisa ditebak. Oracle bisa dimanipulasi.
+
+Hashing password dengan SHA-256 juga bukan praktik yang benar. Password perlu fungsi lambat dengan salt, seperti Argon2, bcrypt, atau scrypt. Fungsi hash cepat justru memudahkan penyerang mencoba banyak tebakan.
+
+<aside class="note">
+  <span class="note-label">Inti bab</span>
+  <p>Hash membuktikan integritas, bukan kebenaran, kerahasiaan, atau keamanan aplikasi. Kriptografi hanya sekuat implementasi dan kebiasaan penggunanya.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Kenapa menyimpan hash sebuah dokumen di blockchain bisa membuktikan dokumen itu tidak berubah, meskipun dokumen aslinya tidak disimpan on-chain?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Karena hash bersifat deterministik dan tahan tabrakan. Kalau dokumen asli di-hash ulang dan hasilnya sama dengan hash yang tercatat on-chain, dokumen itu hampir pasti sama. Kalau satu karakter berubah, hash berubah total. Dokumen asli tetap bisa disimpan di tempat murah, sementara bukti integritasnya ada di blockchain.</p>
+  </details>
+</div>

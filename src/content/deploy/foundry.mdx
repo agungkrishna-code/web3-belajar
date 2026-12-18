@@ -1,0 +1,272 @@
+---
+order: 9
+title: "Deploy dengan Foundry"
+group: "Deploy"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 07<span class="chapter-type">PRAKTIK</span></p>
+  <h2>Dry run dulu. Broadcast belakangan.</h2>
+  <p class="chapter-lead">Foundry memisahkan simulasi dan pengiriman transaksi. Kamu bisa menjalankan seluruh script terhadap state Sepolia tanpa mengirim apa pun, membaca dampaknya, lalu mengulang dengan `--broadcast`. Kebiasaan ini menyelamatkan kamu dari constructor yang salah dan alamat owner yang keliru.</p>
+  <ul class="goals">
+    <li>Menulis script deploy yang bisa disimulasikan dan di-broadcast.</li>
+    <li>Menjalankan preflight, dry run, broadcast, dan verifikasi.</li>
+    <li>Membaca output script dan artefak broadcast.</li>
+    <li>Menangani kegagalan broadcast dan nonce yang macet.</li>
+  </ul>
+</header>
+
+### Kontrak dan script
+
+Contoh memakai MiniVault yang sama dengan tahap sebelumnya. Kontrak ini punya constructor tanpa argumen, menerima ETH, dan memakai OpenZeppelin untuk ownership, pause, dan reentrancy guard.
+
+<div class="code-block">
+  <div class="code-head"><span>src/MiniVault.sol</span><button class="copy-btn" type="button" data-copy-target="code-07-vault">Salin</button></div>
+  <Snippet id="code-07-vault" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+  import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
+  import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+
+  contract MiniVault is Ownable, Pausable, ReentrancyGuard {
+      mapping(address => uint256) public balanceOf;
+      uint256 public totalDeposits;
+
+      error ZeroAmount();
+      error InsufficientBalance();
+      error TransferFailed();
+
+      event Deposited(address indexed akun, uint256 jumlah);
+      event Withdrawn(address indexed akun, uint256 jumlah);
+
+      constructor() Ownable(msg.sender) {}
+
+      receive() external payable {}
+
+      function deposit() external payable whenNotPaused {
+          if (msg.value == 0) revert ZeroAmount();
+          balanceOf[msg.sender] += msg.value;
+          totalDeposits += msg.value;
+          emit Deposited(msg.sender, msg.value);
+      }
+
+      function withdraw(uint256 jumlah) external nonReentrant whenNotPaused {
+          if (jumlah == 0) revert ZeroAmount();
+          uint256 saldo = balanceOf[msg.sender];
+          if (jumlah > saldo) revert InsufficientBalance();
+
+          balanceOf[msg.sender] = saldo - jumlah;
+          totalDeposits -= jumlah;
+
+          (bool ok,) = msg.sender.call{value: jumlah}("");
+          if (!ok) revert TransferFailed();
+
+          emit Withdrawn(msg.sender, jumlah);
+      }
+
+      function pause() external onlyOwner {
+          _pause();
+      }
+
+      function unpause() external onlyOwner {
+          _unpause();
+      }
+  }`} />
+</div>
+
+Script deploy tidak perlu menyimpan private key. Tanda tangan dilakukan oleh akun yang kamu lewatkan lewat `--account`. Script cukup memulai broadcast, men-deploy, lalu mencatat alamat dan chain ID.
+
+<div class="code-block">
+  <div class="code-head"><span>script/DeployMiniVault.s.sol</span><button class="copy-btn" type="button" data-copy-target="code-07-script">Salin</button></div>
+  <Snippet id="code-07-script" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  import {Script, console} from "forge-std/Script.sol";
+  import {MiniVault} from "../src/MiniVault.sol";
+
+  contract DeployMiniVault is Script {
+      function run() external returns (MiniVault vault) {
+          vm.startBroadcast();
+          vault = new MiniVault();
+          vm.stopBroadcast();
+
+          console.log("Chain ID:", block.chainid);
+          console.log("MiniVault:", address(vault));
+          console.log("Owner:", vault.owner());
+      }
+  }`} />
+</div>
+
+<div class="note">
+  <span class="note-label">Kenapa tidak membaca private key di script</span>
+  <p>`vm.envUint("PRIVATE_KEY")` memang bisa, tetapi membuat key masuk ke proses script dan mudah bocor di log. Untuk latihan, `--account deployer-dev` lebih rapi. Untuk mainnet, gunakan hardware wallet atau signer terkelola.</p>
+</div>
+
+### Alur perintah
+
+<ol class="steps">
+  <li>
+    <strong>Kompilasi dan uji.</strong>
+    <p>Pastikan test lulus dan ukuran kontrak masih di bawah batas. Jangan deploy kontrak yang belum diuji hanya karena testnet terasa murah.</p>
+  </li>
+  <li>
+    <strong>Simulasikan tanpa broadcast.</strong>
+    <p>Jalankan script dengan RPC Sepolia. Foundry mengeksekusi terhadap state terkini dan menampilkan transaksi yang akan dikirim, tanpa mengirim apa pun.</p>
+  </li>
+  <li>
+    <strong>Periksa chain dan saldo.</strong>
+    <p>Pastikan chain ID 11155111, akun benar, dan saldo cukup. Ini langkah yang paling sering dilewatkan.</p>
+  </li>
+  <li>
+    <strong>Broadcast.</strong>
+    <p>Tambahkan `--broadcast`. Transaksi ditandatangani dan dikirim. Tunggu receipt.</p>
+  </li>
+  <li>
+    <strong>Verifikasi.</strong>
+    <p>Tambahkan `--verify` atau jalankan `forge verify-contract` setelah alamat diketahui.</p>
+  </li>
+</ol>
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-07-run">Salin</button></div>
+  <Snippet id="code-07-run" lang="bash" code={`# 1. build dan test
+  forge build
+  forge test
+
+  # 2. cek ukuran kontrak
+  forge build --sizes
+
+  # 3. dry run ke Sepolia, tanpa broadcast
+  forge script script/DeployMiniVault.s.sol:DeployMiniVault \\
+    --rpc-url sepolia -vvv
+
+  # 4. broadcast dan verifikasi
+  forge script script/DeployMiniVault.s.sol:DeployMiniVault \\
+    --rpc-url sepolia \\
+    --account deployer-dev \\
+    --broadcast \\
+    --verify \\
+    --etherscan-api-key "$ETHERSCAN_API_KEY"`} />
+</div>
+
+<p>`--rpc-url sepolia` memakai alias dari `foundry.toml`. Kalau alias belum dibuat, ganti dengan URL lengkap dari environment. Jangan mencampur alias yang menunjuk endpoint lain dengan asumsi chain ID.</p>
+
+### Membaca output
+
+Output Foundry bisa panjang. Yang perlu kamu cari: chain ID, alamat kontrak, status transaksi, dan lokasi artefak. Contoh di bawah adalah bentuk output, bukan hasil jaringan sungguhan.
+
+<div class="term">
+  <div class="term-head"><span>Contoh output (ilustrasi)</span><span>forge script</span></div>
+  <pre>{"[â †] Compiling...\nScript ran successfully.\nGas used: 312345\nONCHAIN EXECUTION COMPLETE & SUCCESSFUL.\nTotal Paid: 0.00042 ETH\nTransactions saved to: broadcast/DeployMiniVault.s.sol/11155111/run-latest.json\n\nChain ID: 11155111\nMiniVault: 0x1111111111111111111111111111111111111111\nOwner: 0x2222222222222222222222222222222222222222\nVerification submitted."}</pre>
+</div>
+
+Jangan menyalin alamat dari output chat atau tutorial. Baca dari output terminalmu sendiri dan dari file `run-latest.json`. Alamat contoh di atas sengaja dibuat tidak valid untuk dipakai.
+
+### forge create untuk kontrak sederhana
+
+Kalau kontrak tidak punya constructor rumit dan kamu hanya butuh satu deploy, `forge create` lebih pendek. Untuk alur rilis, script lebih baik karena bisa diulang dan dicatat.
+
+<div class="code-block">
+  <div class="code-head"><span>forge create</span><button class="copy-btn" type="button" data-copy-target="code-07-create">Salin</button></div>
+  <Snippet id="code-07-create" lang="bash" code={`forge create src/MiniVault.sol:MiniVault \\
+    --rpc-url sepolia \\
+    --account deployer-dev \\
+    --broadcast \\
+    --verify \\
+    --etherscan-api-key "$ETHERSCAN_API_KEY"`} />
+</div>
+
+### Kalau broadcast gagal di tengah jalan
+
+Script bisa mengirim beberapa transaksi. Kalau salah satu gagal, jangan mengulang dari nol tanpa memeriksa state. Foundry menyimpan catatan broadcast. Gunakan `--resume` setelah memperbaiki penyebabnya. Jangan menghapus folder `broadcast/` sebelum yakin tidak ada transaksi yang sudah masuk.
+
+<div class="code-block">
+  <div class="code-head"><span>Resume dan periksa</span><button class="copy-btn" type="button" data-copy-target="code-07-resume">Salin</button></div>
+  <Snippet id="code-07-resume" lang="bash" code={`forge script script/DeployMiniVault.s.sol:DeployMiniVault \\
+    --rpc-url sepolia \\
+    --account deployer-dev \\
+    --broadcast \\
+    --verify \\
+    --resume
+
+  cast nonce 0xAlamatDeployer --rpc-url sepolia
+  cast code 0xAlamatKontrak --rpc-url sepolia`} />
+</div>
+
+<div class="warn">
+  <span class="note-label">Jangan mengulang karena panik</span>
+  <p>Transaksi yang terlihat macet mungkin sudah masuk. Cek hash di explorer sebelum mengirim ulang dengan nonce yang sama. Mengirim ulang tanpa memahami nonce bisa membuat dua transaksi bersaing atau mengganti transaksi yang sebenarnya sudah berhasil.</p>
+</div>
+
+### Error yang sering muncul
+
+<div class="table-wrap">
+  <table>
+    <caption>Gejala dan langkah pertama.</caption>
+    <thead>
+      <tr><th scope="col">Pesan</th><th scope="col">Artinya</th><th scope="col">Langkah pertama</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`insufficient funds for gas`</td><td>Saldo kurang untuk nilai plus gas.</td><td>Cek saldo dan harga gas. Klaim faucet lagi jika perlu.</td></tr>
+      <tr><td>`nonce too low`</td><td>Nonce sudah dipakai transaksi lain.</td><td>Cek nonce on-chain dan hash transaksi terakhir.</td></tr>
+      <tr><td>`replacement transaction underpriced`</td><td>Mencoba mengganti transaksi dengan biaya terlalu rendah.</td><td>Naikkan fee atau tunggu transaksi lama.</td></tr>
+      <tr><td>`contract code size exceeds limit`</td><td>Runtime code lebih dari batas EIP-170.</td><td>Aktifkan optimizer, pecah kontrak, atau kurangi fitur.</td></tr>
+      <tr><td>`execution reverted` saat deploy</td><td>Constructor gagal.</td><td>Baca trace `-vvvv` dan periksa argumen constructor.</td></tr>
+      <tr><td>`429 Too Many Requests`</td><td>Kuota RPC terlampaui.</td><td>Kurangi polling, pakai key lain, atau tunggu.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="lab" id="lab-deploy">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 05</p>
+    <h3>Jalankan deploy dengan preflight yang lengkap.</h3>
+    <p>Centang persiapan, pilih tool, lalu jalankan simulasi. Lab akan berhenti di langkah yang belum siap. Tidak ada transaksi yang dikirim.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field-row">
+      <div class="field"> <label for="deploy-tool">Tool deploy</label> <select id="deploy-tool"> <option value="forge">Foundry script</option> <option value="create">forge create</option> <option value="remix">Remix</option> <option value="hardhat">Hardhat Ignition</option> </select> </div>
+      <div class="field"> <label for="deploy-owner">Owner kontrak</label> <select id="deploy-owner"> <option value="dev">Wallet development</option> <option value="zero">Alamat nol</option> <option value="unknown">Belum ditentukan</option> </select> </div>
+    </div>
+    <label class="check-row"><input type="checkbox" id="deploy-chain" checked="" /><span><strong>Chain ID sudah diperiksa</strong><small>Endpoint menjawab 11155111.</small></span></label>
+    <label class="check-row"><input type="checkbox" id="deploy-balance" checked="" /><span><strong>Saldo cukup untuk gas</strong><small>Termasuk buffer dan transaksi smoke test.</small></span></label>
+    <label class="check-row"><input type="checkbox" id="deploy-dry" checked="" /><span><strong>Dry run sudah dijalankan</strong><small>Simulasi terhadap state Sepolia selesai tanpa error.</small></span></label>
+    <label class="check-row"><input type="checkbox" id="deploy-verify" checked="" /><span><strong>Rencana verifikasi sudah siap</strong><small>API key atau Sourcify, compiler, dan constructor args.</small></span></label>
+    <label class="check-row"><input type="checkbox" id="deploy-clean" checked="" /><span><strong>Repo bersih dan commit tercatat</strong><small>Kamu tahu kode mana yang di-deploy.</small></span></label>
+    <div class="lab-actions"> <button class="btn btn-primary" id="deploy-run" type="button">Jalankan simulasi deploy</button> <button class="btn btn-quiet" id="deploy-reset" type="button">Reset</button> </div>
+    <div class="pipeline" id="deploy-pipeline" aria-live="polite">
+      <div class="pipe-step is-idle" data-deploy-step="check"><span class="pipe-dot">01</span><span><strong>Preflight</strong><small>chain, saldo, dry run, verifikasi</small></span><span class="pipe-state">menunggu</span></div>
+      <div class="pipe-step is-idle" data-deploy-step="sign"><span class="pipe-dot">02</span><span><strong>Tanda tangan</strong><small>akun deployer dari keystore</small></span><span class="pipe-state">menunggu</span></div>
+      <div class="pipe-step is-idle" data-deploy-step="send"><span class="pipe-dot">03</span><span><strong>Broadcast</strong><small>transaksi dikirim ke RPC Sepolia</small></span><span class="pipe-state">menunggu</span></div>
+      <div class="pipe-step is-idle" data-deploy-step="mine"><span class="pipe-dot">04</span><span><strong>Masuk blok</strong><small>receipt dan alamat kontrak</small></span><span class="pipe-state">menunggu</span></div>
+      <div class="pipe-step is-idle" data-deploy-step="verify"><span class="pipe-dot">05</span><span><strong>Verifikasi</strong><small>source cocok dengan bytecode</small></span><span class="pipe-state">menunggu</span></div>
+    </div>
+    <div class="term" aria-live="polite">
+      <div class="term-head"><span>Simulasi terminal</span><span>tidak mengirim transaksi</span></div>
+      <pre id="deploy-term">{"Menunggu perintah."}</pre>
+    </div>
+    <dl class="readout-grid">
+      <div>
+        <dt>Alamat kontrak</dt>
+        <dd id="deploy-address">belum ada</dd>
+      </div>
+      <div>
+        <dt>Transaction hash</dt>
+        <dd id="deploy-hash">belum ada</dd>
+      </div>
+      <div>
+        <dt>Blok</dt>
+        <dd id="deploy-block">belum ada</dd>
+      </div>
+      <div>
+        <dt>Status</dt>
+        <dd id="deploy-status">belum dijalankan</dd>
+      </div>
+    </dl>
+    <p class="lab-note">Alamat, hash, dan blok di lab ini dibuat secara lokal dan tidak pernah dikirim. Di jaringan sungguhan, alamat berasal dari receipt, bukan dari tebakan.</p>
+  </div>
+</div>

@@ -1,0 +1,148 @@
+---
+order: 19
+title: "UX transaksi dan error"
+group: "Frontend dan rilis"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 17<span class="chapter-type">PRAKTIK</span></p>
+  <h2>Error yang baik menjelaskan apa yang bisa dilakukan.</h2>
+  <p class="chapter-lead">Pengguna tidak perlu melihat stack trace, tetapi mereka perlu tahu apakah transaksi ditolak, sedang menunggu, gagal di kontrak, atau tidak pernah terkirim. Pesan yang salah membuat orang mengulang transaksi dan membayar gas dua kali. Pesan yang tepat menghentikan kebingungan.</p>
+  <ul class="goals">
+    <li>Memetakan error wallet, RPC, dan kontrak ke pesan yang berguna.</li>
+    <li>Membedakan penolakan, revert, dan kegagalan sebelum transaksi dikirim.</li>
+    <li>Menampilkan hash, chain, dan tautan explorer yang benar.</li>
+    <li>Mencegah pengiriman ganda dan retry yang merugikan.</li>
+  </ul>
+</header>
+
+### Peta error
+
+<div class="table-wrap">
+  <table>
+    <caption>Gejala, lapisan, dan tindakan.</caption>
+    <thead>
+      <tr><th scope="col">Gejala</th><th scope="col">Lapisan</th><th scope="col">Tindakan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`User rejected the request`</td><td>Wallet</td><td>Berhenti. Tidak ada transaksi, tidak ada gas. Tawarkan coba lagi.</td></tr>
+      <tr><td>`insufficient funds for gas * price + value`</td><td>Wallet atau RPC</td><td>Tampilkan saldo dan perkiraan biaya. Jangan menyarankan nominal lebih kecil tanpa menjelaskan gas.</td></tr>
+      <tr><td>`nonce too low`</td><td>RPC</td><td>Ada transaksi lain dengan nonce itu. Cek hash dan nonce.</td></tr>
+      <tr><td>`execution reverted`</td><td>Kontrak</td><td>Decode reason jika ada. Tampilkan aturan yang gagal, bukan hanya "error".</td></tr>
+      <tr><td>`429 Too Many Requests`</td><td>RPC provider</td><td>Kurangi polling, tunggu, atau ganti endpoint dengan hati-hati.</td></tr>
+      <tr><td>`call revert exception` saat baca</td><td>Alamat, ABI, atau chain</td><td>Cek `cast code`, chain ID, dan ABI. Alamat tanpa code tidak bisa dipanggil.</td></tr>
+      <tr><td>Transaksi tidak ditemukan</td><td>Mempool</td><td>Mungkin dropped. Cek nonce dan kirim ulang dengan benar.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Pola UI yang tidak menyesatkan
+
+<ol class="steps">
+  <li>
+    <strong>Nonaktifkan tombol saat menunggu.</strong>
+    <p>Jangan hanya mengubah teks. Cegah handler dipanggil dua kali, termasuk lewat keyboard atau klik cepat.</p>
+  </li>
+  <li>
+    <strong>Jangan kosongkan form sebelum sukses.</strong>
+    <p>Kalau transaksi gagal, pengguna tidak perlu mengetik ulang. Kosongkan setelah receipt sukses atau setelah pengguna memilih.</p>
+  </li>
+  <li>
+    <strong>Tampilkan hash segera setelah ada.</strong>
+    <p>Hash membantu pengguna memeriksa sendiri di explorer. Sertakan chain yang benar di URL.</p>
+  </li>
+  <li>
+    <strong>Beri pesan berbeda untuk pending dan sukses.</strong>
+    <p>"Menunggu konfirmasi" bukan "berhasil". Jangan menampilkan saldo baru sebelum state terbaca ulang.</p>
+  </li>
+  <li>
+    <strong>Sediakan jalan keluar untuk macet.</strong>
+    <p>Jelaskan speed up atau cancellation, dan peringatkan bahwa biaya tambahan mungkin terjadi.</p>
+  </li>
+</ol>
+
+<div class="code-block">
+  <div class="code-head"><span>Tautan explorer yang sadar chain</span><button class="copy-btn" type="button" data-copy-target="code-17-explorer">Salin</button></div>
+  <Snippet id="code-17-explorer" lang="ts" code={`const explorers: Record<number, string> = {
+    11155111: "https://sepolia.etherscan.io"
+  };
+
+  export function txUrl(chainId: number, hash: \`0x\${string}\`) {
+    const base = explorers[chainId];
+    if (!base) return null;
+    return base + "/tx/" + hash;
+  }`} />
+</div>
+
+### Menangani revert
+
+Viem mengembalikan error bertipe. Kalau kontrak memakai custom error atau `require` dengan pesan, kamu bisa mengambilnya dari `ContractFunctionRevertedError`. Jangan menampilkan seluruh objek error ke pengguna; ambil `shortMessage` atau reason, lalu tambahkan kalimat yang menjelaskan langkah berikutnya.
+
+<div class="code-block">
+  <div class="code-head"><span>Membaca error kontrak</span><button class="copy-btn" type="button" data-copy-target="code-17-error">Salin</button></div>
+  <Snippet id="code-17-error" lang="ts" code={`import { BaseError, ContractFunctionRevertedError } from "viem";
+
+  export function friendlyError(error: unknown) {
+    if (error instanceof BaseError) {
+      const revert = error.walk(
+        (e) => e instanceof ContractFunctionRevertedError
+      );
+      if (revert) {
+        return "Kontrak menolak transaksi: " + (revert.reason ?? "aturan tidak terpenuhi");
+      }
+      return error.shortMessage;
+    }
+    return "Terjadi kesalahan. Coba lagi.";
+  }`} />
+</div>
+
+<div class="warn">
+  <span class="note-label">Jangan retry otomatis untuk transaksi tulis</span>
+  <p>Retry otomatis bisa mengirim dua transaksi dengan nonce berbeda dan membayar gas dua kali. Untuk transaksi tulis, retry harus dipicu pengguna setelah state diperiksa. Untuk bacaan, retry dengan backoff lebih aman.</p>
+</div>
+
+<div class="lab" id="lab-triage">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 12</p>
+    <h3>Dari pesan error ke tindakan yang benar.</h3>
+    <p>Setiap kartu berisi gejala. Pilih penyebab dan tindakan yang paling tepat, lalu periksa. Tidak ada transaksi yang dijalankan.</p>
+  </div>
+  <div class="lab-body">
+    <div class="error-case" data-triage="reject" data-answer="wallet">
+      <code class="err-code">User rejected the request</code>
+      <p><strong>Apa yang terjadi?</strong></p>
+      <select aria-label="Penyebab untuk user rejected"> <option value="">Pilih penyebab</option> <option value="wallet">Pengguna menolak di wallet; tidak ada transaksi dan tidak ada gas.</option> <option value="contract">Kontrak revert karena saldo kurang.</option> <option value="rpc">RPC kehabisan kuota.</option> <option value="verify">Verifikasi Etherscan gagal.</option> </select>
+    </div>
+    <div class="error-case" data-triage="funds" data-answer="balance">
+      <code class="err-code">insufficient funds for gas &#42; price + value</code>
+      <p><strong>Apa langkah pertama?</strong></p>
+      <select aria-label="Tindakan untuk insufficient funds"> <option value="">Pilih tindakan</option> <option value="balance">Bandingkan saldo dengan nilai plus perkiraan biaya gas.</option> <option value="nonce">Kirim ulang dengan nonce yang sama.</option> <option value="abi">Ganti ABI kontrak.</option> <option value="verify">Verifikasi ulang source.</option> </select>
+    </div>
+    <div class="error-case" data-triage="nonce" data-answer="nonce">
+      <code class="err-code">nonce too low</code>
+      <p><strong>Apa yang harus diperiksa?</strong></p>
+      <select aria-label="Tindakan untuk nonce too low"> <option value="">Pilih tindakan</option> <option value="nonce">Nonce on-chain dan hash transaksi yang sudah memakai nonce itu.</option> <option value="balance">Saldo test ETH.</option> <option value="rpc">Jumlah compute unit RPC.</option> <option value="source">Source kontrak di explorer.</option> </select>
+    </div>
+    <div class="error-case" data-triage="revert" data-answer="contract">
+      <code class="err-code">execution reverted: InsufficientBalance</code>
+      <p><strong>Apa artinya?</strong></p>
+      <select aria-label="Penyebab untuk execution reverted"> <option value="">Pilih penyebab</option> <option value="contract">Kontrak menolak karena saldo pengguna tidak cukup; gas tetap dibayar.</option> <option value="wallet">Wallet menolak tanda tangan; tidak ada gas.</option> <option value="chain">Wallet berada di chain yang salah.</option> <option value="verify">Compiler tidak cocok.</option> </select>
+    </div>
+    <div class="error-case" data-triage="rate" data-answer="rpc">
+      <code class="err-code">429 Too Many Requests</code>
+      <p><strong>Apa yang paling tepat?</strong></p>
+      <select aria-label="Tindakan untuk 429"> <option value="">Pilih tindakan</option> <option value="rpc">Kurangi frekuensi request, tunggu, atau gunakan endpoint lain dengan hati-hati.</option> <option value="contract">Perkecil gas limit.</option> <option value="wallet">Ganti akun wallet.</option> <option value="verify">Kirim ulang verifikasi.</option> </select>
+    </div>
+    <div class="error-case" data-triage="abi" data-answer="address">
+      <code class="err-code">call revert exception saat membaca balanceOf</code>
+      <p><strong>Apa yang dicek lebih dulu?</strong></p>
+      <select aria-label="Tindakan untuk call revert"> <option value="">Pilih tindakan</option> <option value="address">Alamat kontrak, chain ID, dan ABI yang dipakai.</option> <option value="gas">Harga gas saat ini.</option> <option value="faucet">Syarat faucet.</option> <option value="nonce">Nonce wallet.</option> </select>
+    </div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="triage-check" type="button">Periksa jawaban</button> <button class="btn btn-quiet" id="triage-reset" type="button">Ulangi</button> </div>
+    <p class="status" id="triage-status" role="status" aria-live="polite">Belum ada jawaban.</p>
+    <p class="lab-note">Pesan error adalah petunjuk lapisan, bukan diagnosis akhir. Cocokkan dengan chain, saldo, nonce, dan receipt sebelum mengambil tindakan yang mengeluarkan biaya.</p>
+  </div>
+</div>

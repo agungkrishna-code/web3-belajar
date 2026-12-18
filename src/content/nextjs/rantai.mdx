@@ -1,0 +1,130 @@
+---
+order: 7
+title: "Chain dan transport"
+group: "Fondasi frontend"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 05<span class="chapter-type">PRAKTIK</span></p>
+  <h2>Satu aplikasi, beberapa chain, satu chain aktif.</h2>
+  <p class="chapter-lead">Config menentukan chain apa yang dikenali aplikasi, endpoint RPC mana yang dipakai untuk membaca, dan connector mana yang boleh dipakai wallet. Kesalahan di sini biasanya muncul sebagai "chain tidak dikenali" atau saldo yang tidak pernah berubah.</p>
+  <ul class="goals">
+    <li>Mendaftarkan chain testnet, mainnet, dan lokal dengan benar.</li>
+    <li>Memilih transport RPC dan memahami konsekuensi endpoint publik.</li>
+    <li>Membedakan connector injected, MetaMask, dan WalletConnect.</li>
+    <li>Menangani chain aktif yang berbeda dari chain aplikasi.</li>
+  </ul>
+</header>
+
+### Chain adalah konfigurasi, bukan tebakan
+
+Setiap chain punya chain id. Sepolia 11155111, Ethereum mainnet 1, Anvil 31337. Jika chain tidak ada di array `chains`, Wagmi tidak bisa membuat transport dan hook akan menolak. Daftarkan hanya chain yang benar-benar kamu dukung; setiap tambahan membawa RPC, eksplorer, dan risiko salah jaringan.
+
+<div class="code-block">
+  <div class="code-head"><span>Chain dan transport dengan env</span><button class="copy-btn" type="button" data-copy-target="code-05-chains">Salin</button></div>
+  <Snippet id="code-05-chains" lang="ts" code={`import { createConfig, http, fallback } from "wagmi";
+  import { sepolia, mainnet, anvil } from "wagmi/chains";
+  import { injected } from "wagmi/connectors";
+
+  const sepoliaRpc = process.env.NEXT_PUBLIC_SEPOLIA_RPC;
+
+  export const config = createConfig({
+    chains: [sepolia, mainnet, anvil],
+    connectors: [injected()],
+    transports: {
+      [sepolia.id]: sepoliaRpc
+        ? fallback([http(sepoliaRpc), http()])
+        : http(),
+      [mainnet.id]: http(),
+      [anvil.id]: http("http://127.0.0.1:8545"),
+    },
+    ssr: true,
+  });`} />
+</div>
+
+`fallback` mencoba endpoint pertama lalu pindah ke berikutnya jika gagal. Ini berguna untuk RPC publik yang kadang membatasi laju. Namun fallback bukan jaminan konsistensi: dua RPC bisa tertinggal beberapa blok. Untuk pembacaan penting, gunakan satu sumber yang jelas dan bandingkan saat nilainya mencurigakan.
+
+### Transport bukan sekadar URL
+
+`http()` tanpa argumen memakai RPC default chain. `http("https://...")` memakai endpoint sendiri. Ada juga transport `webSocket` untuk subscription, dan `custom` untuk provider wallet. Untuk sebagian besar dApp, HTTP cukup. WebSocket berguna jika kamu butuh event instan dalam jumlah besar, tetapi menambah kompleksitas reconnect.
+
+<div class="table-wrap">
+  <table>
+    <caption>Pilihan transport dan kapan dipakai.</caption>
+    <thead>
+      <tr><th scope="col">Transport</th><th scope="col">Kelebihan</th><th scope="col">Kekurangan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`http()`</td><td>Sederhana, cocok untuk baca dan kirim.</td><td>Event baru butuh polling.</td></tr>
+      <tr><td>`webSocket()`</td><td>Push event dan subscription.</td><td>Koneksi bisa putus; perlu reconnect.</td></tr>
+      <tr><td>`fallback()`</td><td>Ketahanan saat satu RPC gagal.</td><td>Data bisa tertinggal antar endpoint.</td></tr>
+      <tr><td>`custom()`</td><td>Memakai provider wallet yang sudah ada.</td><td>Tergantung wallet; tidak cocok untuk server.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Connector: siapa yang memegang kunci
+
+`injected()` memakai provider yang disuntikkan wallet ke `window.ethereum`. `metaMask()` dari paket connector memakai MetaMask SDK dan mendukung tautan mobile. `walletConnect()` memungkinkan wallet di ponsel terhubung lewat QR, tetapi membutuhkan project id dan paket tambahan.
+
+Jika pengguna punya beberapa wallet extension, `window.ethereum` bisa berasal dari wallet yang tidak mereka maksud. Wagmi mendukung penemuan multi-provider EIP-6963; tampilkan pilihan wallet jika kamu mendukung lebih dari satu. Untuk latihan, satu connector injected sudah cukup.
+
+<div class="lab" id="lab-config">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 03</p>
+    <h3>Susun config, lalu lihat akibatnya.</h3>
+    <p>Pilih chain, transport, dan connector. Kode di bawah diperbarui. Perhatikan peringatan yang muncul: beberapa kombinasi valid secara sintaks, tetapi buruk untuk produksi.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field-row field-row-3">
+      <div class="field"> <label for="cfg-chain">Chain</label> <select id="cfg-chain"> <option value="sepolia">Sepolia (11155111)</option> <option value="anvil">Anvil (31337)</option> <option value="mainnet">Ethereum (1)</option> </select> </div>
+      <div class="field"> <label for="cfg-transport">Transport</label> <select id="cfg-transport"> <option value="default">http() default</option> <option value="custom">http(env RPC)</option> <option value="fallback">fallback(&#91;env, default&#93;)</option> </select> </div>
+      <div class="field"> <label for="cfg-connector">Connector</label> <select id="cfg-connector"> <option value="injected">injected()</option> <option value="metamask">metaMask()</option> <option value="walletconnect">walletConnect()</option> </select> </div>
+    </div>
+    <label class="check-row" for="cfg-ssr"> <input id="cfg-ssr" type="checkbox" checked="" /> <span><strong>Aktifkan ssr: true</strong><small>Menyiapkan state untuk hidrasi Next.js.</small></span> </label>
+    <div class="code-block">
+      <div class="code-head"><span>lib/wagmi.ts</span><button class="copy-btn" type="button" data-copy-target="cfg-code">Salin</button></div>
+      <pre><code id="cfg-code" data-lang="ts"></code></pre>
+    </div>
+    <p class="status" id="cfg-status" role="status" aria-live="polite"></p>
+    <p class="lab-note">Kode ini belum memakai API key nyata. Di proyek sungguhan, jangan menaruh secret RPC di `NEXT_PUBLIC_`. Untuk latihan lokal, endpoint Anvil tidak butuh kunci dan aman.</p>
+  </div>
+</div>
+
+### Chain aktif dan chain yang diminta
+
+Pengguna bisa berada di chain berbeda dari yang aplikasimu dukung. Jangan menganggap `useAccount().chainId` selalu sama dengan chain target. Bandingkan, tampilkan peringatan, dan tawarkan tombol pindah. Jika transaksi dikirim ke chain yang salah, dana bisa tidak terlihat di aplikasi atau masuk ke kontrak yang tidak kamu maksud.
+
+<div class="code-block">
+  <div class="code-head"><span>Meminta pindah chain</span><button class="copy-btn" type="button" data-copy-target="code-05-switch">Salin</button></div>
+  <Snippet id="code-05-switch" lang="tsx" code={`"use client";
+
+  import { useAccount, useSwitchChain } from "wagmi";
+  import { sepolia } from "wagmi/chains";
+
+  export function NetworkGuard() {
+    const { chainId } = useAccount();
+    const { switchChain, isPending, error } = useSwitchChain();
+
+    if (chainId === sepolia.id) return null;
+
+    return (
+      <div role="alert">
+        <p>Wallet kamu berada di chain lain. Pindah ke Sepolia untuk melanjutkan.</p>
+        <button
+          type="button"
+          onClick={() => switchChain({ chainId: sepolia.id })}
+          disabled={isPending}
+        >
+          {isPending ? "Menunggu wallet..." : "Pindah ke Sepolia"}
+        </button>
+        {error ? <p>{error.message}</p> : null}
+      </div>
+    );
+  }`} />
+</div>
+
+Wallet bisa menolak perpindahan chain. Itu bukan error aplikasi; itu keputusan pengguna. Tampilkan pesan yang bisa ditindaklanjuti, jangan mengulang popup otomatis. Jika wallet belum memiliki chain tersebut, MetaMask biasanya menawarkan menambahkannya.

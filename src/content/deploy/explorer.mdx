@@ -1,0 +1,157 @@
+---
+order: 16
+title: "Block explorer"
+group: "Bukti dan biaya"
+labs: 1
+---
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 14<span class="chapter-type">PRAKTIK</span></p>
+  <h2>Explorer adalah alat baca, bukan dasbor ajaib.</h2>
+  <p class="chapter-lead">Sepolia Etherscan menampilkan transaksi, alamat, kontrak, event, dan internal call. Ia adalah tempat pertama yang harus kamu buka saat ada yang tidak cocok antara frontend dan chain. Tapi explorer juga menampilkan data yang bisa membingungkan, dan label yang belum tentu benar.</p>
+  <ul class="goals">
+    <li>Membaca halaman transaksi deploy dari atas ke bawah.</li>
+    <li>Membedakan read contract, write contract, dan event log.</li>
+    <li>Menemukan constructor args dan source yang terverifikasi.</li>
+    <li>Mengenali internal transaction dan batas label explorer.</li>
+  </ul>
+</header>
+
+### Halaman yang perlu kamu buka
+
+<div class="table-wrap">
+  <table>
+    <caption>Bagian explorer dan kegunaannya saat deploy.</caption>
+    <thead>
+      <tr><th scope="col">Halaman</th><th scope="col">Dipakai untuk</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Transaction</td><td>Status, from, to, value, gas, input data, receipt, log.</td></tr>
+      <tr><td>Address</td><td>Saldo, code, transaksi, dan label kontrak.</td></tr>
+      <tr><td>Contract</td><td>Source, ABI, constructor args, read dan write.</td></tr>
+      <tr><td>Events</td><td>Log yang dipancarkan kontrak, termasuk indexed topic.</td></tr>
+      <tr><td>Internal transactions</td><td>Transfer ETH yang dilakukan kontrak ke alamat lain.</td></tr>
+      <tr><td>Token transfers</td><td>Perpindahan ERC-20, ERC-721, atau ERC-1155.</td></tr>
+      <tr><td>Blocks</td><td>Waktu, gas used, base fee, dan transaksi dalam blok.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Membaca transaksi deploy
+
+Pada transaksi deploy, `To` sering ditampilkan sebagai <em>Contract Creation</em>. Itu normal. Alamat kontrak baru muncul di receipt dan di bagian "Contract" pada halaman transaksi. Jangan mengira `To` kosong berarti transaksi gagal.
+
+<ul>
+  <li><strong>Status:</strong> Success atau Fail. Deploy yang revert akan Fail dan tetap memakai gas.</li>
+  <li><strong>From:</strong> alamat deployer. Cocokkan dengan wallet development.</li>
+  <li><strong>Value:</strong> ETH yang dikirim ke constructor. Biasanya 0.</li>
+  <li><strong>Gas Limit dan Gas Used:</strong> batas dan pemakaian sebenarnya.</li>
+  <li><strong>Transaction Fee:</strong> biaya aktual dalam ETH.</li>
+  <li><strong>Input Data:</strong> creation bytecode dan constructor args. Bisa sangat panjang.</li>
+  <li><strong>Logs:</strong> event dari constructor, misalnya kepemilikan.</li>
+</ul>
+
+<div class="note">
+  <span class="note-label">Input data bukan source</span>
+  <p>Input data berisi bytecode, bukan Solidity yang bisa dibaca. Untuk membaca source, buka tab Contract setelah verifikasi. Jangan menyalin input data ke chat dan berharap orang bisa menjelaskannya tanpa ABI.</p>
+</div>
+
+### Read Contract dan Write Contract
+
+Tab Read Contract memanggil fungsi `view` atau `pure` lewat `eth_call`. Tidak ada transaksi, tidak ada gas, dan tidak perlu wallet terhubung. Tab Write Contract menyusun transaksi, meminta wallet menandatangani, dan membayar gas. Untuk fungsi `payable`, kamu bisa mengisi value.
+
+<div class="grid-2">
+  <div>
+    <h4>Read Contract</h4>
+    <ul>
+      <li>`owner()`, `totalDeposits()`, `balanceOf(address)`.</li>
+      <li>Gratis dan bisa dicoba siapa saja.</li>
+      <li>Tidak membuktikan wallet terhubung.</li>
+    </ul>
+  </div>
+  <div>
+    <h4>Write Contract</h4>
+    <ul>
+      <li>`deposit()`, `withdraw(uint256)`, `pause()`.</li>
+      <li>Membutuhkan wallet di Sepolia dan biaya gas.</li>
+      <li>Bisa gagal karena revert, saldo, atau hak akses.</li>
+    </ul>
+  </div>
+</div>
+
+### Log dan event
+
+Event berisi `address`, `topics`, dan `data`. Parameter `indexed` masuk ke topics dan bisa difilter. Parameter non-indexed ada di data. Explorer memakai ABI terverifikasi untuk menampilkan nama event dan argumen. Kalau kontrak belum terverifikasi, kamu hanya melihat topik heksadesimal.
+
+Event bukan state. Ia catatan yang dipancarkan saat eksekusi. Membaca event berguna untuk riwayat dan indexer, tetapi jangan memakai event sebagai satu-satunya sumber kebenaran untuk saldo saat ini. Baca state kontrak untuk nilai terkini.
+
+### Internal transaction
+
+Saat kontrak mengirim ETH ke alamat lain lewat `call`, transfer itu tidak muncul sebagai transaksi terpisah. Explorer menampilkannya sebagai internal transaction di dalam transaksi induk. Gas untuk call itu tetap bagian dari transaksi induk. Ini penting saat menghitung total transfer dan saat membaca kegagalan yang hanya terlihat di trace.
+
+### Jangan percaya semua label
+
+Explorer punya label untuk token, kontrak, dan alamat yang dikirim pengguna. Label bisa menyesatkan. Token palsu bisa memakai nama dan simbol yang mirip. Source terverifikasi bisa berisi fungsi berbahaya. Alamat yang terlihat "resmi" belum tentu resmi. Selalu cocokkan alamat dengan sumber yang kamu percaya, bukan dengan nama token di explorer.
+
+<div class="lab" id="lab-explorer">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 09</p>
+    <h3>Baca satu transaksi deploy seperti di explorer.</h3>
+    <p>Klik tab untuk melihat field dan artinya. Data di bawah adalah transaksi ilustratif, bukan hash jaringan sungguhan.</p>
+  </div>
+  <div class="lab-body">
+    <div class="explorer-mock">
+      <div class="explorer-head"><strong>Transaction Details</strong><span>Sepolia / ilustrasi</span></div>
+      <div class="explorer-tabs" role="group" aria-label="Bagian transaksi"> <button type="button" data-exp-tab="overview" aria-pressed="true">Overview</button> <button type="button" data-exp-tab="input" aria-pressed="false">Input Data</button> <button type="button" data-exp-tab="logs" aria-pressed="false">Logs</button> <button type="button" data-exp-tab="internal" aria-pressed="false">Internal Tx</button> </div>
+      <div class="explorer-panel" data-exp-panel="overview">
+        <dl class="tx-fields">
+          <div>
+            <dt>Transaction Hash</dt>
+            <dd>0x8f3c...9a21 (ilustrasi)</dd>
+          </div>
+          <div>
+            <dt>Status</dt>
+            <dd>Success</dd>
+          </div>
+          <div>
+            <dt>Block</dt>
+            <dd>7.842.115 (ilustrasi)</dd>
+          </div>
+          <div>
+            <dt>From</dt>
+            <dd>0x2222...2222 (deployer)</dd>
+          </div>
+          <div>
+            <dt>To</dt>
+            <dd>Contract Creation</dd>
+          </div>
+          <div>
+            <dt>Value</dt>
+            <dd>0 ETH</dd>
+          </div>
+          <div>
+            <dt>Gas Used</dt>
+            <dd>312.345 (ilustrasi)</dd>
+          </div>
+          <div>
+            <dt>Contract</dt>
+            <dd>0x1111...1111 (MiniVault)</dd>
+          </div>
+        </dl>
+      </div>
+      <div class="explorer-panel" data-exp-panel="input" hidden="">
+        <h4>Input Data</h4>
+        <p>Berisi creation bytecode dan constructor args. MiniVault tidak punya argumen, jadi tidak ada ekor ABI di belakang bytecode. Panjang data bukan ukuran kualitas kontrak.</p>
+      </div>
+      <div class="explorer-panel" data-exp-panel="logs" hidden="">
+        <h4>Logs</h4>
+        <p>Constructor MiniVault memanggil `Ownable(msg.sender)`. Explorer bisa menampilkan event `OwnershipTransferred` jika kontrak memancarkannya. Event membantu audit, tetapi bukan pengganti pemeriksaan state.</p>
+      </div>
+      <div class="explorer-panel" data-exp-panel="internal" hidden="">
+        <h4>Internal Transactions</h4>
+        <p>Deploy MiniVault tidak melakukan transfer ETH internal. Kalau nanti ada `withdraw`, transfer ke pengguna akan muncul di sini sebagai internal transaction di dalam transaksi `withdraw`.</p>
+      </div>
+    </div>
+    <p class="lab-note">Explorer menyusun data dari banyak sumber. Kalau satu field tidak sesuai, bandingkan dengan receipt dan state kontrak. Jangan menyimpulkan dari satu tab saja.</p>
+  </div>
+</div>

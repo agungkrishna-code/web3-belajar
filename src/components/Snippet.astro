@@ -1,0 +1,24 @@
+---
+import { Code } from 'astro:components';
+import type { BundledLanguage } from 'shiki';
+
+interface Props { id?: string; code: string; lang: BundledLanguage | 'text' }
+const { code, lang, id } = Astro.props;
+---
+<Code code={code} lang={lang} theme="github-dark-high-contrast" wrap={null} transformers={[{
+  line(node) {
+    // Plain tokens inherit the foreground color from the highlighted block.
+    node.children = node.children.flatMap(child =>
+      child.type === 'element' && child.tagName === 'span' &&
+      child.properties.style === 'color:#F0F3F6' ? child.children : [child]
+    );
+  },
+  code(node) {
+    // Shiki preserves newlines as text between the line wrappers.
+    node.children = node.children.flatMap(child =>
+      child.type === 'element' && child.tagName === 'span' ? child.children : [child]
+    );
+    if (id) node.properties.id = id;
+    node.properties['data-lang'] = lang;
+  }
+}]} />

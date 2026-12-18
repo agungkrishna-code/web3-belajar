@@ -1,0 +1,108 @@
+---
+order: 11
+title: "Node dan RPC"
+group: "Fondasi"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 09</p>
+  <h2>Node dan RPC.</h2>
+  <p class="chapter-lead">Node adalah komputer yang menjalankan aturan jaringan. RPC adalah pintu untuk bertanya dan mengirim. Wallet memegang kunci; node tidak.</p>
+  <ul class="goals">
+    <li>Membedakan full node, archive node, light client, dan validator.</li>
+    <li>Membaca struktur request JSON-RPC.</li>
+    <li>Membedakan operasi baca dan operasi tulis.</li>
+    <li>Memahami kenapa node tidak bisa menandatangani untukmu.</li>
+  </ul>
+</header>
+
+### Node, client, dan validator
+
+<strong>Node</strong> adalah komputer yang menjalankan perangkat lunak client Ethereum, misalnya Geth, Nethermind, Besu, Erigon, atau Reth. Full node memvalidasi blok dan menyimpan state terkini. Archive node menyimpan seluruh riwayat state. Light client mengandalkan bukti dan node lain untuk menghemat ruang.
+
+<strong>Validator</strong> adalah peran yang mengusulkan dan mengesahkan blok. Satu validator biasanya berjalan di atas node, tetapi tidak semua node adalah validator. Menjalankan node sendiri meningkatkan privasi dan kemampuan memverifikasi, meskipun tidak memberi imbalan staking.
+
+### RPC: bahasa antara aplikasi dan node
+
+Ethereum memakai <strong>JSON-RPC 2.0</strong>. Aplikasi mengirim objek JSON berisi `method`, `params`, dan `id`. Node membalas dengan `result` atau `error`. Endpoint bisa berupa HTTP atau WebSocket.
+
+Kamu bisa memakai node sendiri, node publik, atau penyedia RPC seperti Alchemy, Infura, dan QuickNode. Penyedia praktis, tetapi menambah ketergantungan, batas laju, dan pertimbangan privasi. API key jangan ditaruh di frontend publik.
+
+<div class="code-block">
+  <div class="code-head"><span>request JSON-RPC</span><button class="copy-btn" type="button" data-copy-target="rpc-example">Salin</button></div>
+  <Snippet id="rpc-example" lang="json" code={`{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "eth_getBalance",
+    "params": ["0x1111111111111111111111111111111111111111", "latest"]
+  }`} />
+</div>
+
+### Read dan write
+
+<div class="table-wrap">
+  <table>
+    <caption>Method yang sering dipakai. Nama dan dukungan bisa berbeda antar penyedia RPC.</caption>
+    <thead>
+      <tr><th scope="col">Method</th><th scope="col">Jenis</th><th scope="col">Kegunaan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`eth_chainId`</td><td>Baca</td><td>Mengembalikan ID chain, misalnya Sepolia 11155111.</td></tr>
+      <tr><td>`eth_blockNumber`</td><td>Baca</td><td>Nomor blok terbaru yang diketahui node.</td></tr>
+      <tr><td>`eth_getBalance`</td><td>Baca</td><td>Saldo alamat dalam wei.</td></tr>
+      <tr><td>`eth_call`</td><td>Baca</td><td>Menjalankan fungsi kontrak tanpa transaksi dan tanpa gas.</td></tr>
+      <tr><td>`eth_estimateGas`</td><td>Baca</td><td>Memperkirakan gas yang dibutuhkan sebuah panggilan.</td></tr>
+      <tr><td>`eth_sendRawTransaction`</td><td>Tulis</td><td>Menyiarkan transaksi yang sudah ditandatangani.</td></tr>
+      <tr><td>`eth_getTransactionReceipt`</td><td>Baca</td><td>Mengambil status dan gas terpakai setelah transaksi masuk blok.</td></tr>
+      <tr><td>`eth_sendTransaction`</td><td>Tulis</td><td>Meminta wallet atau node yang mengelola akun untuk menandatangani. Node publik biasanya menolaknya.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Siapa yang menandatangani?
+
+Node RPC tidak memegang private key-mu. Saat kamu memakai MetaMask, wallet membangun transaksi, meminta persetujuan, menandatangani, lalu mengirim transaksi mentah ke RPC. Library seperti ethers atau viem membungkus proses ini, tetapi prinsipnya tetap: kunci tidak pernah dikirim ke node.
+
+Itulah sebabnya `eth_sendTransaction` sering hanya berfungsi di wallet yang mengelola akun. Node publik menolaknya karena tidak punya kunci. Untuk aplikasi produksi, alur yang lebih umum adalah membangun transaksi, meminta wallet menandatangani, lalu mengirim hasilnya lewat `eth_sendRawTransaction`.
+
+<div class="lab" id="lab-rpc">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 08</p>
+    <h3>Bentuk request dan respons RPC</h3>
+    <p>Pilih method, lihat request JSON, lalu jalankan simulasi. Respons di bawah adalah contoh, bukan data live dari jaringan.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field"> <label for="rpc-method">Method</label> <select id="rpc-method"> <option value="chainId">eth&#95;chainId</option> <option value="blockNumber">eth&#95;blockNumber</option> <option value="getBalance">eth&#95;getBalance</option> <option value="sendTransaction">eth&#95;sendTransaction</option> </select> </div>
+    <div id="rpc-params"></div>
+    <p class="field-label">Request</p>
+    <pre class="readout" id="rpc-request">{""}</pre>
+    <div class="lab-actions"> <button class="btn btn-primary btn-small" id="rpc-run" type="button">Jalankan simulasi</button> <button class="btn btn-quiet btn-small" id="rpc-copy" type="button">Salin request</button> </div>
+    <p class="status" id="rpc-status" role="status" aria-live="polite">Pilih method untuk melihat request.</p>
+    <p class="field-label">Respons simulasi</p>
+    <pre class="readout" id="rpc-response" aria-live="polite">{""}</pre>
+  </div>
+</div>
+
+### Membaca error RPC
+
+<ul>
+  <li><strong>4001:</strong> pengguna menolak permintaan di wallet. Ini bukan bug aplikasi.</li>
+  <li><strong>-32002:</strong> permintaan sudah menunggu di wallet, biasanya popup sebelumnya belum ditutup.</li>
+  <li><strong>-32602:</strong> parameter tidak valid, misalnya alamat atau jumlah argumen salah.</li>
+  <li><strong>-32000:</strong> eksekusi kontrak gagal, sering disertai alasan revert.</li>
+  <li><strong>429:</strong> terlalu banyak permintaan ke penyedia RPC. Butuh backoff atau kuota lebih besar.</li>
+</ul>
+
+Jangan menampilkan pesan error mentah ke pengguna tanpa konteks. Terjemahkan menjadi kalimat yang menjelaskan apa yang terjadi dan apa yang bisa dilakukan.
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Kenapa aplikasi Web3 tetap membutuhkan wallet meskipun sudah terhubung ke node RPC yang bisa membaca seluruh blockchain?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Karena membaca state tidak sama dengan mengotorisasi perubahan. Node bisa membaca saldo dan mengeksekusi panggilan baca, tetapi tidak memegang private key pengguna. Untuk mengubah state, transaksi harus ditandatangani wallet. Node hanya memvalidasi dan menyiarkan transaksi yang sudah sah.</p>
+  </details>
+</div>

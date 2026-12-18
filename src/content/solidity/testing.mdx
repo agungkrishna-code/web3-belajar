@@ -1,0 +1,179 @@
+---
+order: 22
+title: "Testing dan deploy"
+group: "Produksi dan ujian"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 20<span class="chapter-type">PRODUKSI</span></p>
+  <h2>Testing, deploy, dan integrasi.</h2>
+  <p class="chapter-lead">Deploy bukan akhir proyek, melainkan awal dari kewajiban. Setelah kontrak hidup, kamu tidak bisa menariknya kembali. Karena itu test dan proses deploy harus lebih matang daripada kodenya.</p>
+  <ul class="goals">
+    <li>Menulis unit test, test revert, fuzz, dan invariant.</li>
+    <li>Men-deploy lewat script dan memverifikasi source code.</li>
+    <li>Menghubungkan kontrak ke frontend dengan ethers v6.</li>
+    <li>Menyusun checklist kesiapan mainnet.</li>
+  </ul>
+</header>
+
+### Piramida test
+
+<div class="grid-3">
+  <div>
+    <h4>Unit test</h4>
+    <p>Setiap fungsi, jalur berhasil, dan jalur revert. Cepat dan menjadi fondasi.</p>
+  </div>
+  <div>
+    <h4>Fuzz dan invariant</h4>
+    <p>Input acak dan aturan yang harus selalu benar, misalnya total supply sama dengan jumlah saldo.</p>
+  </div>
+  <div>
+    <h4>Fork test</h4>
+    <p>Menguji integrasi dengan kontrak nyata di mainnet pada blok tertentu.</p>
+  </div>
+</div>
+
+<div class="code-block">
+  <div class="code-head"><span>test/Invariant.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-20a">Salin</button></div>
+  <Snippet id="code-20a" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  import {Test} from "forge-std/Test.sol";
+  import {BasicToken} from "../src/BasicToken.sol";
+
+  contract TokenInvariantTest is Test {
+      BasicToken token;
+      address[] pengguna;
+
+      function setUp() public {
+          token = new BasicToken("Belajar Token", "BLJ", 1_000_000);
+          pengguna.push(address(0xA11CE));
+          pengguna.push(address(0xB0B));
+          pengguna.push(address(0xCA401));
+      }
+
+      function invariant_SupplyTetap() public view {
+          uint256 total;
+          for (uint256 i = 0; i < pengguna.length; i++) {
+              total += token.balanceOf(pengguna[i]);
+          }
+          total += token.balanceOf(address(this));
+          assertEq(total, token.totalSupply());
+      }
+
+      function testFuzzTransfer(uint256 jumlah, address penerima) public {
+          jumlah = bound(jumlah, 0, token.balanceOf(address(this)));
+          vm.assume(penerima != address(0));
+          vm.assume(penerima != address(this));
+          token.transfer(penerima, jumlah);
+          assertEq(token.balanceOf(penerima), jumlah);
+      }
+  }`} />
+</div>
+
+Invariant test di atas hanya memeriksa tiga pengguna dan deployer. Untuk kontrak nyata, gunakan handler dan target contract agar fuzzer bisa memanggil banyak fungsi. Foundry akan mencoba menemukan urutan panggilan yang mematahkan invariant.
+
+### Deploy dengan script
+
+<div class="code-block">
+  <div class="code-head"><span>script/Deploy.s.sol</span><button class="copy-btn" type="button" data-copy-target="code-20b">Salin</button></div>
+  <Snippet id="code-20b" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  import {Script} from "forge-std/Script.sol";
+  import {BasicToken} from "../src/BasicToken.sol";
+
+  contract Deploy is Script {
+      function run() external returns (BasicToken token) {
+          uint256 privateKey = vm.envUint("PRIVATE_KEY");
+          vm.startBroadcast(privateKey);
+
+          token = new BasicToken("Belajar Token", "BLJ", 1_000_000);
+
+          vm.stopBroadcast();
+      }
+  }`} />
+</div>
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-20c">Salin</button></div>
+  <Snippet id="code-20c" lang="bash" code={`forge script script/Deploy.s.sol:Deploy \\
+    --rpc-url $SEPOLIA_RPC_URL \\
+    --broadcast \\
+    --verify \\
+    --etherscan-api-key $ETHERSCAN_API_KEY
+
+  # simpan alamat kontrak yang muncul di output
+  # periksa di sepolia.etherscan.io`} />
+</div>
+
+Verifikasi source code membuat explorer bisa menampilkan kode yang sama dengan bytecode. Tanpa verifikasi, pengguna hanya melihat bytecode dan tidak bisa membaca logika. Verifikasi bukan jaminan keamanan, tetapi syarat transparansi. Pastikan compiler version, optimization, dan constructor args sama persis.
+
+### Frontend dengan ethers v6
+
+<div class="code-block">
+  <div class="code-head"><span>app.js</span><button class="copy-btn" type="button" data-copy-target="code-20d">Salin</button></div>
+  <Snippet id="code-20d" lang="solidity" code={`import {BrowserProvider, Contract, parseUnits, formatUnits} from "ethers";
+
+  const ALAMAT = "0x...";
+  const ABI = [
+    "function balanceOf(address) view returns (uint256)",
+    "function transfer(address to, uint256 value) returns (bool)",
+    "function decimals() view returns (uint8)"
+  ];
+
+  export async function sambung() {
+    const provider = new BrowserProvider(window.ethereum);
+    await provider.send("eth_requestAccounts", []);
+    const signer = await provider.getSigner();
+    const token = new Contract(ALAMAT, ABI, signer);
+    return {provider, signer, token};
+  }
+
+  export async function kirim(token, to, jumlah) {
+    const decimals = await token.decimals();
+    const value = parseUnits(jumlah, Number(decimals));
+    const tx = await token.transfer(to, value);
+    const receipt = await tx.wait();
+    return receipt.hash;
+  }
+
+  export async function bacaSaldo(token, alamat) {
+    const decimals = await token.decimals();
+    const value = await token.balanceOf(alamat);
+    return formatUnits(value, decimals);
+  }`} />
+</div>
+
+Gunakan ABI minimal untuk operasi yang kamu butuhkan, atau impor artifact lengkap dari `out/`. Jangan menulis alamat kontrak di banyak tempat; simpan di konfigurasi per jaringan. Setelah transaksi dikirim, tunggu `tx.wait()` sebelum memperbarui UI, dan tangani penolakan pengguna (`ACTION_REJECTED`) sebagai keadaan normal, bukan error fatal.
+
+### Checklist kesiapan mainnet
+
+<ul>
+  <li>Semua test lulus, termasuk fuzz dan invariant.</li>
+  <li>Kontrak sudah diuji di testnet dengan frontend nyata.</li>
+  <li>Source code terverifikasi dan compiler settings terdokumentasi.</li>
+  <li>Tidak ada private key, seed phrase, atau API key di repositori.</li>
+  <li>Hak admin jelas, memakai multisig atau timelock bila perlu.</li>
+  <li>Ada batas kerugian, pause, atau mekanisme darurat yang diuji.</li>
+  <li>Parameter ekonomi (harga, cap, durasi) sudah dihitung.</li>
+  <li>Audit atau setidaknya review independen untuk kontrak yang mengelola dana.</li>
+  <li>Monitoring event dan saldo kontrak sudah disiapkan.</li>
+  <li>Rencana komunikasi dan respons insiden sudah ditulis.</li>
+</ul>
+
+<aside class="note">
+  <span class="note-label">Deploy adalah transaksi biasa</span>
+  <p>Deploy memakai gas, bisa gagal, dan bisa menjadi mahal saat jaringan sibuk. Simulasikan dengan `forge script` tanpa `--broadcast`, periksa estimasi biaya, lalu deploy saat kondisi wajar. Jangan mengejar harga murah dengan menurunkan gas limit sampai transaksi gagal.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Kontrak lulus semua unit test, tetapi setelah deploy pengguna melaporkan transfer gagal untuk sebagian alamat. Apa tiga hal yang kamu periksa pertama?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Pertama, apakah alamat penerima adalah kontrak yang menolak token atau tidak mengimplementasikan receiver untuk NFT. Kedua, apakah ada pause, blacklist, atau batas transfer yang aktif. Ketiga, apakah ada perbedaan desimal atau allowance yang tidak diperbarui. Baca event dan revert reason di explorer, reproduksi di fork test dengan state nyata, lalu perbaiki lewat mekanisme yang tersedia, bukan menebak.</p>
+  </details>
+</div>

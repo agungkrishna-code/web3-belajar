@@ -1,0 +1,175 @@
+---
+order: 12
+title: "Tanda tangan pesan"
+group: "Menulis chain"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 10<span class="chapter-type">PRAKTIK</span></p>
+  <h2>Signature membuktikan kunci, bukan niat baik.</h2>
+  <p class="chapter-lead">Menandatangani pesan tidak mengubah state dan tidak membutuhkan gas. Ia hanya membuktikan bahwa pemegang kunci untuk sebuah address menyetujui isi pesan tertentu. Itu berguna untuk login, izin off-chain, dan meta-transaction, asalkan server memverifikasi dan pesannya tidak bisa dipakai ulang.</p>
+  <ul class="goals">
+    <li>Menandatangani pesan dengan `useSignMessage`.</li>
+    <li>Membedakan `personal_sign`, `eth_sign`, dan EIP-712.</li>
+    <li>Memverifikasi signature di server dengan Viem.</li>
+    <li>Mencegah replay dengan nonce, domain, dan masa berlaku.</li>
+  </ul>
+</header>
+
+### Tiga jenis tanda tangan yang sering tertukar
+
+<div class="table-wrap">
+  <table>
+    <caption>Jangan memakai yang salah untuk pekerjaan yang salah.</caption>
+    <thead>
+      <tr><th scope="col">Jenis</th><th scope="col">Dipakai untuk</th><th scope="col">Catatan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`personal_sign` (EIP-191)</td><td>Pesan teks, login sederhana, persetujuan off-chain.</td><td>Wallet menambahkan prefix sebelum menandatangani. Viem `verifyMessage` menangani prefix ini.</td></tr>
+      <tr><td>`eth_sign`</td><td>Tidak untuk aplikasi normal.</td><td>Menandatangani data mentah tanpa prefix yang aman. Banyak wallet memblokirnya. Jangan pakai.</td></tr>
+      <tr><td>EIP-712</td><td>Struktur bertipe, order, permit, dan login yang lebih kaya.</td><td>Domain memisahkan aplikasi dan chain. Lebih aman untuk data terstruktur.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Menandatangani pesan login
+
+Pesan harus berisi konteks yang mencegah pemakaian ulang: domain aplikasi, chain id, address, nonce sekali pakai, waktu terbit, dan waktu kedaluwarsa. Jangan hanya menandatangani "Login". Pesan seperti itu bisa dipakai di aplikasi lain atau diulang di sesi lain.
+
+<div class="code-block">
+  <div class="code-head"><span>Menandatangani pesan dengan Wagmi</span><button class="copy-btn" type="button" data-copy-target="code-10-sign">Salin</button></div>
+  <Snippet id="code-10-sign" lang="tsx" code={`"use client";
+
+  import { useAccount, useSignMessage } from "wagmi";
+
+  export function LoginButton({ nonce }: { nonce: string }) {
+    const { address } = useAccount();
+    const { signMessageAsync, isPending, error } = useSignMessage();
+
+    async function login() {
+      if (!address) return;
+
+      const message = [
+        "Jembatan ingin memverifikasi kepemilikan wallet.",
+        \`Domain: jembatan.example\`,
+        \`Address: \${address}\`,
+        \`Chain: 11155111\`,
+        \`Nonce: \${nonce}\`,
+        \`Terbit: \${new Date().toISOString()}\`,
+      ].join("\\n");
+
+      const signature = await signMessageAsync({ message });
+
+      await fetch("/api/verify", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ address, message, signature }),
+        credentials: "include",
+      });
+    }
+
+    return (
+      <button type="button" onClick={login} disabled={!address || isPending}>
+        {isPending ? "Menunggu tanda tangan..." : "Masuk dengan wallet"}
+      </button>
+    );
+  }`} />
+</div>
+
+`signMessageAsync` mengembalikan signature setelah pengguna menyetujui. Signature berbentuk 65 byte heksadesimal: r, s, dan v. Ia bukan transaksi, jadi tidak ada hash transaksi dan tidak ada biaya gas. Jangan menyimpannya sebagai pengganti sesi; verifikasi dulu, lalu terbitkan cookie sesi.
+
+### Verifikasi di server
+
+Server harus menyimpan nonce yang diterbitkan, memeriksa apakah nonce masih berlaku, lalu memanggil `verifyMessage`. Jika valid, nonce dihapus dan sesi dibuat. Jangan memverifikasi di browser lalu mengirim boolean "valid" ke server; penyerang bisa mengirim true tanpa signature.
+
+<div class="code-block">
+  <div class="code-head"><span>app/api/verify/route.ts</span><button class="copy-btn" type="button" data-copy-target="code-10-verify">Salin</button></div>
+  <Snippet id="code-10-verify" lang="ts" code={`import { NextResponse } from "next/server";
+  import { verifyMessage, isAddress } from "viem";
+
+  export async function POST(request: Request) {
+    const body = await request.json();
+    const { address, message, signature } = body;
+
+    if (!isAddress(address) || typeof message !== "string") {
+      return NextResponse.json({ error: "Input tidak valid" }, { status: 400 });
+    }
+
+    const valid = await verifyMessage({
+      address,
+      message,
+      signature,
+    });
+
+    if (!valid) {
+      return NextResponse.json({ error: "Signature tidak valid" }, { status: 401 });
+    }
+
+    // Di produksi: cek nonce, domain, chain, dan waktu kedaluwarsa.
+    // Lalu buat sesi HttpOnly, bukan mengembalikan "loggedIn: true" saja.
+    return NextResponse.json({ ok: true });
+  }`} />
+</div>
+
+<aside class="warn">
+  <span class="note-label">Signature bukan otorisasi transaksi</span>
+  <p>Menandatangani pesan login tidak memberi izin memindahkan token. Namun signature pada payload tertentu bisa dipakai untuk permit atau order jika protokolnya mendukung. Selalu tampilkan isi yang ditandatangani, dan jangan menandatangani data yang tidak kamu pahami. Wallet drainer sering meminta signature yang terlihat tidak berbahaya.</p>
+</aside>
+
+### EIP-712 untuk data terstruktur
+
+EIP-712 menandatangani objek bertipe dengan domain yang memuat nama aplikasi, versi, chain id, dan verifying contract. Wallet menampilkan field, bukan blob heksadesimal. Gunakan untuk order, permit, dan login yang membutuhkan struktur. Wagmi menyediakan `useSignTypedData`; Viem menyediakan `verifyTypedData` di server.
+
+<div class="code-block">
+  <div class="code-head"><span>Bentuk domain EIP-712</span><button class="copy-btn" type="button" data-copy-target="code-10-712">Salin</button></div>
+  <Snippet id="code-10-712" lang="ts" code={`const domain = {
+    name: "Jembatan",
+    version: "1",
+    chainId: 11155111,
+    verifyingContract: "0xVAULT...",
+  } as const;
+
+  const types = {
+    Login: [
+      { name: "wallet", type: "address" },
+      { name: "nonce", type: "string" },
+      { name: "expiresAt", type: "uint256" },
+    ],
+  } as const;
+
+  const message = {
+    wallet: address,
+    nonce,
+    expiresAt: Math.floor(Date.now() / 1000) + 300,
+  };`} />
+</div>
+
+<div class="lab" id="lab-sign">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 08</p>
+    <h3>Tanda tangani pesan, verifikasi, lalu ubah isinya.</h3>
+    <p>Lab memakai Web Crypto ECDSA P-256 untuk menunjukkan alur tanda tangan dan verifikasi. Ini bukan secp256k1 milik Ethereum, tetapi sifatnya sama: mengubah satu karakter pesan membuat signature tidak lagi valid.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field">
+      <label for="sign-message">Pesan yang ditandatangani</label>
+      <textarea id="sign-message" rows="4">{"Login ke Jembatan\nDomain: jembatan.local\nChain: 11155111\nNonce: 8f31c2"}</textarea>
+      <p class="hint">Ubah isi pesan sebelum menandatangani jika ingin. Setelah ditandatangani, coba ubah lagi lalu verifikasi.</p>
+    </div>
+    <div class="sign-message" id="sign-preview" aria-live="polite"></div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="sign-btn" type="button">Tanda tangani</button> <button class="btn btn-quiet" id="sign-verify" type="button" disabled="">Verifikasi</button> <button class="btn btn-quiet" id="sign-tamper" type="button" disabled="">Ubah pesan</button> </div>
+    <p class="status" id="sign-status" role="status" aria-live="polite">Belum ada signature.</p>
+    <div class="sig-output" id="sign-output" hidden="">
+      <span>Pesan saat ditandatangani</span>
+      <div id="sign-signed-message"></div>
+      <span>Digest SHA-256</span>
+      <div id="sign-digest"></div>
+      <span>Signature</span>
+      <div id="sign-signature"></div>
+    </div>
+    <p class="lab-note">Di Ethereum, signature `personal_sign` memakai Keccak-256 dan secp256k1, bukan SHA-256 dan P-256. Yang penting untuk dipahami: verifikasi membutuhkan pesan asli, signature, dan address. Mengubah pesan membatalkan kecocokan.</p>
+  </div>
+</div>

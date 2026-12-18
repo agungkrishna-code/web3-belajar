@@ -1,0 +1,123 @@
+---
+order: 8
+title: "Promise dan event loop"
+group: "Async dan data"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 06<span class="chapter-type">ASYNC</span></p>
+  <h2>Promise adalah janji. Ia punya tiga keadaan, bukan dua.</h2>
+  <p class="chapter-lead">Promise membungkus pekerjaan yang belum selesai. Ia dimulai sebagai <em>pending</em>, lalu menjadi <em>fulfilled</em> atau <em>rejected</em>. Setelah selesai, nilainya tidak berubah. Memahami tiga keadaan ini membuat kode async jauh lebih mudah dibaca.</p>
+  <ul class="goals">
+    <li>Menjelaskan pending, fulfilled, dan rejected.</li>
+    <li>Memakai `then`, `catch`, dan `finally` tanpa menelan error.</li>
+    <li>Memilih `Promise.all`, `allSettled`, `race`, atau `any`.</li>
+    <li>Menjelaskan urutan microtask dan macrotask di browser.</li>
+  </ul>
+</header>
+
+### Dari callback ke promise
+
+Callback adalah fungsi yang dipanggil saat pekerjaan selesai. Ia bekerja, tetapi sulit dikomposisikan: error harus diteruskan manual, dan urutan bersarang membuat kode sulit dibaca. Promise membalik kendali: fungsi mengembalikan object yang bisa kamu `then`, sementara error mengalir ke `catch` terdekat.
+
+<div class="code-block">
+  <div class="code-head"><span>promise.js</span><button class="copy-btn" type="button" data-copy-target="code-06-promise">Salin</button></div>
+  <Snippet id="code-06-promise" lang="js" code={`const request = new Promise((resolve, reject) => {
+    const ok = true;
+
+    setTimeout(() => {
+      if (ok) {
+        resolve({ status: 200, body: { symbol: "ETH" } });
+      } else {
+        reject(new Error("request gagal"));
+      }
+    }, 500);
+  });
+
+  request
+    .then((response) => {
+      console.log("sukses", response.body.symbol);
+      return response.body.symbol;
+    })
+    .then((symbol) => {
+      console.log("dipakai", symbol);
+    })
+    .catch((error) => {
+      console.error("gagal", error.message);
+    })
+    .finally(() => {
+      console.log("selesai, sukses atau gagal");
+    });`} />
+</div>
+
+`then` mengembalikan promise baru. Kalau callback mengembalikan nilai biasa, promise berikutnya terpenuhi dengan nilai itu. Kalau callback mengembalikan promise, promise berikutnya menunggu promise tersebut. Itulah dasar chaining. `catch` menangkap rejection dari langkah sebelumnya. `finally` tidak mengubah nilai, tetapi berguna untuk membersihkan state.
+
+### Empat kombinator
+
+<div class="table-wrap">
+  <table>
+    <caption>Pilih berdasarkan apa yang kamu butuhkan saat satu request gagal.</caption>
+    <thead>
+      <tr><th scope="col">Kombinator</th><th scope="col">Selesai kapan</th><th scope="col">Kalau satu gagal</th><th scope="col">Dipakai untuk</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`Promise.all`</td><td>Semua terpenuhi</td><td>Reject segera</td><td>Semua data wajib ada, misalnya token dan saldo.</td></tr>
+      <tr><td>`Promise.allSettled`</td><td>Semua selesai</td><td>Tetap menunggu, hasil berisi status</td><td>Dashboard yang boleh sebagian gagal.</td></tr>
+      <tr><td>`Promise.race`</td><td>Yang pertama selesai</td><td>Menang atau kalah, apa pun hasilnya</td><td>Timeout dan fallback cepat.</td></tr>
+      <tr><td>`Promise.any`</td><td>Yang pertama terpenuhi</td><td>Reject hanya jika semua gagal</td><td>Beberapa mirror API, ambil yang hidup.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="lab" id="lab-event">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 04</p>
+    <h3>Susun urutan output sebelum menjalankannya.</h3>
+    <p>Tentukan posisi setiap log dari 1 sampai 4. Setelah memeriksa, jalankan kode yang sama di browser ini dan lihat waktu eksekusinya.</p>
+  </div>
+  <div class="lab-body">
+    <pre class="event-code">{"console.log(\"A\");\n\nPromise.resolve().then(() => console.log(\"B\"));\n\nsetTimeout(() => console.log(\"C\"), 0);\n\nconsole.log(\"D\");"}</pre>
+    <div class="event-rows" id="event-rows">
+      <div class="event-row" data-answer="1">
+        <span class="event-idx">01</span>
+        <p>`console.log("A")`</p>
+        <select aria-label="Posisi log A"> <option value="">-</option> <option value="1">1</option> <option value="2">2</option> <option value="3">3</option> <option value="4">4</option> </select>
+      </div>
+      <div class="event-row" data-answer="3">
+        <span class="event-idx">02</span>
+        <p>`Promise.then(() => console.log("B"))`</p>
+        <select aria-label="Posisi log B"> <option value="">-</option> <option value="1">1</option> <option value="2">2</option> <option value="3">3</option> <option value="4">4</option> </select>
+      </div>
+      <div class="event-row" data-answer="4">
+        <span class="event-idx">03</span>
+        <p>`setTimeout(() => console.log("C"), 0)`</p>
+        <select aria-label="Posisi log C"> <option value="">-</option> <option value="1">1</option> <option value="2">2</option> <option value="3">3</option> <option value="4">4</option> </select>
+      </div>
+      <div class="event-row" data-answer="2">
+        <span class="event-idx">04</span>
+        <p>`console.log("D")`</p>
+        <select aria-label="Posisi log D"> <option value="">-</option> <option value="1">1</option> <option value="2">2</option> <option value="3">3</option> <option value="4">4</option> </select>
+      </div>
+    </div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="event-check" type="button">Periksa urutan</button> <button class="btn btn-quiet" id="event-run" type="button">Jalankan</button> <button class="btn btn-quiet" id="event-reset" type="button">Ulangi</button> </div>
+    <p class="status" id="event-status" role="status" aria-live="polite">Belum ada jawaban yang diperiksa.</p>
+    <div class="event-actual" id="event-actual" aria-live="polite">Belum dijalankan.</div>
+  </div>
+</div>
+
+<aside class="warn">
+  <span class="note-label">Jangan menelan error</span>
+  <p>`.catch(() => {})` membuat kegagalan terlihat seperti sukses. Kalau kamu memang ingin melanjutkan, catat error, ubah state ke error, atau kembalikan nilai fallback yang eksplisit. Promise yang tidak ditangani bisa memicu unhandled rejection.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Kamu punya tiga request: token, harga, dan gas. Semua wajib ada untuk menghitung biaya. Kombinator mana yang dipakai, dan bagaimana kamu menangani satu kegagalan?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>`Promise.all([token(), harga(), gas()])` karena semua wajib. Bungkus dengan try/catch. Kalau kamu ingin tetap menampilkan data lain saat satu gagal, pakai `Promise.allSettled` lalu periksa `status === "fulfilled"` untuk setiap hasil.</p>
+  </details>
+</div>

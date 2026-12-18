@@ -1,0 +1,191 @@
+---
+order: 12
+title: "Keamanan kontrak"
+group: "Dasar Solidity"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 10<span class="chapter-type">DASAR</span></p>
+  <h2>Keamanan kontrak.</h2>
+  <p class="chapter-lead">Kontrak yang salah tidak bisa diperbaiki seperti aplikasi web. Bug adalah celah permanen yang bisa dilihat siapa saja, dan penyerang punya waktu tanpa batas.</p>
+  <ul class="goals">
+    <li>Menyebut sepuluh kelas kerentanan yang paling sering muncul.</li>
+    <li>Menerapkan checks-effects-interactions dan akses berbasis role.</li>
+    <li>Mengenali sumber data yang tidak bisa dipercaya.</li>
+    <li>Menyusun checklist sebelum deploy.</li>
+  </ul>
+</header>
+
+### Pola pikir: semua input tidak dipercaya
+
+Setiap panggilan dari luar bisa datang dari siapa saja, pada waktu kapan saja, dengan data apa saja. Kontrak lain bisa berperilaku berbeda dari yang kamu kira, termasuk mengembalikan nilai palsu, memakai gas berlebihan, atau memanggil balik kontrakmu di tengah eksekusi. Jangan menganggap `msg.sender` ramah, dan jangan menganggap kontrak yang kamu panggil jujur.
+
+### Sepuluh kerentanan yang wajib dikenal
+
+<div class="grid-2">
+  <div>
+    <h4>1. Reentrancy</h4>
+    <p>Panggilan eksternal sebelum state selesai. Perbaiki dengan CEI, guard, dan pull payment.</p>
+  </div>
+  <div>
+    <h4>2. Kontrol akses longgar</h4>
+    <p>Fungsi penting tanpa modifier, atau `tx.origin` sebagai pengganti `msg.sender`.</p>
+  </div>
+  <div>
+    <h4>3. Oracle yang bisa dimanipulasi</h4>
+    <p>Harga dari satu pool tipis bisa digeser dalam satu transaksi. Pakai beberapa sumber, TWAP, dan cek staleness.</p>
+  </div>
+  <div>
+    <h4>4. Randomness naif</h4>
+    <p>`block.timestamp`, `block.prevrandao`, atau hash yang bisa diprediksi. Validator bisa memilih blok yang menguntungkan.</p>
+  </div>
+  <div>
+    <h4>5. Overflow dan casting</h4>
+    <p>0.8 memeriksa overflow, tetapi cast ke tipe kecil tetap memotong. Pakai `SafeCast`.</p>
+  </div>
+  <div>
+    <h4>6. Signature replay</h4>
+    <p>Tanda tangan tanpa nonce, chainId, atau domain bisa dipakai ulang. Gunakan EIP-712 dan nonce per akun.</p>
+  </div>
+  <div>
+    <h4>7. Denial of service</h4>
+    <p>Loop tak terbatas, push payment ke banyak penerima, atau array yang hanya bisa bertambah.</p>
+  </div>
+  <div>
+    <h4>8. Delegatecall dan proxy</h4>
+    <p>Delegatecall menjalankan kode asing di storage-mu. Proxy dengan layout salah bisa menimpa slot penting.</p>
+  </div>
+  <div>
+    <h4>9. Front-running dan MEV</h4>
+    <p>Transaksi terlihat di mempool. Untuk lelang dan slippage, desain mekanismenya sejak awal.</p>
+  </div>
+  <div>
+    <h4>10. Kesalahan desain ekonomi</h4>
+    <p>Kode benar, insentif salah. Contoh: hadiah lebih besar dari biaya serangan, atau harga awal bisa dimanipulasi.</p>
+  </div>
+</div>
+
+### Checks-effects-interactions
+
+Urutan yang benar adalah: periksa semua kondisi, ubah state, baru lakukan panggilan eksternal. Kalau panggilan eksternal gagal dan kamu revert, seluruh perubahan state ikut dibatalkan. Kalau panggilan berhasil, state sudah konsisten.
+
+<div class="code-block">
+  <div class="code-head"><span>CEI.sol</span><button class="copy-btn" type="button" data-copy-target="code-10a">Salin</button></div>
+  <Snippet id="code-10a" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  contract ContohCEI {
+      mapping(address => uint256) public saldo;
+      uint256 public total;
+
+      error JumlahNol();
+      error SaldoKurang();
+      error GagalKirim();
+
+      function setor() external payable {
+          if (msg.value == 0) revert JumlahNol();
+          saldo[msg.sender] += msg.value;   // effect
+          total += msg.value;               // effect
+      }
+
+      function tarik(uint256 jumlah) external {
+          // 1. checks
+          if (jumlah == 0) revert JumlahNol();
+          uint256 tersedia = saldo[msg.sender];
+          if (jumlah > tersedia) revert SaldoKurang();
+
+          // 2. effects
+          saldo[msg.sender] = tersedia - jumlah;
+          total -= jumlah;
+
+          // 3. interaction
+          (bool ok, ) = payable(msg.sender).call{value: jumlah}("");
+          if (!ok) revert GagalKirim();
+      }
+  }`} />
+</div>
+
+### Akses: ownable, role, dan timelock
+
+`onlyOwner` cukup untuk satu admin. Untuk tim, gunakan role terpisah: minter, pauser, treasury, upgrader. Jangan memberi satu akun semua izin. Untuk fungsi yang mengubah parameter penting, tambahkan timelock agar pengguna punya waktu bereaksi. Untuk nilai besar, gunakan multisig, bukan satu private key.
+
+<div class="code-block">
+  <div class="code-head"><span>Akses.sol</span><button class="copy-btn" type="button" data-copy-target="code-10b">Salin</button></div>
+  <Snippet id="code-10b" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  contract Akses {
+      bytes32 public constant MINTER_ROLE = keccak256("MINTER_ROLE");
+      bytes32 public constant PAUSER_ROLE = keccak256("PAUSER_ROLE");
+
+      mapping(bytes32 => mapping(address => bool)) public roles;
+      address public admin;
+
+      error TidakBerhak();
+
+      constructor() {
+          admin = msg.sender;
+          roles[MINTER_ROLE][msg.sender] = true;
+          roles[PAUSER_ROLE][msg.sender] = true;
+      }
+
+      modifier onlyRole(bytes32 role) {
+          if (!roles[role][msg.sender]) revert TidakBerhak();
+          _;
+      }
+
+      function beriRole(bytes32 role, address akun) external {
+          require(msg.sender == admin, "bukan admin");
+          roles[role][akun] = true;
+      }
+
+      function mint(address to) external onlyRole(MINTER_ROLE) {
+          // logika mint
+      }
+  }`} />
+</div>
+
+Ini versi sederhana untuk memahami konsep. Untuk produksi, pakai `AccessControl` dan `AccessControlEnumerable` dari OpenZeppelin yang sudah menangani detail seperti role admin dan renounce.
+
+### Randomness dan oracle
+
+Kontrak tidak punya sumber acak. Semua angka on-chain bisa diketahui sebelum transaksi dieksekusi. Untuk lotre, mint acak, atau distribusi NFT, gunakan Chainlink VRF atau commit-reveal dengan insentif yang benar. Untuk harga, gunakan feed yang terdesentralisasi, periksa heartbeat dan decimals, dan jangan memakai harga spot dari satu DEX sebagai oracle tunggal.
+
+### Upgrade dan delegatecall
+
+Kontrak tidak bisa diganti, tetapi pola proxy bisa mengarahkan panggilan ke implementasi baru. Proxy menyimpan state, implementasi menyimpan logika. Karena `delegatecall` menjalankan kode implementasi dengan storage proxy, urutan slot harus sama persis. Kesalahan layout bisa menimpa owner atau saldo.
+
+Jangan membuat proxy sendiri kecuali benar-benar perlu. Gunakan pola yang sudah teruji seperti UUPS atau Transparent Proxy dari OpenZeppelin, dan pahami bahwa upgrade berarti pengguna harus mempercayai siapa pun yang memegang izin upgrade. Untuk banyak aplikasi, kontrak immutable lebih jujur dan lebih aman.
+
+### Checklist sebelum deploy
+
+<ul>
+  <li>Apakah setiap fungsi yang mengubah state punya kontrol akses yang jelas?</li>
+  <li>Apakah semua panggilan eksternal terjadi setelah state diperbarui?</li>
+  <li>Apakah dana bisa terkunci karena satu penerima menolak ETH?</li>
+  <li>Apakah loop bisa dibuat sangat panjang oleh pengguna?</li>
+  <li>Apakah harga atau data eksternal bisa dimanipulasi dalam satu transaksi?</li>
+  <li>Apakah ada tempat yang memakai `tx.origin` untuk otorisasi?</li>
+  <li>Apakah casting ke tipe kecil sudah diperiksa?</li>
+  <li>Apakah event mencatat perubahan penting agar bisa diaudit?</li>
+  <li>Apakah test mencakup jalur gagal, bukan hanya jalur bahagia?</li>
+  <li>Apakah kontrak sudah diuji dengan fuzz dan invariant?</li>
+  <li>Apakah ada rencana jika bug ditemukan setelah deploy?</li>
+  <li>Apakah kode dan parameter deploy sudah diverifikasi di explorer?</li>
+</ul>
+
+<aside class="warn">
+  <span class="note-label">Audit bukan jaminan</span>
+  <p>Audit mengurangi risiko, bukan menghilangkannya. Banyak protokol yang diaudit tetap dieksploitasi karena perubahan kode setelah audit, kesalahan konfigurasi, atau desain ekonomi. Gunakan bug bounty, timelock, monitoring, dan batas kerugian yang eksplisit.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Temukan dua masalah pada potongan ini: `function ambil() external { require(tx.origin == owner); payable(msg.sender).transfer(address(this).balance); }`</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Pertama, `tx.origin` bisa dieksploitasi lewat phishing: pengguna mengklik kontrak penyerang yang memanggil fungsi ini, dan `tx.origin` tetap pengguna. Gunakan `msg.sender`. Kedua, mengirim seluruh saldo tanpa memperbarui akuntansi dan memakai `transfer` dengan batas gas 2300 berisiko gagal untuk penerima kontrak. Selain itu, tidak ada pengecekan jumlah dan tidak ada pola pull payment. Gunakan CEI, `call`, dan accounting per pengguna.</p>
+  </details>
+</div>

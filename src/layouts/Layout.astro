@@ -1,0 +1,28 @@
+---
+import '../styles/tailwind.css';
+import baseStyles from '../styles/base.css?url';
+import utilities from '../styles/utilities.css?url';
+import theme from '../lib/theme.js?raw';
+
+interface Props { title: string; description: string; namespace?: string; pass?: number; styles: string[] }
+const { title, description, namespace, pass } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+<!doctype html>
+<html lang="id" data-module={namespace} data-quiz-pass={pass}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href={base + "assets/book.svg"} />
+    {import.meta.env.PROD && <link rel="manifest" href={base + "app.webmanifest"} />}
+    <link rel="preload" as="font" href={base + "assets/fonts/dm-sans.woff2"} type="font/woff2" crossorigin />
+    {[baseStyles, utilities, ...Astro.props.styles].map(href => <link rel="stylesheet" href={href} />)}
+    <script is:inline set:html={theme}></script>
+  </head>
+  <body id={namespace ? undefined : 'beranda'}>
+    <a class="skip-link" href="#konten">Lewati ke konten</a>
+    <slot />
+  </body>
+</html>

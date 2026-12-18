@@ -1,0 +1,6 @@
+---
+import { catalog } from '../lib/catalog';
+import QuizForm from './QuizForm';
+const { namespace, pass, questions } = (await catalog()).find(s => s.dir === Astro.params.series)!;
+---
+<QuizForm client:visible={{ rootMargin: '1200px' }} namespace={namespace} pass={pass} questions={questions} />

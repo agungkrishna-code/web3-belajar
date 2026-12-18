@@ -1,0 +1,53 @@
+---
+order: 21
+title: "Layer 2 dan bridge"
+group: "Eksplorasi"
+---
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 19<span class="chapter-type">EKSPLORASI</span></p>
+  <h2>Layer 2 memindahkan eksekusi, bukan menghilangkan kepercayaan.</h2>
+  <p class="chapter-lead">Rollup menjalankan transaksi di luar Ethereum lalu memposting data atau bukti ke mainnet. Hasilnya lebih murah dan lebih cepat, dengan model keamanan yang berbeda. Bridge menambahkan lapisan lain: aset di satu chain dikunci, lalu representasinya dicetak di chain lain. Di situlah sebagian besar risiko berpusat.</p>
+  <ul class="goals">
+    <li>Membedakan optimistic rollup dan zk rollup.</li>
+    <li>Memahami peran sequencer, finality, dan jendela penarikan.</li>
+    <li>Menilai model kepercayaan bridge.</li>
+    <li>Mengenali bug yang khas di aplikasi lintas chain.</li>
+  </ul>
+</header>
+
+### Dua jenis rollup
+
+<div class="table-wrap">
+  <table>
+    <caption>Perbandingan singkat.</caption>
+    <thead>
+      <tr><th scope="col">Aspek</th><th scope="col">Optimistic rollup</th><th scope="col">ZK rollup</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Validasi</td><td>Asumsi valid, ada jendela fraud proof.</td><td>Bukti kriptografis diverifikasi on-chain.</td></tr>
+      <tr><td>Penarikan ke L1</td><td>Menunggu jendela tantangan, bisa beberapa hari.</td><td>Lebih cepat setelah bukti diverifikasi.</td></tr>
+      <tr><td>Biaya komputasi</td><td>Lebih murah untuk umum.</td><td>Pembuatan bukti mahal, verifikasi murah.</td></tr>
+      <tr><td>Kompleksitas</td><td>Fraud proof dan data availability.</td><td>Sirkuit, prover, dan trusted setup.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Sequencer dan finality
+
+Sequencer mengurutkan transaksi di L2. Ia bisa lambat, down, atau menyensor transaksi. Sebagian rollup punya jalur paksa untuk memasukkan transaksi lewat L1 jika sequencer bermasalah. Finality di L2 berbeda dari finality di L1: transaksi bisa terlihat selesai di L2 tetapi belum final di L1. Aplikasi yang menunggu setoran lintas chain harus memahami perbedaan ini.
+
+### Bridge: siapa yang memegang aset
+
+<ul>
+  <li><strong>Canonical bridge:</strong> dikendalikan oleh protokol rollup. Aset dikunci di L1 dan dicetak di L2. Kepercayaan mengarah ke kontrak rollup dan mekanisme exit.</li>
+  <li><strong>Third-party bridge:</strong> validator atau multisig memegang aset. Kepercayaan mengarah ke operator dan kunci mereka.</li>
+  <li><strong>Liquidity network:</strong> penyedia likuiditas membayar di tujuan dan menagih di sumber. Risiko berpindah ke penyedia dan kontrak rute.</li>
+</ul>
+
+Bridge pihak ketiga dengan multisig 3 dari 5 memiliki model kepercayaan yang sangat berbeda dari canonical bridge. Baca dokumentasinya, cek apakah ada audit, dan pahami waktu tunggu penarikan sebelum memindahkan dana besar.
+
+<div class="warn">
+  <span class="note-label">Alamat yang sama, chain berbeda</span>
+  <p>Kontrak di L2 bisa punya alamat yang sama dengan kontrak di L1, tetapi state dan dananya terpisah. Jangan mengirim aset ke alamat yang "terlihat benar" tanpa memeriksa chain ID dan alamat bridge resmi. Frontend yang salah jaringan adalah penyebab kerugian yang tidak terlihat seperti serangan.</p>
+</div>

@@ -1,0 +1,146 @@
+---
+order: 17
+title: "Forge script"
+group: "Jaringan dan deploy"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 15<span class="chapter-type">DEPLOY</span></p>
+  <h2>Script deploy adalah kode, jadi perlakukan seperti kode.</h2>
+  <p class="chapter-lead">Forge script menyusun transaksi dalam Solidity. Kamu bisa mensimulasikan seluruh deploy sebelum mengirim apa pun, lalu mengulang dari langkah yang gagal tanpa mengulang transaksi yang sudah berhasil.</p>
+  <ul class="goals">
+    <li>Menulis script dengan Script dan vm.startBroadcast.</li>
+    <li>Membedakan simulasi dan broadcast.</li>
+    <li>Memakai environment, rpc&#95;endpoints, dan resume.</li>
+    <li>Membaca catatan transaksi di folder broadcast.</li>
+  </ul>
+</header>
+
+### Struktur script
+
+<div class="code-block">
+  <div class="code-head"><span>script/DeployMiniVault.s.sol</span><button class="copy-btn" type="button" data-copy-target="code-15-script">Salin</button></div>
+  <Snippet id="code-15-script" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  import {Script} from "forge-std/Script.sol";
+  import {console} from "forge-std/console.sol";
+  import {MiniVault} from "../src/MiniVault.sol";
+
+  contract DeployMiniVault is Script {
+      function run() external returns (MiniVault vault) {
+          vm.startBroadcast();
+
+          vault = new MiniVault();
+
+          vm.stopBroadcast();
+
+          console.log("MiniVault:", address(vault));
+          console.log("owner:", vault.owner());
+      }
+  }`} />
+</div>
+
+Script mewarisi `Script`, file berakhiran `.s.sol`, dan fungsi utamanya `run()`. `vm.startBroadcast()` menandai bagian yang transaksinya harus dikirim. Tanpa `--broadcast`, Foundry hanya mensimulasikan dan tidak mengirim apa pun.
+
+<div class="warn">
+  <span class="note-label">msg.sender di dalam script</span>
+  <p>Memulai broadcast mengubah pengirim transaksi yang keluar, bukan `msg.sender` di frame script saat itu. Jangan memakai `msg.sender` dari script sebagai alamat owner kecuali kamu paham betul konteksnya. Di contoh MiniVault, constructor memakai `msg.sender` di dalam constructor kontrak, sehingga owner adalah pengirim transaksi deploy.</p>
+</div>
+
+### Simulasi dulu, broadcast kemudian
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-15-run">Salin</button></div>
+  <Snippet id="code-15-run" lang="bash" code={`# simulasi terhadap state RPC, tanpa mengirim transaksi
+  forge script script/DeployMiniVault.s.sol:DeployMiniVault \\
+    --rpc-url localhost
+
+  # broadcast ke Anvil memakai akun yang tidak terkunci
+  forge script script/DeployMiniVault.s.sol:DeployMiniVault \\
+    --rpc-url localhost \\
+    --broadcast \\
+    --unlocked \\
+    --sender 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
+
+  # broadcast ke testnet dengan keystore
+  forge script script/DeployMiniVault.s.sol:DeployMiniVault \\
+    --rpc-url sepolia \\
+    --account deployer \\
+    --broadcast`} />
+</div>
+
+Simulasi tetap membaca state jaringan. Ia bisa memberi tahu bahwa transaksi akan revert karena saldo kurang, nonce bentrok, atau izin tidak cukup. Simulasi bukan jaminan: state bisa berubah sebelum transaksi masuk, dan gas bisa berbeda.
+
+### Resume, bukan ulang dari nol
+
+Kalau broadcast berhenti di tengah karena RPC putus atau transaksi gagal, jangan mengulang script dari awal. Foundry mencatat progres dan bisa melanjutkan dengan `--resume`. Ini mencegah deploy ganda dan menghemat waktu.
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-15-resume">Salin</button></div>
+  <Snippet id="code-15-resume" lang="bash" code={`forge script script/DeployMiniVault.s.sol:DeployMiniVault \\
+    --rpc-url sepolia \\
+    --account deployer \\
+    --broadcast \\
+    --resume`} />
+</div>
+
+Sejak Foundry 1.8.4, state resume disimpan dalam file `.recovery.json` versi tertentu. Jangan menghapus folder `broadcast/` atau `cache/` selama deploy belum selesai. Lanjutkan dengan versi Foundry yang sama atau lebih baru yang mendukung format tersebut.
+
+### Membaca hasil deploy
+
+Foundry menulis catatan transaksi ke `broadcast/`. File `run-latest.json` berisi daftar transaksi, alamat kontrak, dan status. Script lain bisa membacanya dengan cheatcode file dan JSON. Ini berguna untuk deploy bertahap yang perlu mengetahui alamat kontrak sebelumnya.
+
+<div class="code-block">
+  <div class="code-head"><span>Membaca alamat hasil deploy</span><button class="copy-btn" type="button" data-copy-target="code-15-read">Salin</button></div>
+  <Snippet id="code-15-read" lang="solidity" code={`string memory json = vm.readFile(
+      "broadcast/DeployMiniVault.s.sol/31337/run-latest.json"
+  );
+  address vault = vm.parseJsonAddress(
+      json,
+      ".transactions[0].contractAddress"
+  );
+  console.log("vault:", vault);`} />
+</div>
+
+### Script yang idempoten
+
+Deploy ulang tanpa berpikir bisa membuat dua kontrak dengan state berbeda. Script yang baik memeriksa apakah kontrak sudah ada, apakah owner sudah benar, dan apakah konfigurasi awal sudah dijalankan. Untuk alat produksi, catat alamat di file konfigurasi atau registry, lalu validasi sebelum mengirim transaksi baru.
+
+<div class="lab" id="lab-deploy">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 11</p>
+    <h3>Simulasi, broadcast, lalu resume.</h3>
+    <p>Script di lab ini men-deploy vault, mengisi saldo awal, dan memindahkan kepemilikan. Nyalakan kegagalan di langkah kedua, lalu lanjutkan tanpa mengulang deploy.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field-row">
+      <div class="field"> <label for="deploy-mode">Mode</label> <select id="deploy-mode"> <option value="dry">Simulasi (tanpa --broadcast)</option> <option value="broadcast">Broadcast</option> </select> </div>
+      <div class="field"> <label for="deploy-fail">Skenario</label> <select id="deploy-fail"> <option value="ok">Semua langkah berhasil</option> <option value="fail">Gagal di langkah 2</option> </select> </div>
+    </div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="deploy-run" type="button">Jalankan script</button> <button class="btn btn-quiet" id="deploy-resume" type="button" disabled="">Resume</button> <button class="btn btn-quiet" id="deploy-reset" type="button">Reset</button> </div>
+    <ul class="tx-list" id="deploy-txs">
+      <li><span class="tx-no">--</span><span class="tx-name">Belum ada transaksi</span><span class="tx-state">menunggu</span></li>
+    </ul>
+    <p class="status" id="deploy-status" role="status" aria-live="polite">Pilih mode lalu jalankan.</p>
+    <pre class="cmd-out" id="deploy-out" aria-live="polite">{"$ forge script script/DeployMiniVault.s.sol"}</pre>
+    <p class="lab-note">Pada mode simulasi, tidak ada transaksi yang dikirim. Pada mode broadcast, langkah yang sudah berhasil tidak diulang saat resume. Alamat kontrak di lab hanya ilustrasi.</p>
+  </div>
+</div>
+
+<aside class="note">
+  <span class="note-label">Inti bab</span>
+  <p>Script menyusun transaksi, simulasi memeriksa terhadap state, broadcast mengirim, dan resume melanjutkan. Jangan memakai private key di shell history. Catat hasil deploy dan jaga file recovery sampai selesai.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Tambahkan langkah di script yang memindahkan kepemilikan vault ke alamat multisig dari environment. Simulasikan dulu, lalu jalankan di Anvil. Pastikan alamat owner setelah deploy benar.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Baca alamat dengan `vm.envAddress("OWNER")`, lalu panggil fungsi transfer ownership setelah deploy di dalam blok broadcast. Verifikasi dengan `cast call $VAULT "owner()(address)"`. Jangan memakai `msg.sender` frame script sebagai owner.</p>
+  </details>
+</div>

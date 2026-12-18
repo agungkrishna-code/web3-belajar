@@ -1,0 +1,102 @@
+---
+order: 14
+title: "Studi kasus wallet"
+group: "Jembatan"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 12</p>
+  <h2>Studi kasus: wallet kecil di folder ini.</h2>
+  <p class="chapter-lead">Teori baru berguna kalau bisa dibaca di kode. Proyek wallet sederhana di folder induk memakai MetaMask, ethers, dan empat state UI yang sudah kamu pelajari.</p>
+  <ul class="goals">
+    <li>Menghubungkan konsep wallet, RPC, signature, dan gas ke kode nyata.</li>
+    <li>Membaca alur connect dan kirim ETH.</li>
+    <li>Menemukan celah keamanan yang umum di dApp pemula.</li>
+    <li>Mempraktikkan perbaikan kecil tanpa menyentuh mainnet.</li>
+  </ul>
+</header>
+
+### Proyek yang dimaksud
+
+Dalam studi kasus ini, aplikasi <strong>Web3 Ku</strong> menghubungkan MetaMask, menampilkan alamat dan saldo, lalu mengirim ETH di jaringan yang dipilih wallet.
+
+<a href="../nextjs/">Pelajari cara menghubungkan wallet ke aplikasi</a>. Jangan pernah memakai seed phrase asli untuk latihan.
+
+### Alur connect
+
+<ol>
+  <li>Tombol memanggil `eth_requestAccounts`. MetaMask membuka popup persetujuan.</li>
+  <li>Kalau pengguna setuju, wallet mengembalikan daftar alamat. Alamat ini aman ditampilkan.</li>
+  <li>Kode membuat `Web3Provider` dari `window.ethereum`, lalu meminta network dan saldo.</li>
+  <li>Saldo dari RPC masih dalam wei. `formatEther` mengubahnya menjadi ETH untuk ditampilkan.</li>
+</ol>
+
+<div class="code-block">
+  <div class="code-head"><span>app.js / connect</span><button class="copy-btn" type="button" data-copy-target="code-connect">Salin</button></div>
+  <Snippet id="code-connect" lang="js" code={`// Meminta izin membagikan alamat, bukan memindahkan dana
+  await window.ethereum.request({ method: "eth_requestAccounts" });
+  const provider = new ethers.providers.Web3Provider(window.ethereum);
+  const network = await provider.getNetwork();
+  const balance = await provider.getBalance(address);`} />
+</div>
+
+### Alur kirim ETH
+
+<ol>
+  <li>Form memeriksa format alamat tujuan dengan `isAddress`.</li>
+  <li>Jumlah ETH diubah menjadi wei dengan `parseEther`, lalu dikirim sebagai nilai transaksi.</li>
+  <li>`eth_sendTransaction` meminta MetaMask menandatangani dan menyiarkan transaksi. Halaman tidak pernah melihat private key.</li>
+  <li>MetaMask mengembalikan hash transaksi. Hash itu belum berarti transaksi berhasil; status akhir perlu dicek lewat receipt.</li>
+</ol>
+
+### Yang sudah benar dan yang perlu diperbaiki
+
+<div class="table-wrap">
+  <table>
+    <caption>Bacaan kode proyek wallet. Beberapa poin sengaja disederhanakan untuk latihan.</caption>
+    <thead>
+      <tr><th scope="col">Bagian</th><th scope="col">Status</th><th scope="col">Catatan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Empat state UI</td><td>Baik</td><td>Ada state belum connect, loading, terhubung, dan error.</td></tr>
+      <tr><td>Penolakan pengguna</td><td>Baik</td><td>Kode 4001 diperlakukan sebagai pembatalan, bukan error sistem.</td></tr>
+      <tr><td>Perubahan akun dan chain</td><td>Baik</td><td>Event `accountsChanged` dan `chainChanged` ditangani.</td></tr>
+      <tr><td>Validasi alamat</td><td>Baik</td><td>Alamat tujuan diperiksa sebelum transaksi.</td></tr>
+      <tr><td>Pemeriksaan chain sebelum kirim</td><td>Perlu diperbaiki</td><td>Pastikan chainId sesuai testnet yang diinginkan sebelum mengirim.</td></tr>
+      <tr><td>Menunggu receipt</td><td>Perlu diperbaiki</td><td>Hash transaksi belum tentu berhasil. Tunggu `wait()` atau receipt.</td></tr>
+      <tr><td>Estimasi gas</td><td>Perlu diperbaiki</td><td>Tambahkan estimasi dan tampilkan perkiraan biaya ke pengguna.</td></tr>
+      <tr><td>Tautan explorer</td><td>Perlu diperbaiki</td><td>Hash sebaiknya bisa diklik ke explorer jaringan yang sesuai.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Latihan pengembangan
+
+<ol>
+  <li>Tambahkan pemeriksaan `chainId` sebelum mengirim. Kalau bukan Sepolia, tampilkan pesan dan jangan lanjutkan.</li>
+  <li>Tampilkan alamat lengkap dengan tombol salin, bukan hanya bentuk pendek.</li>
+  <li>Setelah transaksi terkirim, tunggu receipt dan tampilkan status berhasil atau gagal.</li>
+  <li>Tambahkan estimasi gas dan perkiraan biaya dalam ETH sebelum tombol kirim ditekan.</li>
+  <li>Tangani error `-32002` dengan pesan "Selesaikan popup MetaMask yang sudah terbuka".</li>
+</ol>
+
+<details>
+  <summary>Petunjuk pemeriksaan chain</summary>
+  <p>Gunakan `provider.getNetwork()` atau `eth_chainId`. Bandingkan dengan `11155111` untuk Sepolia. Jangan mengandalkan nama jaringan dari wallet, karena nama bisa berubah. Simpan chain yang diizinkan dalam satu konstanta dan tampilkan pesan yang jelas kalau tidak cocok.</p>
+</details>
+
+<aside class="warn">
+  <span class="note-label">Sebelum ke mainnet</span>
+  <p>Proyek ini adalah alat belajar, bukan dompet produksi. Sebelum menyentuh mainnet, tambahkan audit kode, pengujian di beberapa wallet, penanganan jaringan yang lebih ketat, dan kebijakan privasi. Jangan pernah meminta seed phrase di aplikasi apa pun.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Kenapa menampilkan hash transaksi saja belum cukup untuk memberi tahu pengguna bahwa pembayaran berhasil?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Hash hanya identitas transaksi yang disiarkan. Transaksi bisa gagal, kehabisan gas, atau belum dimasukkan ke blok. Status berhasil diketahui dari receipt: field status, gas terpakai, dan log. Untuk nilai besar, tunggu cukup banyak konfirmasi atau finality sebelum menganggap pembayaran selesai.</p>
+  </details>
+</div>

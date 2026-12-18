@@ -1,0 +1,155 @@
+---
+order: 3
+title: "Next.js untuk Web3"
+group: "Fondasi frontend"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 01<span class="chapter-type">FONDASI</span></p>
+  <h2>Next.js adalah rumah. Wallet adalah tamu yang membawa kuncinya sendiri.</h2>
+  <p class="chapter-lead">Aplikasi Web3 tetap aplikasi web. Ia punya routing, form, state, dan error. Yang berbeda: sebagian state tinggal di chain, dan sebagian izin tinggal di wallet pengguna. Next.js membantumu memisahkan halaman yang bisa dirender di server dari bagian yang harus berjalan di browser.</p>
+  <ul class="goals">
+    <li>Menjelaskan pembagian tugas Next.js, Wagmi, Viem, wallet, dan kontrak.</li>
+    <li>Membedakan data yang boleh dirender di server dan data yang harus dibaca wallet.</li>
+    <li>Memahami kenapa koneksi wallet bukan autentikasi dengan sendirinya.</li>
+    <li>Menyusun urutan delapan target tahap ini menjadi satu alur layar.</li>
+  </ul>
+</header>
+
+### Yang berubah dari aplikasi web biasa
+
+Di aplikasi web biasa, server biasanya memegang kebenaran: data pengguna ada di database, sesi ada di cookie, dan tombol dikendalikan oleh role. Di dApp, kebenaran state ada di chain. Frontend hanya membaca salinan dan mengirim permintaan perubahan. Wallet memegang kunci dan meminta pengguna menyetujui setiap perubahan yang mengeluarkan uang atau memberi izin.
+
+Artinya ada tiga sumber state yang harus kamu tampilkan dengan jujur:
+
+<ul>
+  <li><strong>State chain.</strong> Saldo, pemilik, total deposit, dan event. Bisa berubah kapan saja karena transaksi orang lain.</li>
+  <li><strong>State wallet.</strong> Akun aktif, chain aktif, dan status koneksi. Bisa berubah tanpa aplikasimu melakukan apa pun.</li>
+  <li><strong>State UI.</strong> Tab, input, toast, dan modal. Ini milikmu, tetapi tidak boleh dianggap bukti kebenaran.</li>
+</ul>
+
+Kesalahan pemula adalah menyimpan address hasil connect di `localStorage` lalu menganggapnya login. Address mudah dipalsukan di sisi klien. Untuk autentikasi, pengguna harus menandatangani pesan dengan nonce yang diterbitkan server, lalu server memverifikasi signature. Itu dibahas di Bab 10 dan Bab 16.
+
+### Kenapa Next.js, bukan HTML biasa
+
+Untuk satu tombol connect, HTML dan JavaScript biasa cukup. Untuk aplikasi yang tumbuh, Next.js memberi routing, pemisahan server dan client, optimasi aset, dan tempat untuk menaruh logika server seperti verifikasi signature. App Router memaksa kamu memikirkan batas: komponen server tidak bisa memakai hook wallet, sedangkan komponen client tidak bisa membaca secret server.
+
+Halaman marketing, dokumentasi, dan daftar kontrak bisa dirender di server. Panel wallet, tombol transaksi, dan event feed harus client. Pemisahan ini bukan gaya penulisan; ia mencegah error hidrasi dan mencegah kunci rahasia masuk ke bundle browser.
+
+<div class="grid-2">
+  <div>
+    <h4>Cocok untuk Next.js</h4>
+    <ul>
+      <li>Landing page dan dokumentasi yang perlu SEO.</li>
+      <li>Dashboard dengan banyak route dan komponen.</li>
+      <li>Endpoint server untuk verifikasi signature dan metadata.</li>
+      <li>Tim yang sudah memakai React dan TypeScript.</li>
+    </ul>
+  </div>
+  <div>
+    <h4>Tetap bisa tanpa Next.js</h4>
+    <ul>
+      <li>Prototipe satu halaman di Remix atau Vite.</li>
+      <li>Widget yang ditempel ke situs yang sudah ada.</li>
+      <li>Aplikasi internal yang tidak butuh SSR.</li>
+      <li>Eksperimen cepat sebelum memilih arsitektur.</li>
+    </ul>
+  </div>
+</div>
+
+### Delapan target, satu alur
+
+Target tahap ini terlihat seperti delapan fitur terpisah. Sebenarnya mereka satu alur: pengguna datang, menghubungkan wallet, melihat saldo, membaca state kontrak, memutuskan mengirim transaksi, menandatangani persetujuan, menunggu status, lalu melihat event yang dihasilkan. Setiap langkah punya state loading dan error sendiri.
+
+<div class="target-grid">
+  <div>
+    <h4>1. Connect wallet</h4>
+    <p>Meminta izin akun ke wallet dan menampilkan status koneksi.</p>
+  </div>
+  <div>
+    <h4>2. Address</h4>
+    <p>Menampilkan alamat aktif, format pendek, dan aksi salin.</p>
+  </div>
+  <div>
+    <h4>3. Balance ETH</h4>
+    <p>Membaca saldo native token dan memperbaruinya setelah transaksi.</p>
+  </div>
+  <div>
+    <h4>4. Baca kontrak</h4>
+    <p>Memanggil fungsi view dengan ABI dan argumen bertipe.</p>
+  </div>
+  <div>
+    <h4>5. Kirim transaksi</h4>
+    <p>Menyusun calldata, meminta tanda tangan, dan membayar gas.</p>
+  </div>
+  <div>
+    <h4>6. Tanda tangan pesan</h4>
+    <p>Membuktikan kepemilikan akun tanpa mengubah state chain.</p>
+  </div>
+  <div>
+    <h4>7. Status transaksi</h4>
+    <p>Membedakan menunggu wallet, menunggu blok, berhasil, dan revert.</p>
+  </div>
+  <div>
+    <h4>8. Event</h4>
+    <p>Membaca log baru dan menampilkannya sebagai riwayat aktivitas.</p>
+  </div>
+</div>
+
+<div class="code-block">
+  <div class="code-head"><span>Alur data yang akan kamu bangun</span><button class="copy-btn" type="button" data-copy-target="code-01-flow">Salin</button></div>
+  <Snippet id="code-01-flow" lang="text" code={`pengguna klik "Hubungkan"
+    -> wagmi memanggil connector MetaMask
+    -> MetaMask menampilkan popup izin
+    -> wallet mengembalikan address dan chain
+    -> useAccount memperbarui komponen
+    -> useBalance membaca saldo lewat RPC
+    -> useReadContract membaca balanceOf(address)
+    -> pengguna isi nominal dan klik "Deposit"
+    -> useWriteContract menyusun calldata deposit()
+    -> MetaMask meminta tanda tangan dan biaya gas
+    -> transaksi masuk mempool, hash tersedia
+    -> useWaitForTransactionReceipt menunggu receipt
+    -> receipt sukses, saldo dan event diperbarui
+    -> event feed menampilkan Deposited(user, amount)`} />
+</div>
+
+<div class="lab" id="lab-stack">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 01</p>
+    <h3>Letakkan setiap pekerjaan di lapisan yang tepat.</h3>
+    <p>Pilih lapisan yang paling bertanggung jawab untuk setiap tugas. Beberapa tugas terasa seperti bisa dilakukan di dua tempat; pilih tempat yang seharusnya menjadi sumber kebenaran.</p>
+  </div>
+  <div class="lab-body">
+    <div class="stack-task" data-stack-task="route" data-answer="next">
+      <p><strong>Menentukan route /vault dan layout global</strong><small>Halaman, metadata, dan susunan komponen.</small></p>
+      <select aria-label="Lapisan untuk route dan layout"> <option value="">Pilih lapisan</option> <option value="next">Next.js</option> <option value="wagmi">Wagmi</option> <option value="viem">Viem</option> <option value="metamask">MetaMask</option> <option value="solidity">Solidity</option> <option value="query">TanStack Query</option> </select>
+    </div>
+    <div class="stack-task" data-stack-task="hook" data-answer="wagmi">
+      <p><strong>Mengubah state akun dan chain menjadi hook React</strong><small>Komponen perlu tahu kapan akun berganti tanpa memanggil RPC sendiri.</small></p>
+      <select aria-label="Lapisan untuk hook akun"> <option value="">Pilih lapisan</option> <option value="next">Next.js</option> <option value="wagmi">Wagmi</option> <option value="viem">Viem</option> <option value="metamask">MetaMask</option> <option value="solidity">Solidity</option> <option value="query">TanStack Query</option> </select>
+    </div>
+    <div class="stack-task" data-stack-task="encode" data-answer="viem">
+      <p><strong>Meng-encode calldata dan membaca receipt</strong><small>Mengubah nama fungsi dan argumen menjadi byte yang dikirim ke chain.</small></p>
+      <select aria-label="Lapisan untuk encoding dan receipt"> <option value="">Pilih lapisan</option> <option value="next">Next.js</option> <option value="wagmi">Wagmi</option> <option value="viem">Viem</option> <option value="metamask">MetaMask</option> <option value="solidity">Solidity</option> <option value="query">TanStack Query</option> </select>
+    </div>
+    <div class="stack-task" data-stack-task="key" data-answer="metamask">
+      <p><strong>Menyimpan private key dan meminta persetujuan transaksi</strong><small>Kunci tidak boleh masuk ke bundle JavaScript aplikasi.</small></p>
+      <select aria-label="Lapisan untuk kunci dan persetujuan"> <option value="">Pilih lapisan</option> <option value="next">Next.js</option> <option value="wagmi">Wagmi</option> <option value="viem">Viem</option> <option value="metamask">MetaMask</option> <option value="solidity">Solidity</option> <option value="query">TanStack Query</option> </select>
+    </div>
+    <div class="stack-task" data-stack-task="rule" data-answer="solidity">
+      <p><strong>Menolak deposit nol dan mengeluarkan event</strong><small>Aturan harus tetap berlaku walau frontend dimodifikasi.</small></p>
+      <select aria-label="Lapisan untuk aturan kontrak"> <option value="">Pilih lapisan</option> <option value="next">Next.js</option> <option value="wagmi">Wagmi</option> <option value="viem">Viem</option> <option value="metamask">MetaMask</option> <option value="solidity">Solidity</option> <option value="query">TanStack Query</option> </select>
+    </div>
+    <div class="stack-task" data-stack-task="cache" data-answer="query">
+      <p><strong>Menyimpan cache hasil baca dan mengatur refetch</strong><small>Data kontrak perlu diperbarui tanpa mengatur timer manual di setiap komponen.</small></p>
+      <select aria-label="Lapisan untuk cache query"> <option value="">Pilih lapisan</option> <option value="next">Next.js</option> <option value="wagmi">Wagmi</option> <option value="viem">Viem</option> <option value="metamask">MetaMask</option> <option value="solidity">Solidity</option> <option value="query">TanStack Query</option> </select>
+    </div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="stack-check" type="button">Periksa jawaban</button> <button class="btn btn-quiet" id="stack-reset" type="button">Ulangi</button> </div>
+    <p class="status" id="stack-status" role="status" aria-live="polite">Belum ada jawaban yang diperiksa.</p>
+    <p class="lab-note">Wagmi memakai TanStack Query di balik layar, jadi kamu tidak perlu memasang cache sendiri. Tetapi kamu tetap perlu memahami kapan data dianggap basi, terutama setelah transaksi berhasil.</p>
+  </div>
+</div>

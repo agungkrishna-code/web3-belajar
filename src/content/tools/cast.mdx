@@ -1,0 +1,134 @@
+---
+order: 19
+title: "Cast CLI"
+group: "Jaringan dan deploy"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 17<span class="chapter-type">CLI</span></p>
+  <h2>Cast adalah tanganmu setelah kontrak hidup.</h2>
+  <p class="chapter-lead">Forge men-deploy, cast berbicara dengan chain. Ia bisa membaca saldo, memanggil fungsi, mengirim transaksi, mengurai ABI, dan memeriksa storage tanpa membuka frontend.</p>
+  <ul class="goals">
+    <li>Membaca state chain lewat cast.</li>
+    <li>Mengirim transaksi dengan keystore atau akun lokal.</li>
+    <li>Mengurai calldata, event, dan ABI.</li>
+    <li>Mengetahui kapan perintah cast mengubah state nyata.</li>
+  </ul>
+</header>
+
+### Perintah baca
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-17-read">Salin</button></div>
+  <Snippet id="code-17-read" lang="bash" code={`# identitas chain
+  cast chain-id --rpc-url localhost
+  cast block-number --rpc-url localhost
+
+  # saldo dan code
+  cast balance 0xf39F...2266 --ether --rpc-url localhost
+  cast code 0xAlamatKontrak --rpc-url localhost
+
+  # panggil fungsi view
+  cast call 0xAlamatKontrak "totalDeposits()(uint256)" --rpc-url localhost
+  cast call 0xAlamatKontrak "balanceOf(address)(uint256)" 0xUser --rpc-url localhost
+
+  # storage slot mentah
+  cast storage 0xAlamatKontrak 0 --rpc-url localhost
+
+  # transaksi dan receipt
+  cast tx 0xHash --rpc-url localhost
+  cast receipt 0xHash status --rpc-url localhost`} />
+</div>
+
+Signature fungsi ditulis sebagai `"nama(tipe)(tipeReturn)"`. Untuk fungsi yang menerima struct atau array, gunakan signature tuple yang sesuai. Kalau ragu, ambil ABI dari artifact atau gunakan `cast interface` untuk menghasilkan interface dari ABI kontrak terverifikasi.
+
+### Perintah tulis
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-17-write">Salin</button></div>
+  <Snippet id="code-17-write" lang="bash" code={`# kirim ETH
+  cast send 0xPenerima --value 1ether \\
+    --account deployer --rpc-url localhost
+
+  # panggil fungsi yang mengubah state
+  cast send 0xAlamatKontrak "increment()" \\
+    --account deployer --rpc-url localhost
+
+  # deposit ke vault
+  cast send 0xAlamatKontrak "deposit()" --value 1ether \\
+    --account deployer --rpc-url localhost
+
+  # periksa status receipt (1 = sukses)
+  cast receipt 0xHash status --rpc-url localhost`} />
+</div>
+
+`cast send` benar-benar mengirim transaksi dan membayar gas. Di Anvil, akun bisa tidak terkunci sehingga kamu memakai `--unlocked`. Di testnet, gunakan `--account` dengan keystore. Jangan pernah menempelkan private key ke perintah yang akan tersimpan di history.
+
+### ABI dan encoding
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-17-abi">Salin</button></div>
+  <Snippet id="code-17-abi" lang="bash" code={`# selector fungsi
+  cast sig "transfer(address,uint256)"
+
+  # encode argumen
+  cast abi-encode "transfer(address,uint256)" 0xUser 1000000000000000000
+
+  # encode calldata lengkap
+  cast calldata "transfer(address,uint256)" 0xUser 1000000000000000000
+
+  # decode calldata
+  cast decode-calldata "transfer(address,uint256)" 0xCalldata
+
+  # interface dari ABI
+  cast interface 0xAlamatKontrak --chain sepolia --etherscan-api-key "$KEY"`} />
+</div>
+
+Encoding berguna saat memeriksa transaksi di explorer atau membangun integrasi tanpa library. Jika hasil encode berbeda dari yang kamu harapkan, periksa tipe argumen dan jumlah desimal token. Token dengan 6 desimal tidak sama dengan 18 desimal.
+
+### Keystore dan wallet
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-17-wallet">Salin</button></div>
+  <Snippet id="code-17-wallet" lang="bash" code={`cast wallet new
+  cast wallet import deployer --interactive
+  cast wallet list
+  cast wallet address --keystore ~/.foundry/keystores/deployer
+
+  # tanda tangan pesan dan verifikasi
+  cast wallet sign "halo" --keystore ~/.foundry/keystores/deployer
+  cast wallet verify --address 0xAlamat "halo" 0xSignature`} />
+</div>
+
+Jangan memakai `cast wallet new` untuk membuat akun produksi di mesin yang terhubung internet tanpa pemahaman risiko. Untuk latihan, tidak masalah. Untuk dana nyata, gunakan hardware wallet atau skema multisig yang sesuai.
+
+<div class="lab" id="lab-cast">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 12</p>
+    <h3>Terminal cast untuk vault.</h3>
+    <p>Pilih perintah dan lihat output yang disimulasikan. Setelah deposit, coba baca ulang total dan receipt.</p>
+  </div>
+  <div class="lab-body">
+    <div class="tab-list" role="group" aria-label="Perintah cast"> <button class="tab-btn" type="button" data-cast="block">cast block-number</button> <button class="tab-btn" type="button" data-cast="balance">cast balance</button> <button class="tab-btn" type="button" data-cast="call">cast call totalDeposits</button> <button class="tab-btn" type="button" data-cast="storage">cast storage 1</button> <button class="tab-btn" type="button" data-cast="send">cast send deposit</button> <button class="tab-btn" type="button" data-cast="receipt">cast receipt</button> </div>
+    <pre class="cmd-out" id="cast-out" aria-live="polite">{"$ pilih perintah di atas"}</pre>
+    <p class="status" id="cast-status" role="status" aria-live="polite">Vault simulasi: total deposit 0 ETH.</p>
+    <p class="lab-note">Output ditulis manual untuk mengajar bentuk jawaban. Angka blok, hash, dan gas bukan dari jaringan nyata. Perintah `cast send` di terminal sungguhan akan mengubah state dan membayar gas.</p>
+  </div>
+</div>
+
+<aside class="note">
+  <span class="note-label">Inti bab</span>
+  <p>Cast membaca dan menulis ke chain dari terminal. Gunakan `call` untuk view, `send` untuk transaksi, dan `receipt` untuk memeriksa hasil. Simpan key di keystore, bukan di perintah.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Setelah deploy ke Anvil, panggil `totalDeposits()`, lakukan deposit 1 ETH lewat cast, lalu panggil lagi. Bandingkan hasil dan periksa receipt.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Nilai awal 0, setelah deposit menjadi 1 ETH dalam wei. Receipt status 1 menandakan transaksi berhasil. Kalau nilai tidak berubah, periksa alamat kontrak, signature fungsi, dan apakah transaksi benar-benar masuk blok.</p>
+  </details>
+</div>

@@ -1,0 +1,99 @@
+---
+order: 16
+title: "Audit dan insiden"
+group: "Pertahanan"
+labs: 1
+---
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 14<span class="chapter-type">PERTAHANAN</span></p>
+  <h2>Audit bukan stempel. Ia percakapan yang harus disiapkan.</h2>
+  <p class="chapter-lead">Audit terbaik terjadi ketika kode sudah stabil, test sudah berjalan, dan model ancaman sudah ditulis. Auditor menemukan apa yang tidak kamu lihat, tetapi ia tidak bisa membaca niat yang tidak terdokumentasi. Setelah rilis, pekerjaan berubah dari mencegah menjadi mendeteksi dan merespons.</p>
+  <ul class="goals">
+    <li>Menyiapkan repositori, dokumentasi, dan ruang lingkup audit.</li>
+    <li>Membaca temuan dan memverifikasi perbaikan, bukan hanya menutup tiket.</li>
+    <li>Memasang monitoring untuk invariant dan hak admin.</li>
+    <li>Menjalankan runbook insiden tanpa panik.</li>
+  </ul>
+</header>
+
+### Persiapan audit
+
+<ul>
+  <li><strong>Ruang lingkup:</strong> daftar kontrak, commit hash, dan fitur yang tidak diaudit. Tanpa batas, laporan sulit ditindaklanjuti.</li>
+  <li><strong>Dokumentasi:</strong> alur dana, peran admin, oracle, asumsi, dan parameter yang bisa berubah.</li>
+  <li><strong>Test:</strong> unit, fuzz, invariant, dan fork test yang bisa dijalankan auditor. Sertakan perintahnya.</li>
+  <li><strong>Riwayat:</strong> perubahan besar dan alasan desain. Auditor perlu tahu mengapa sesuatu dibuat begitu.</li>
+  <li><strong>Kontak:</strong> satu orang yang bisa menjawab pertanyaan teknis selama audit.</li>
+</ul>
+
+### Temuan dan perbaikan
+
+Setiap temuan punya lokasi, dampak, kondisi, dan rekomendasi. Saat memperbaiki, jangan hanya menambal baris yang disebut. Cari pola yang sama di seluruh kode. Setelah perbaikan, minta auditor memverifikasi commit baru, bukan menganggap perbaikan otomatis benar.
+
+<div class="table-wrap">
+  <table>
+    <caption>Yang harus disimpan setelah audit.</caption>
+    <thead>
+      <tr><th scope="col">Artefak</th><th scope="col">Isi</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Laporan audit</td><td>Temuan, severity, dan status perbaikan.</td></tr>
+      <tr><td>Commit perbaikan</td><td>Hash yang diverifikasi auditor.</td></tr>
+      <tr><td>Risiko diterima</td><td>Temuan yang tidak diperbaiki, dengan alasan dan mitigasi.</td></tr>
+      <tr><td>Rencana monitoring</td><td>Event, ambang, dan penerima alert.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Monitoring dan invariant on-chain
+
+Pantau hal yang harus selalu benar: total aset terhadap kewajiban, perubahan owner, perubahan oracle, pause, upgrade, dan lonjakan penarikan. Alert harus sampai ke orang yang bisa bertindak, bukan hanya ke dashboard. Untuk protokol besar, pertimbangkan layanan pemantauan dan circuit breaker otomatis dengan batas yang jelas.
+
+### Runbook insiden
+
+<ol class="steps">
+  <li><strong>Hentikan kerugian.</strong> Pause atau cabut izin jika mekanismenya ada dan aman.</li>
+  <li><strong>Simpan bukti.</strong> Hash transaksi, alamat penyerang, state sebelum dan sesudah, serta log.</li>
+  <li><strong>Pastikan kunci aman.</strong> Rotasi kunci yang mungkin bocor, pisahkan perangkat, dan periksa akses.</li>
+  <li><strong>Berkomunikasi.</strong> Satu kanal resmi, pernyataan yang memisahkan fakta dan dugaan.</li>
+  <li><strong>Pulihkan dengan hati-hati.</strong> Patch, test, audit singkat, lalu rilis bertahap.</li>
+  <li><strong>Tulis postmortem.</strong> Penyebab, timeline, kerugian, dan perubahan sistem.</li>
+</ol>
+
+<div class="lab" id="lab-insiden">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 12</p>
+    <h3>Pilih tindakan pertama saat dana keluar.</h3>
+    <p>Alert berbunyi: 400 ETH keluar dari vault dalam tiga menit. Tentukan apakah setiap tindakan dilakukan sekarang, setelah keadaan aman, atau jangan pernah.</p>
+  </div>
+  <div class="lab-body">
+    <div class="stack-task" data-incident="pause" data-answer="now">
+      <p><strong>Pause kontrak jika guardian masih memegang kunci</strong><small>Menghentikan aliran dana keluar, dengan risiko membekukan pengguna.</small></p>
+      <select aria-label="Waktu untuk pause"> <option value="">Pilih waktu</option> <option value="now">Sekarang</option> <option value="later">Setelah keadaan aman</option> <option value="never">Jangan pernah</option> </select>
+    </div>
+    <div class="stack-task" data-incident="evidence" data-answer="now">
+      <p><strong>Simpan hash transaksi dan snapshot state</strong><small>Bukti bisa hilang jika node atau dashboard direset.</small></p>
+      <select aria-label="Waktu untuk menyimpan bukti"> <option value="">Pilih waktu</option> <option value="now">Sekarang</option> <option value="later">Setelah keadaan aman</option> <option value="never">Jangan pernah</option> </select>
+    </div>
+    <div class="stack-task" data-incident="blame" data-answer="later">
+      <p><strong>Publikasikan penyebab pasti sebelum investigasi</strong><small>Dugaan awal sering salah dan bisa memicu kepanikan.</small></p>
+      <select aria-label="Waktu untuk publikasi penyebab"> <option value="">Pilih waktu</option> <option value="now">Sekarang</option> <option value="later">Setelah keadaan aman</option> <option value="never">Jangan pernah</option> </select>
+    </div>
+    <div class="stack-task" data-incident="patch" data-answer="later">
+      <p><strong>Deploy patch langsung ke mainnet tanpa test</strong><small>Perbaikan terburu-buru bisa menambah kerugian.</small></p>
+      <select aria-label="Waktu untuk deploy patch"> <option value="">Pilih waktu</option> <option value="now">Sekarang</option> <option value="later">Setelah keadaan aman</option> <option value="never">Jangan pernah</option> </select>
+    </div>
+    <div class="stack-task" data-incident="rotate" data-answer="now">
+      <p><strong>Rotasi kunci admin yang mungkin bocor</strong><small>Jika penyebabnya kunci, penyerang masih punya akses.</small></p>
+      <select aria-label="Waktu untuk rotasi kunci"> <option value="">Pilih waktu</option> <option value="now">Sekarang</option> <option value="later">Setelah keadaan aman</option> <option value="never">Jangan pernah</option> </select>
+    </div>
+    <div class="stack-task" data-incident="postmortem" data-answer="later">
+      <p><strong>Tulis postmortem dan perbarui model ancaman</strong><small>Pelajaran harus masuk ke sistem, bukan hanya ke ingatan.</small></p>
+      <select aria-label="Waktu untuk postmortem"> <option value="">Pilih waktu</option> <option value="now">Sekarang</option> <option value="later">Setelah keadaan aman</option> <option value="never">Jangan pernah</option> </select>
+    </div>
+    <div class="lab-actions"> <button class="btn btn-primary" id="insiden-check" type="button">Periksa runbook</button> <button class="btn btn-quiet" id="insiden-reset" type="button">Ulangi</button> </div>
+    <p class="status" id="insiden-status" role="status" aria-live="polite">Belum ada tindakan.</p>
+    <p class="lab-note">Tidak semua tindakan darurat dilakukan sekarang. Yang harus segera adalah menghentikan kerugian, menyimpan bukti, dan mengamankan kunci. Penyebab pasti dan patch menunggu informasi yang cukup.</p>
+  </div>
+</div>

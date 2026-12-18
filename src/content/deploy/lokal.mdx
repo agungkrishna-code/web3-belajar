@@ -1,0 +1,93 @@
+---
+order: 3
+title: "Dari lokal ke testnet"
+group: "Persiapan jaringan"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 01<span class="chapter-type">FONDASI</span></p>
+  <h2>Anvil mengajarkan alurnya. Testnet mengajarkan kenyataannya.</h2>
+  <p class="chapter-lead">Di Anvil, blok dibuat saat kamu memintanya, saldo bisa kamu isi sendiri, dan tidak ada orang lain yang memakai chain. Di Sepolia, blok datang setiap sekitar 12 detik, transaksi bersaing di mempool, dan alamat kontrakmu bisa dibuka siapa pun. Perbedaan ini bukan detail. Ia mengubah cara kamu menguji dan cara kamu menunggu.</p>
+  <ul class="goals">
+    <li>Membedakan node lokal, testnet publik, dan mainnet.</li>
+    <li>Menjelaskan apa yang sebenarnya dikirim saat kontrak di-deploy.</li>
+    <li>Memisahkan deploy, verifikasi, dan hosting frontend.</li>
+    <li>Mengenali kebiasaan lokal yang tidak boleh dibawa ke testnet.</li>
+  </ul>
+</header>
+
+### Tiga lingkungan, tiga janji
+
+<div class="table-wrap">
+  <table>
+    <caption>Perbandingan lingkungan yang akan kamu pakai.</caption>
+    <thead>
+      <tr><th scope="col">Lingkungan</th><th scope="col">Yang dijanjikan</th><th scope="col">Yang tidak dijanjikan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Anvil</td><td>Iterasi cepat, akun berisi saldo, reset state, dan kontrol penuh.</td><td>Latensi jaringan, perilaku mempool, dan kondisi publik.</td></tr>
+      <tr><td>Sepolia</td><td>Lingkungan mirip produksi, explorer publik, dan alamat yang bisa dibagikan.</td><td>Dana nyata, permanen selamanya, atau bebas dari reset.</td></tr>
+      <tr><td>Mainnet</td><td>Dana dan pengguna nyata, serta konsekuensi penuh.</td><td>Kesempatan kedua. Kesalahan bisa menghabiskan uang.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Anvil tetap berguna setelah kamu punya Sepolia. Ia tempat tercepat untuk menguji perubahan kontrak dan skrip. Sepolia dipakai untuk membuktikan bahwa kontrak, RPC, verifikasi, dan frontend bekerja bersama di jaringan yang bukan milikmu.
+
+### Apa yang benar-benar dikirim saat deploy
+
+Deploy bukan mengunggah folder proyek. Kamu mengirim satu transaksi khusus dengan `to` kosong dan `data` berisi <strong>init code</strong>, yaitu bytecode kontrak ditambah argumen constructor yang sudah di-encode. Saat transaksi dieksekusi, EVM menjalankan init code, menyimpan runtime code di alamat baru, lalu menjalankan constructor sekali.
+
+<div class="code-block">
+  <div class="code-head"><span>Bentuk transaksi deploy</span><button class="copy-btn" type="button" data-copy-target="code-01-tx">Salin</button></div>
+  <Snippet id="code-01-tx" lang="text" code={`{
+    "from": "0xAlamatWalletDev",
+    "to": null,
+    "data": "0x6080604052...  (init code + constructor args)",
+    "value": "0",
+    "gas": "perkiraan dari node",
+    "nonce": "urutan transaksi wallet",
+    "maxFeePerGas": "...",
+    "maxPriorityFeePerGas": "...",
+    "chainId": 11155111
+  }`} />
+</div>
+
+Alamat kontrak hasil `CREATE` dihitung dari alamat pengirim dan nonce-nya. Artinya alamat yang sama bisa muncul di chain berbeda jika kamu memakai pengirim dan nonce yang sama, tetapi state dan dananya terpisah. Di Sepolia, alamat itu bisa dibuka di explorer, dipanggil orang lain, dan tetap ada selama jaringan berjalan.
+
+<div class="note">
+  <span class="note-label">Constructor hanya sekali</span>
+  <p>Constructor berjalan saat deploy, bukan setiap kali fungsi dipanggil. Nilai yang disimpan ke storage saat constructor akan menjadi state awal. `immutable` disematkan ke bytecode, sedangkan `constant` diganti saat kompilasi.</p>
+</div>
+
+Karena itu, parameter constructor adalah bagian dari identitas kontrak. Kalau kamu mengirim alamat owner yang salah, kontrak tetap ter-deploy dan tetap berfungsi, hanya pemiliknya salah. Tidak ada tombol undo. Kamu harus men-deploy ulang, atau memakai fungsi pemulihan yang memang kamu rancang.
+
+### Empat hal yang sering dianggap satu
+
+<ul>
+  <li><strong>Deploy</strong> membuat kontrak ada di chain. Buktinya alamat dan receipt.</li>
+  <li><strong>Verifikasi</strong> mengunggah source dan pengaturan kompilasi ke verifier supaya explorer bisa mencocokkan bytecode. Buktinya tab Contract menampilkan source.</li>
+  <li><strong>Hosting frontend</strong> menayangkan HTML, JavaScript, dan aset. Buktinya URL yang bisa dibuka.</li>
+  <li><strong>Publikasi source di repositori</strong> membagikan kode dan riwayat perubahan. Buktinya commit dan tag.</li>
+</ul>
+
+Kamu bisa punya kontrak ter-deploy tanpa verifikasi, verifikasi tanpa frontend, atau frontend yang menunjuk alamat lama. Rilis yang bisa diperiksa membutuhkan keempatnya konsisten. Inilah alasan tahap ini punya checklist rilis sendiri.
+
+<div class="pipeline" role="group" aria-label="Alur rilis testnet">
+  <div class="pipe-step is-ok"><span class="pipe-dot">01</span><span><strong>Uji lokal</strong><small>forge test, fuzz, invariant, dan Anvil</small></span><span class="pipe-state">wajib</span></div>
+  <div class="pipe-step is-ok"><span class="pipe-dot">02</span><span><strong>Deploy Sepolia</strong><small>dry run, broadcast, receipt sukses</small></span><span class="pipe-state">bukti</span></div>
+  <div class="pipe-step is-ok"><span class="pipe-dot">03</span><span><strong>Verifikasi</strong><small>source, compiler, constructor args</small></span><span class="pipe-state">bukti</span></div>
+  <div class="pipe-step is-ok"><span class="pipe-dot">04</span><span><strong>Hubungkan frontend</strong><small>chain, RPC, alamat, ABI</small></span><span class="pipe-state">bukti</span></div>
+  <div class="pipe-step is-active"><span class="pipe-dot">05</span><span><strong>Smoke test publik</strong><small>baca, tulis, event, error state</small></span><span class="pipe-state">rilis</span></div>
+</div>
+
+### Kebiasaan lokal yang harus berhenti di Anvil
+
+Private key Anvil bersifat publik dan sering ditempel di tutorial. Jangan pernah memakai akun Anvil di Sepolia atau mainnet. Jangan memakai `--unlocked` pada node publik. Jangan menganggap saldo yang kamu isi sendiri sebagai saldo nyata. Jangan menganggap transaksi yang langsung masuk blok sebagai perilaku normal.
+
+<div class="warn">
+  <span class="note-label">Jangan bawa kunci Anvil</span>
+  <p>Kunci akun Anvil adalah contoh, bukan rahasia. Siapa pun yang membacanya bisa memakai akun itu. Di testnet kerugiannya terbatas pada test ETH, tetapi kebiasaan menempelkan kunci di file proyek adalah awal dari kebocoran di mainnet.</p>
+</div>

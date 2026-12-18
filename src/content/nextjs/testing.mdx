@@ -1,0 +1,87 @@
+---
+order: 17
+title: "Testing dan testnet"
+group: "Produksi"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 15<span class="chapter-type">PRODUKSI</span></p>
+  <h2>Uji di chain yang bisa di-reset sebelum memakai chain yang tidak bisa.</h2>
+  <p class="chapter-lead">Anvil memberi chain lokal dengan akun berisi ETH, blok instan, dan state yang bisa dihapus. Sepolia memberi lingkungan yang lebih mirip produksi dengan faucet. Mulai dari Anvil, lalu pindah ke Sepolia setelah alur utama stabil.</p>
+  <ul class="goals">
+    <li>Menjalankan Anvil dan menghubungkan MetaMask ke chain lokal.</li>
+    <li>Men-deploy MiniVault dan mengisi alamat kontrak di env.</li>
+    <li>Mendapatkan ETH Sepolia dari faucet dan menguji alur utama.</li>
+    <li>Membedakan bug frontend, bug kontrak, dan masalah RPC.</li>
+  </ul>
+</header>
+
+### Anvil: chain lokal dengan akun uji
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-15-anvil">Salin</button></div>
+  <Snippet id="code-15-anvil" lang="bash" code={`anvil
+  # RPC: http://127.0.0.1:8545
+  # Chain id: 31337
+  # Akun 0: 0xf39F...2266
+  # Private key akun 0 (publik, hanya untuk latihan):
+  # 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80`} />
+</div>
+
+Impor private key akun 0 ke MetaMask, lalu tambahkan network dengan RPC `http://127.0.0.1:8545` dan chain id `31337`. Jangan memakai akun ini di mainnet. Private key Anvil adalah konstanta publik; siapa pun yang tahu alamatnya bisa menguras dana jika kamu mengirim aset nyata ke sana.
+
+Deploy kontrak dari proyek Foundry Stage 4:
+
+<div class="code-block">
+  <div class="code-head"><span>Deploy ke Anvil</span><button class="copy-btn" type="button" data-copy-target="code-15-deploy">Salin</button></div>
+  <Snippet id="code-15-deploy" lang="bash" code={`forge create src/MiniVault.sol:MiniVault \\
+    --rpc-url http://127.0.0.1:8545 \\
+    --private-key 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
+
+  # salin Deployed to: 0x...
+  # lalu di .env.local
+  NEXT_PUBLIC_VAULT_ADDRESS=0x...
+  NEXT_PUBLIC_CHAIN_ID=31337`} />
+</div>
+
+### Sepolia: testnet dengan faucet
+
+Sepolia adalah testnet Ethereum. Chain id-nya 11155111. ETH di sana tidak bernilai nyata, tetapi tetap jangan memakai private key yang menyimpan aset. Ambil ETH dari faucet resmi atau penyedia yang kamu percaya, lalu deploy kontrak yang sama. Periksa alamat kontrak di explorer sebelum menempelkannya ke env.
+
+<div class="code-block">
+  <div class="code-head"><span>Deploy ke Sepolia</span><button class="copy-btn" type="button" data-copy-target="code-15-sepolia">Salin</button></div>
+  <Snippet id="code-15-sepolia" lang="bash" code={`# gunakan keystore, bukan private key di shell history
+  cast wallet import deployer --interactive
+
+  forge create src/MiniVault.sol:MiniVault \\
+    --rpc-url $SEPOLIA_RPC \\
+    --account deployer \\
+    --broadcast
+
+  # verifikasi source
+  forge verify-contract 0xALAMAT src/MiniVault.sol:MiniVault \\
+    --chain sepolia \\
+    --etherscan-api-key $ETHERSCAN_API_KEY`} />
+</div>
+
+### Apa yang diuji manual
+
+<ol>
+  <li>Connect wallet di browser tanpa extension, dengan extension tapi terkunci, dan setelah unlock.</li>
+  <li>Tolak popup connect, lalu coba lagi.</li>
+  <li>Ganti akun di wallet dan pastikan saldo serta vault mengikuti.</li>
+  <li>Pindah ke chain yang salah, lalu gunakan tombol switch.</li>
+  <li>Deposit nominal valid, nol, dan lebih besar dari saldo.</li>
+  <li>Tolak transaksi di wallet dan pastikan tidak ada hash yang dibuat.</li>
+  <li>Tunggu konfirmasi dan pastikan saldo, total deposit, dan event berubah.</li>
+  <li>Tanda tangani pesan, ubah pesan, lalu verifikasi harus gagal.</li>
+  <li>Refresh halaman dan pastikan state tidak berisi data akun lama.</li>
+  <li>Matikan Anvil di tengah alur dan lihat pesan error RPC.</li>
+</ol>
+
+<aside class="note">
+  <span class="note-label">Testing otomatis</span>
+  <p>Unit test untuk format dan validasi tidak membutuhkan wallet. Untuk end-to-end, alat seperti Playwright bisa memakai wallet mock atau lingkungan khusus. Jangan mengandalkan test yang menekan tombol connect di MetaMask asli di CI; itu rapuh dan menyimpan rahasia. Uji logika kontrak di Foundry, uji UI dengan state mock, dan uji jalur wallet secara manual di testnet.</p>
+</aside>

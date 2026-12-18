@@ -1,0 +1,222 @@
+[
+  {
+    "q": "Binary Foundry mana yang menjalankan unit test, fuzz test, dan invariant test?",
+    "options": [
+      "cast",
+      "anvil",
+      "forge",
+      "chisel"
+    ],
+    "answer": 2,
+    "explain": "forge menjalankan build, test, fuzz, invariant, dan script. cast berinteraksi dengan chain, anvil menyediakan node lokal."
+  },
+  {
+    "q": "Berapa jumlah fuzz run default di Foundry untuk test yang menerima parameter?",
+    "options": [
+      "16",
+      "256",
+      "1.000",
+      "10.000"
+    ],
+    "answer": 1,
+    "explain": "Default-nya 256 run. Angka ini bisa diubah di foundry.toml atau dengan flag --fuzz-runs."
+  },
+  {
+    "q": "Apa fungsi bound(x, min, max) pada fuzz test?",
+    "options": [
+      "Membuang input di luar rentang",
+      "Memetakan input ke rentang tanpa membuang run",
+      "Menghentikan fuzzer setelah satu kegagalan",
+      "Mengubah tipe uint256 menjadi uint8"
+    ],
+    "answer": 1,
+    "explain": "bound memetakan nilai ke rentang sehingga input selalu valid. vm.assume membuang input, yang bisa meningkatkan reject."
+  },
+  {
+    "q": "Apa yang terjadi saat vm.assume(kondisi) bernilai false?",
+    "options": [
+      "Test langsung gagal",
+      "Input tersebut dibuang dan fuzzer mencari input lain",
+      "Kontrak di-deploy ulang",
+      "Foundry mengganti seed"
+    ],
+    "answer": 1,
+    "explain": "assume membuang input yang tidak memenuhi kondisi. Terlalu banyak assume membuat fuzzer sulit menemukan input valid."
+  },
+  {
+    "q": "Di invariant test, mengapa handler perlu didaftarkan dengan targetContract(address(handler))?",
+    "options": [
+      "Agar handler otomatis di-deploy ke mainnet",
+      "Agar fuzzer memanggil fungsi handler, bukan kontrak target secara langsung",
+      "Agar gas test dihitung dua kali",
+      "Agar invariant berhenti setelah satu panggilan"
+    ],
+    "answer": 1,
+    "explain": "targetContract menentukan kontrak yang fungsinya dipanggil fuzzer. Handler membatasi input dan mencatat ghost variable."
+  },
+  {
+    "q": "Apa peran ghost variable di handler?",
+    "options": [
+      "Menyimpan private key",
+      "Mencatat state yang tidak disimpan on-chain untuk dibandingkan dengan state kontrak",
+      "Menghapus storage kontrak",
+      "Mengganti nama fungsi di trace"
+    ],
+    "answer": 1,
+    "explain": "Ghost variable mencatat akumulasi seperti total deposit atau total withdraw, lalu invariant membandingkannya dengan state kontrak."
+  },
+  {
+    "q": "Berapa chain id default Anvil?",
+    "options": [
+      "1",
+      "11155111",
+      "31337",
+      "1337"
+    ],
+    "answer": 2,
+    "explain": "Anvil default memakai chain id 31337 dan port 8545, dengan 10 akun berisi 10.000 ETH."
+  },
+  {
+    "q": "Perintah cast mana yang membaca fungsi view tanpa mengirim transaksi?",
+    "options": [
+      "cast send",
+      "cast call",
+      "cast publish",
+      "cast mktx"
+    ],
+    "answer": 1,
+    "explain": "cast call menjalankan panggilan terhadap state tanpa mengirim transaksi. cast send benar-benar mengirim dan membayar gas."
+  },
+  {
+    "q": "Apa yang dilakukan cast send?",
+    "options": [
+      "Hanya mensimulasikan panggilan",
+      "Mengirim transaksi dan mengubah state jika berhasil",
+      "Mengompilasi kontrak",
+      "Membuat node lokal"
+    ],
+    "answer": 1,
+    "explain": "cast send menandatangani dan mengirim transaksi. Di jaringan nyata, ia membayar gas dan bisa mengubah state."
+  },
+  {
+    "q": "Bagaimana menjalankan forge script dalam mode simulasi?",
+    "options": [
+      "Tambahkan --broadcast",
+      "Hilangkan --broadcast",
+      "Tambahkan --resume",
+      "Tambahkan --verify"
+    ],
+    "answer": 1,
+    "explain": "Tanpa --broadcast, Foundry mensimulasikan script terhadap state RPC dan tidak mengirim transaksi."
+  },
+  {
+    "q": "Apa fungsi flag --resume pada forge script?",
+    "options": [
+      "Mengulang deploy dari langkah pertama",
+      "Melanjutkan broadcast dari langkah yang belum selesai",
+      "Menghapus folder broadcast",
+      "Mengganti RPC endpoint"
+    ],
+    "answer": 1,
+    "explain": "Resume melanjutkan transaksi yang belum selesai tanpa mengulang langkah yang sudah berhasil."
+  },
+  {
+    "q": "Cara paling aman menyimpan private key untuk deploy dari terminal adalah ...",
+    "options": [
+      "Menulisnya di foundry.toml",
+      "Menempelkannya di perintah --private-key",
+      "Mengimpor ke keystore dan memakai --account",
+      "Menyimpannya di file README"
+    ],
+    "answer": 2,
+    "explain": "Keystore terenkripsi dan tidak muncul di shell history. Untuk mainnet, hardware wallet atau multisig lebih baik."
+  },
+  {
+    "q": "Verifikasi kontrak gagal karena bytecode tidak cocok. Apa yang paling mungkin berbeda?",
+    "options": [
+      "Alamat wallet",
+      "Versi compiler, optimizer, atau via_ir",
+      "Jumlah akun Anvil",
+      "Nama file test"
+    ],
+    "answer": 1,
+    "explain": "Verifier mereproduksi bytecode dari source dan pengaturan compiler. Perbedaan versi, optimizer, atau via_ir menghasilkan bytecode berbeda."
+  },
+  {
+    "q": "Kapan vm.expectRevert harus dipasang?",
+    "options": [
+      "Sebelum panggilan yang diharapkan revert",
+      "Setelah panggilan berhasil",
+      "Di setUp saja",
+      "Setelah test selesai"
+    ],
+    "answer": 0,
+    "explain": "expectRevert menunggu panggilan berikutnya. Pasang tepat sebelum panggilan yang harus gagal."
+  },
+  {
+    "q": "Empat argumen boolean pada vm.expectEmit menentukan ...",
+    "options": [
+      "Jumlah event yang diharapkan",
+      "Topik dan data mana yang harus dicocokkan",
+      "Gas maksimum event",
+      "Alamat pengirim event"
+    ],
+    "answer": 1,
+    "explain": "Boolean menunjukkan apakah topik 1, topik 2, topik 3, dan data diperiksa. Alamat emitter bisa ditambahkan sebagai argumen terpisah."
+  },
+  {
+    "q": "Coverage 100% berarti ...",
+    "options": [
+      "Kontrak bebas bug",
+      "Semua baris dieksekusi, tetapi assertion bisa saja tidak memeriksa apa pun",
+      "Semua cabang pasti benar",
+      "Kontrak sudah diaudit"
+    ],
+    "answer": 1,
+    "explain": "Coverage mengukur eksekusi, bukan kebenaran. Test tanpa assertion bisa mencapai coverage tinggi."
+  },
+  {
+    "q": "Mengapa fork test sebaiknya memakai --fork-block-number?",
+    "options": [
+      "Agar gas lebih murah",
+      "Agar state dan hasil test bisa direproduksi",
+      "Agar tidak perlu RPC",
+      "Agar kontrak otomatis terverifikasi"
+    ],
+    "answer": 1,
+    "explain": "Tanpa pin blok, state berubah setiap hari. Pin blok membuat test konsisten selama RPC menyediakan arsip blok tersebut."
+  },
+  {
+    "q": "Di OpenZeppelin 5.x, bagaimana constructor Ownable ditulis?",
+    "options": [
+      "Ownable()",
+      "Ownable(msg.sender)",
+      "Ownable(initialOwner)",
+      "Ownable(address(0))"
+    ],
+    "answer": 2,
+    "explain": "Ownable 5.x membutuhkan alamat awal, misalnya Ownable(awal) atau Ownable(msg.sender) bila deployer adalah owner."
+  },
+  {
+    "q": "Pada verbosity mana console.log di test mulai terlihat?",
+    "options": [
+      "-v",
+      "-vv",
+      "-vvv",
+      "-vvvv"
+    ],
+    "answer": 1,
+    "explain": "Log muncul pada -vv. -vvv menambahkan trace untuk test yang gagal, -vvvv untuk semua test."
+  },
+  {
+    "q": "Invariant test gagal dan menampilkan urutan panggilan. Langkah paling tepat berikutnya?",
+    "options": [
+      "Menaikkan runs sampai lulus",
+      "Menghapus invariant",
+      "Mengubah urutan menjadi unit test regresi, lalu memperbaiki penyebab",
+      "Mengganti seed"
+    ],
+    "answer": 2,
+    "explain": "Urutan panggilan adalah bukti. Ubah menjadi test regresi yang kecil, perbaiki penyebabnya, lalu jalankan invariant lagi."
+  }
+]

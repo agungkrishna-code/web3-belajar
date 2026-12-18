@@ -1,0 +1,103 @@
+---
+order: 11
+title: "Hardhat dan jalur lain"
+group: "Deploy"
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 09<span class="chapter-type">PRAKTIK</span></p>
+  <h2>Tool lain, bukti yang sama.</h2>
+  <p class="chapter-lead">Foundry bukan satu-satunya jalan. Hardhat 3 menawarkan Ignition untuk deploy deklaratif, keystore terenkripsi, dan verifikasi otomatis. Yang penting bukan nama tool, tetapi apakah kamu bisa mengulang deploy, mencatat alamat, dan memverifikasi source.</p>
+  <ul class="goals">
+    <li>Mengenali bentuk proyek Hardhat 3 dan Ignition.</li>
+    <li>Menyimpan RPC URL dan private key di keystore Hardhat.</li>
+    <li>Men-deploy ke Sepolia dan menemukan artefak deployment.</li>
+    <li>Memilih tool berdasarkan kebutuhan, bukan tren.</li>
+  </ul>
+</header>
+
+### Hardhat 3 dan Ignition
+
+Hardhat 3 memakai Node.js 22.13 atau lebih baru dan menyediakan template dengan Viem atau Ethers. Ignition adalah sistem deploy deklaratif: kamu mendefinisikan kontrak dan panggilan dalam module, lalu Ignition menyusun urutan transaksi, menangani nonce, dan menyimpan hasil deploy.
+
+<div class="code-block">
+  <div class="code-head"><span>Memulai proyek Hardhat 3</span><button class="copy-btn" type="button" data-copy-target="code-09-init">Salin</button></div>
+  <Snippet id="code-09-init" lang="bash" code={`npx hardhat --init
+  # pilih template Viem atau Ethers
+  # Hardhat 3 membutuhkan Node.js 22.13+
+
+  npx hardhat test
+  npx hardhat ignition deploy ignition/modules/MiniVault.ts`} />
+</div>
+
+### Konfigurasi jaringan Sepolia
+
+Hardhat 3 memakai `configVariable` untuk membaca secret dari keystore. Bentuk config-nya berbeda dari Hardhat 2. Jangan menyalin config lama tanpa memeriksa dokumentasi versi yang kamu pasang.
+
+<div class="code-block">
+  <div class="code-head"><span>hardhat.config.ts (bagian jaringan)</span><button class="copy-btn" type="button" data-copy-target="code-09-config">Salin</button></div>
+  <Snippet id="code-09-config" lang="ts" code={`import { defineConfig, configVariable } from "hardhat/config";
+  import hardhatToolboxViem from "@nomicfoundation/hardhat-toolbox-viem";
+
+  export default defineConfig({
+    plugins: [hardhatToolboxViem],
+    solidity: "0.8.24",
+    networks: {
+      sepolia: {
+        type: "http",
+        chainType: "l1",
+        url: configVariable("SEPOLIA_RPC_URL"),
+        accounts: [configVariable("SEPOLIA_PRIVATE_KEY")]
+      }
+    }
+  });`} />
+</div>
+
+<div class="code-block">
+  <div class="code-head"><span>Menyimpan secret di keystore Hardhat</span><button class="copy-btn" type="button" data-copy-target="code-09-keystore">Salin</button></div>
+  <Snippet id="code-09-keystore" lang="bash" code={`npx hardhat keystore set SEPOLIA_RPC_URL
+  npx hardhat keystore set SEPOLIA_PRIVATE_KEY
+
+  # deploy ke Sepolia
+  npx hardhat ignition deploy ignition/modules/MiniVault.ts --network sepolia`} />
+</div>
+
+Ignition menyimpan hasil di `ignition/deployments/chain-11155111`. Commit folder deployment jika kamu ingin riwayat yang bisa direproduksi, tetapi periksa dulu apakah ada data sensitif. Private key tetap di keystore, bukan di folder itu.
+
+### Ignition module
+
+<div class="code-block">
+  <div class="code-head"><span>ignition/modules/MiniVault.ts</span><button class="copy-btn" type="button" data-copy-target="code-09-module">Salin</button></div>
+  <Snippet id="code-09-module" lang="ts" code={`import { buildModule } from "@nomicfoundation/hardhat-ignition/modules";
+
+  export default buildModule("MiniVaultModule", (m) => {
+    const vault = m.contract("MiniVault");
+    return { vault };
+  });`} />
+</div>
+
+Module tidak mengirim transaksi saat ditulis. Ia mendeklarasikan rencana. Ignition menganalisis ketergantungan, mengirim transaksi yang independen, dan bisa melanjutkan deployment yang terputus. Untuk kontrak tunggal, Foundry script lebih pendek. Untuk sistem banyak kontrak, Ignition berguna.
+
+### Kapan memilih apa
+
+<div class="table-wrap">
+  <table>
+    <caption>Pilihan tool dan alasan praktisnya.</caption>
+    <thead>
+      <tr><th scope="col">Kebutuhan</th><th scope="col">Tool yang cocok</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Test Solidity cepat, fuzz, invariant, script deploy</td><td>Foundry</td></tr>
+      <tr><td>Ekosistem JavaScript, plugin, dan tim yang sudah memakai Hardhat</td><td>Hardhat 3</td></tr>
+      <tr><td>Kontrak kecil, belajar, atau deploy sekali tanpa terminal</td><td>Remix</td></tr>
+      <tr><td>Frontend dan kontrak dalam satu repositori TypeScript</td><td>Hardhat atau Foundry plus Viem</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="note">
+  <span class="note-label">Jangan menilai dari popularitas</span>
+  <p>Tool yang populer belum tentu cocok dengan timmu. Yang menentukan adalah kemampuan mengulang deploy, menyimpan konfigurasi, menjalankan test, dan menghasilkan bukti verifikasi. Ketiga tool di atas bisa melakukannya.</p>
+</div>

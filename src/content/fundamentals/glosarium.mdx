@@ -1,0 +1,265 @@
+---
+order: 21
+title: "Glosarium dan cheatsheet"
+group: "Ujian dan rujukan"
+tracked: false
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Rujukan</p>
+  <h2>Glosarium dan cheatsheet.</h2>
+  <p class="chapter-lead">Tempat kembali saat ada istilah yang lupa. Ringkas, bukan pengganti bab.</p>
+</header>
+
+<h3>Glosarium</h3>
+
+<dl class="glossary">
+  <div>
+    <dt>AbortController</dt>
+    <dd>Object yang memberi sinyal pembatalan ke fetch atau operasi async lain. Pembatalan biasanya muncul sebagai `AbortError`.</dd>
+  </div>
+  <div>
+    <dt>async/await</dt>
+    <dd>Sintaks untuk menulis kode berbasis promise tanpa rantai `then`. Fungsi async selalu mengembalikan promise.</dd>
+  </div>
+  <div>
+    <dt>BigInt</dt>
+    <dd>Primitive integer dengan presisi arbitrer. Ditulis dengan akhiran `n`, misalnya `10n`. Tidak bisa dicampur dengan Number dalam aritmetika.</dd>
+  </div>
+  <div>
+    <dt>Call stack</dt>
+    <dd>Tumpukan fungsi yang sedang dieksekusi. JavaScript menjalankan satu frame pada satu waktu.</dd>
+  </div>
+  <div>
+    <dt>Closure</dt>
+    <dd>Fungsi yang mengakses variabel dari lingkup luar setelah lingkup itu selesai. Dipakai untuk state privat dan callback.</dd>
+  </div>
+  <div>
+    <dt>CORS</dt>
+    <dd>Aturan browser yang membatasi request lintas origin. Server harus mengirim header izin yang sesuai.</dd>
+  </div>
+  <div>
+    <dt>Discriminated union</dt>
+    <dd>Union beberapa bentuk object dengan properti penanda literal, misalnya `kind` atau `status`.</dd>
+  </div>
+  <div>
+    <dt>ESM</dt>
+    <dd>ECMAScript Module, standar `import` dan `export` yang dipakai browser, Node, dan Next.js.</dd>
+  </div>
+  <div>
+    <dt>Event loop</dt>
+    <dd>Mekanisme yang mengambil callback dari antrean dan memasukkannya ke call stack saat stack kosong.</dd>
+  </div>
+  <div>
+    <dt>fetch</dt>
+    <dd>API HTTP berbasis promise. Hanya reject saat gagal jaringan atau pembatalan, bukan saat status 4xx atau 5xx.</dd>
+  </div>
+  <div>
+    <dt>Floating point</dt>
+    <dd>Representasi angka pecahan dengan mantissa dan eksponen. Tidak semua desimal bisa disimpan tepat.</dd>
+  </div>
+  <div>
+    <dt>Generic</dt>
+    <dd>Parameter tipe yang membuat fungsi atau tipe bisa dipakai untuk banyak tipe tanpa kehilangan informasi.</dd>
+  </div>
+  <div>
+    <dt>Git</dt>
+    <dd>Sistem version control terdistribusi yang mencatat snapshot file sebagai commit.</dd>
+  </div>
+  <div>
+    <dt>GitHub</dt>
+    <dd>Hosting repository Git dengan pull request, issue, review, Actions, dan fitur kolaborasi lain.</dd>
+  </div>
+  <div>
+    <dt>Heap</dt>
+    <dd>Area memori tempat object dan nilai dinamis disimpan.</dd>
+  </div>
+  <div>
+    <dt>HTTP status</dt>
+    <dd>Kode tiga digit yang merangkum hasil request. 2xx sukses, 4xx kesalahan pemanggil, 5xx kesalahan server.</dd>
+  </div>
+  <div>
+    <dt>Index (Git)</dt>
+    <dd>Staging area. Isi index yang menjadi bahan commit berikutnya.</dd>
+  </div>
+  <div>
+    <dt>Instanceof</dt>
+    <dd>Operator untuk memeriksa apakah object dibuat oleh constructor tertentu. Tidak bekerja untuk primitive.</dd>
+  </div>
+  <div>
+    <dt>Interface</dt>
+    <dd>Cara mendeskripsikan bentuk object di TypeScript. Bisa di-extends dan digabung deklarasi.</dd>
+  </div>
+  <div>
+    <dt>JSON</dt>
+    <dd>Format pertukaran data berbasis teks. Hanya mendukung object, array, string, number, boolean, dan null.</dd>
+  </div>
+  <div>
+    <dt>JSON.parse</dt>
+    <dd>Mengubah string JSON menjadi nilai JavaScript. Melempar SyntaxError bila input tidak valid.</dd>
+  </div>
+  <div>
+    <dt>JSON.stringify</dt>
+    <dd>Mengubah nilai JavaScript menjadi string JSON. BigInt melempar TypeError.</dd>
+  </div>
+  <div>
+    <dt>Literal type</dt>
+    <dd>Tipe yang hanya mengizinkan nilai spesifik, misalnya `"native"` atau `11155111`.</dd>
+  </div>
+  <div>
+    <dt>Microtask</dt>
+    <dd>Antrean berprioritas tinggi untuk callback promise dan `queueMicrotask`. Dikuras sebelum macrotask.</dd>
+  </div>
+  <div>
+    <dt>Module</dt>
+    <dd>File yang punya lingkup sendiri dan mengekspor nilai lewat `export`.</dd>
+  </div>
+  <div>
+    <dt>Narrowing</dt>
+    <dd>Proses TypeScript mempersempit tipe union berdasarkan pemeriksaan runtime.</dd>
+  </div>
+  <div>
+    <dt>Node.js</dt>
+    <dd>Runtime JavaScript di luar browser, dipakai untuk server, tooling, dan build.</dd>
+  </div>
+  <div>
+    <dt>Number</dt>
+    <dd>Tipe angka JavaScript berbasis floating point 64 bit. Integer aman sampai 2^53 - 1.</dd>
+  </div>
+  <div>
+    <dt>parseUnits</dt>
+    <dd>Konversi string desimal ke integer unit terkecil. Di Viem dan ethers, fungsi ini menangani desimal token.</dd>
+  </div>
+  <div>
+    <dt>Promise</dt>
+    <dd>Object yang mewakili hasil async dengan tiga keadaan: pending, fulfilled, rejected.</dd>
+  </div>
+  <div>
+    <dt>Pull request</dt>
+    <dd>Permintaan menggabungkan perubahan dari satu branch ke branch lain, disertai diskusi dan review.</dd>
+  </div>
+  <div>
+    <dt>Runtime</dt>
+    <dd>Lingkungan yang menjalankan kode, misalnya browser atau Node. Menentukan API yang tersedia.</dd>
+  </div>
+  <div>
+    <dt>Staging area</dt>
+    <dd>Tempat menyiapkan perubahan sebelum commit. Diisi dengan `git add`.</dd>
+  </div>
+  <div>
+    <dt>Type guard</dt>
+    <dd>Fungsi yang memeriksa bentuk nilai dan mempersempit tipenya, biasanya dengan predikat `value is T`.</dd>
+  </div>
+  <div>
+    <dt>TypeScript</dt>
+    <dd>Superset JavaScript dengan pemeriksaan tipe statis yang dihapus saat compile.</dd>
+  </div>
+  <div>
+    <dt>unknown</dt>
+    <dd>Tipe aman untuk nilai yang belum diketahui. Harus dipersempit sebelum dipakai.</dd>
+  </div>
+  <div>
+    <dt>wei</dt>
+    <dd>Satuan terkecil ETH. 1 ETH = 10^18 wei.</dd>
+  </div>
+  <div>
+    <dt>Working tree</dt>
+    <dd>File yang sedang kamu edit di disk, sebelum masuk staging.</dd>
+  </div>
+</dl>
+
+### Cheatsheet JavaScript
+
+<div class="cheat-grid">
+  <div>
+    <h3>Array</h3>
+    <ul>
+      <li>`map`: array baru, panjang sama.</li>
+      <li>`filter`: array baru, sebagian item.</li>
+      <li>`reduce`: satu nilai, butuh nilai awal.</li>
+      <li>`find`: satu item atau undefined.</li>
+      <li>`some` / `every`: boolean.</li>
+      <li>`sort`: memutasi, wajib comparator.</li>
+    </ul>
+  </div>
+  <div>
+    <h3>Async</h3>
+    <ul>
+      <li>`Promise.all`: semua wajib sukses.</li>
+      <li>`allSettled`: tunggu semua, boleh gagal.</li>
+      <li>`race`: yang pertama selesai.</li>
+      <li>`any`: yang pertama sukses.</li>
+      <li>Microtask sebelum macrotask.</li>
+      <li>`AbortController` untuk membatalkan.</li>
+    </ul>
+  </div>
+  <div>
+    <h3>Angka</h3>
+    <ul>
+      <li>`0.1 + 0.2 !== 0.3`.</li>
+      <li>`Number.MAX_SAFE_INTEGER` = 2^53 - 1.</li>
+      <li>Uang: integer atau BigInt.</li>
+      <li>1 ETH = 10^18 wei.</li>
+      <li>JSON: BigInt harus string.</li>
+      <li>Jangan campur BigInt dan Number.</li>
+    </ul>
+  </div>
+  <div>
+    <h3>TypeScript</h3>
+    <ul>
+      <li>`unknown` harus dipersempit.</li>
+      <li>`any` mematikan pemeriksaan.</li>
+      <li>`never` untuk cabang mustahil.</li>
+      <li>`Pick` memilih, `Omit` membuang.</li>
+      <li>`Partial` membuat opsional.</li>
+      <li>`satisfies` memeriksa tanpa melebarkan.</li>
+    </ul>
+  </div>
+</div>
+
+### Cheatsheet Git
+
+<div class="code-block">
+  <div class="code-head"><span>perintah harian</span><button class="copy-btn" type="button" data-copy-target="code-cheat-git">Salin</button></div>
+  <Snippet id="code-cheat-git" lang="bash" code={`git status                 # apa yang berubah
+  git diff                   # perubahan belum di-stage
+  git diff --staged          # perubahan di staging
+  git add file               # pilih file
+  git add .                  # semua yang tidak di-ignore
+  git commit -m "pesan"      # snapshot dari staging
+  git log --oneline          # riwayat singkat
+  git switch -c nama-branch  # branch baru
+  git switch main            # pindah branch
+  git merge nama-branch      # gabungkan
+  git restore file           # buang perubahan working tree
+  git restore --staged file  # keluarkan dari staging
+  git revert hash            # commit pembatalan
+  git stash / git stash pop  # simpan sementara`} />
+</div>
+
+### Cheatsheet API
+
+<ul>
+  <li>Periksa `response.ok` sebelum membaca body sebagai sukses.</li>
+  <li>Baca `content-type` sebelum memanggil `json()`.</li>
+  <li>Body response hanya bisa dibaca sekali.</li>
+  <li>429: baca `Retry-After`, jangan retry agresif.</li>
+  <li>401: login ulang, jangan retry buta.</li>
+  <li>5xx: retry terbatas dengan backoff.</li>
+  <li>Jangan taruh secret di URL atau kode client.</li>
+  <li>Validasi bentuk data saat runtime.</li>
+</ul>
+
+### Alur satu request
+
+<ol>
+  <li>Komponen memanggil fungsi fetch dengan signal.</li>
+  <li>State berubah menjadi loading.</li>
+  <li>Server membalas status, header, dan body.</li>
+  <li>Klien memeriksa status dan content-type.</li>
+  <li>Body di-parse, divalidasi, dan diubah ke BigInt bila perlu.</li>
+  <li>State berubah menjadi success, empty, atau error.</li>
+  <li>Cleanup membatalkan request yang tidak lagi dipakai.</li>
+</ol>

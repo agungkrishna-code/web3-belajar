@@ -1,0 +1,88 @@
+---
+order: 9
+title: "Gas fee"
+group: "Fondasi"
+labs: 1
+---
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 07</p>
+  <h2>Gas fee.</h2>
+  <p class="chapter-lead">Gas adalah harga komputasi. Kamu membayar usaha jaringan untuk mengeksekusi instruksimu, bukan nilai ETH yang kamu kirim.</p>
+  <ul class="goals">
+    <li>Membedakan gas, gas price, dan biaya total.</li>
+    <li>Membaca base fee, priority fee, dan max fee pada EIP-1559.</li>
+    <li>Memahami kenapa transaksi gagal tetap dibayar.</li>
+    <li>Menghitung biaya maksimum sebelum mengonfirmasi.</li>
+  </ul>
+</header>
+
+### Gas, gas price, dan gwei
+
+<strong>Gas</strong> adalah satuan usaha komputasi. Transfer ETH sederhana memakai 21.000 gas. Panggilan kontrak bisa jauh lebih banyak karena setiap operasi, dari penjumlahan sampai penyimpanan state, punya harga gas sendiri.
+
+<strong>Gas price</strong> adalah harga per unit gas, diukur dalam wei. Karena angka wei sangat kecil, orang memakai <strong>gwei</strong>. Satu gwei sama dengan 10 pangkat 9 wei, dan satu ETH sama dengan 10 pangkat 18 wei. Jadi 1 ETH = 1 miliar gwei.
+
+<div class="definition"> <strong>Rumus dasar:</strong> biaya = gas terpakai x harga gas efektif. Satuan akhirnya wei, lalu ditampilkan dalam ETH. </div>
+
+### EIP-1559: base fee dan tip
+
+Sejak EIP-1559, transaksi tipe 2 memakai dua komponen harga:
+
+<ul>
+  <li><strong>Base fee:</strong> ditentukan protokol berdasarkan seberapa penuh blok sebelumnya. Base fee dibakar, tidak diberikan kepada validator.</li>
+  <li><strong>Priority fee:</strong> tip yang kamu tambahkan agar validator memilih transaksimu lebih dulu.</li>
+  <li><strong>Max fee:</strong> batas tertinggi yang mau kamu bayar per gas. Isinya base fee plus priority fee, dengan sedikit ruang kalau base fee naik.</li>
+</ul>
+
+Kalau base fee turun, kamu membayar lebih sedikit dari max fee dan selisihnya dikembalikan. Kalau max fee tidak cukup, transaksi menunggu di mempool. Gas limit yang tidak cukup membuat eksekusi kehabisan gas: transaksi gagal, state dikembalikan, tetapi gas yang sudah dipakai tetap dibayar.
+
+<div class="lab" id="lab-gas">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 06</p>
+    <h3>Hitung biaya sebelum konfirmasi</h3>
+    <p>Ubah angka dan lihat biaya maksimum, biaya nyata, serta gas yang dikembalikan. Semua angka adalah contoh, bukan tarif jaringan live.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field-row">
+      <div class="field"> <label for="gas-limit">Gas limit</label> <input id="gas-limit" type="number" value="21000" min="21000" step="1000" /> </div>
+      <div class="field"> <label for="gas-used">Gas terpakai</label> <input id="gas-used" type="number" value="21000" min="0" step="1000" /> </div>
+      <div class="field"> <label for="gas-base">Base fee (gwei)</label> <input id="gas-base" type="number" value="25" min="0" step="1" /> </div>
+      <div class="field"> <label for="gas-priority">Priority fee (gwei)</label> <input id="gas-priority" type="number" value="2" min="0" step="1" /> </div>
+    </div>
+    <div class="lab-actions" aria-label="Contoh transaksi"> <button class="btn btn-quiet btn-small" type="button" data-gas-preset="transfer">Transfer ETH</button> <button class="btn btn-quiet btn-small" type="button" data-gas-preset="token">Approve token</button> <button class="btn btn-quiet btn-small" type="button" data-gas-preset="swap">Swap di DEX</button> </div>
+    <p class="readout" id="gas-output" aria-live="polite"></p>
+    <p class="status" id="gas-status" role="status" aria-live="polite"></p>
+    <p class="inst-note">Contoh gas untuk approve dan swap adalah perkiraan ilustrasi. Kontrak yang berbeda bisa memakai gas jauh lebih banyak. Selalu baca estimasi dari wallet.</p>
+  </div>
+</div>
+
+### Kenapa transaksi gagal tetap dibayar
+
+Transaksi gagal bukan berarti tidak ada yang terjadi. Validator tetap harus menjalankan komputasinya, memeriksa state, dan memasukkan transaksi ke blok. Kalau transaksi akhirnya revert, perubahan state dibatalkan, tetapi kerja komputasi dan ruang blok sudah terpakai. Karena itu gas tetap dibayar.
+
+Contoh umum: swap dengan slippage terlalu ketat, mint yang sudah habis, atau panggilan kontrak yang memakai gas melebihi limit. Wallet sering menampilkan estimasi, tetapi estimasi bukan jaminan. Kondisi pasar bisa berubah sebelum transaksi masuk blok.
+
+### Cara menghemat biaya
+
+<ul>
+  <li>Gunakan Layer 2 untuk aktivitas sehari-hari kalau tersedia dan didukung walletmu.</li>
+  <li>Hindari mengeksekusi transaksi saat jaringan sangat sibuk, kecuali memang mendesak.</li>
+  <li>Batasi token approval, dan cabut izin yang sudah tidak dipakai.</li>
+  <li>Jangan menurunkan gas limit di bawah estimasi hanya agar terlihat murah. Transaksi bisa gagal dan tetap memakan biaya.</li>
+  <li>Gabungkan beberapa aksi dalam satu transaksi kalau kontraknya mendukung, daripada mengirim banyak transaksi kecil.</li>
+</ul>
+
+<aside class="note">
+  <span class="note-label">Gas di Layer 2</span>
+  <p>Di rollup, kamu tetap membayar eksekusi di L2 dan biaya data yang dikirim ke L1. Karena banyak transaksi dibagi dalam satu batch, porsi biaya L1 per transaksi menjadi jauh lebih kecil. Ini dijelaskan di Bab 10.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Gas limit 21.000, gas terpakai 21.000, base fee 20 gwei, priority fee 2 gwei. Berapa biaya dalam ETH?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Harga efektif = 20 + 2 = 22 gwei per gas. Biaya = 21.000 x 22 gwei = 462.000 gwei. Karena 1 ETH = 1 miliar gwei, biayanya 0,000462 ETH.</p>
+  </details>
+</div>

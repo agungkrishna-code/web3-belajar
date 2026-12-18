@@ -1,0 +1,106 @@
+---
+order: 6
+title: "Wallet dan digital signature"
+label: "Wallet dan signature"
+group: "Fondasi"
+labs: 1
+---
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 04</p>
+  <h2>Wallet dan digital signature.</h2>
+  <p class="chapter-lead">Wallet tidak menyimpan uang. Wallet memegang kunci dan meminta izinmu untuk menandatangani. Saldo ada di blockchain, bukan di dalam aplikasi.</p>
+  <ul class="goals">
+    <li>Menjelaskan apa yang terjadi saat wallet "connect".</li>
+    <li>Membedakan tanda tangan pesan dan tanda tangan transaksi.</li>
+    <li>Membaca izin wallet: connect, signature, approval, transaction.</li>
+    <li>Mengenali pola phishing yang menyamar sebagai login.</li>
+  </ul>
+</header>
+
+### Wallet sebagai penandatangan
+
+Wallet adalah pengelola kunci plus antarmuka untuk menandatangani. Saat situs meminta "connect wallet", wallet biasanya hanya membagikan alamatmu. Situs bisa membaca saldo dan riwayat publik, tetapi tidak bisa memindahkan dana tanpa tanda tanganmu.
+
+Yang berbahaya bukan tombol connect, melainkan tanda tangan yang kamu setujui setelahnya. Tanda tangan bisa berarti login, bisa berarti mengizinkan kontrak mengambil token, dan bisa berarti mengirim transaksi. Wallet yang baik menampilkan bedanya. Kamu tetap harus membaca.
+
+### Tanda tangan: dari pesan ke bukti
+
+<ol>
+  <li>Wallet menyusun pesan yang akan ditandatangani. Untuk login, pesan biasanya berisi domain, alamat, nonce, dan waktu kedaluwarsa.</li>
+  <li>Pesan di-hash mengikuti standar tertentu, misalnya EIP-191 untuk pesan sederhana atau EIP-712 untuk data terstruktur.</li>
+  <li>Wallet menandatangani hash itu dengan private key. Private key tidak pernah keluar dari wallet.</li>
+  <li>Situs atau kontrak memverifikasi tanda tangan dengan public key dan memulihkan address penandatangan.</li>
+  <li>Kalau address cocok dan nonce valid, server menerima login. Kalau pesan berubah satu karakter, verifikasi gagal.</li>
+</ol>
+
+Tanda tangan membuktikan bahwa pemegang kunci menyetujui isi pesan tertentu. Tanda tangan tidak mengenkripsi pesan dan tidak menyembunyikan isinya. Jangan menandatangani teks yang tidak kamu mengerti, terutama data terstruktur yang panjang.
+
+<div class="lab" id="lab-tanda-tangan">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 03</p>
+    <h3>Tandatangani dan verifikasi pesan</h3>
+    <p>Lab ini memakai kunci demo dari Lab 02. Kalau belum punya kunci, buat dulu di <a href="#lab-kunci">Lab 02</a>. Setelah menandatangani, ubah pesan lalu coba verifikasi lagi.</p>
+  </div>
+  <div class="lab-body">
+    <div class="field"> <label for="sig-message">Pesan yang ditandatangani</label> <textarea id="sig-message" spellcheck="false">{"Saya mengizinkan aplikasi demo ini membaca alamat wallet saya. Nonce: 7f3a. Berlaku sampai: 12 November 2026."}</textarea> <span class="hint">Di aplikasi nyata, pesan login harus memuat domain, nonce, dan waktu kedaluwarsa agar tidak bisa dipakai ulang.</span> </div>
+    <div class="lab-actions"> <button class="btn btn-primary btn-small" id="sig-sign" type="button">Tandatangani pesan</button> <button class="btn btn-quiet btn-small" id="sig-verify" type="button">Verifikasi</button> <button class="btn btn-quiet btn-small" id="sig-tamper" type="button">Ubah pesan</button> </div>
+    <p class="status" id="sig-status" role="status" aria-live="polite">Belum ada tanda tangan.</p>
+    <p class="readout" id="sig-output"></p>
+    <p class="readout" id="sig-verify-output" aria-live="polite"></p>
+    <p class="inst-note">Signature di lab ini memakai ECDSA P-256 dan ditampilkan dalam base64. Signature Ethereum memakai secp256k1 dan format yang berbeda, tetapi prinsip verifikasinya sama.</p>
+  </div>
+</div>
+
+### Tanda tangan pesan dan tanda tangan transaksi
+
+<div class="table-wrap">
+  <table>
+    <caption>Perbedaan praktis yang perlu kamu kenali di layar wallet.</caption>
+    <thead>
+      <tr><th scope="col">Aspek</th><th scope="col">Tanda tangan pesan</th><th scope="col">Tanda tangan transaksi</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Contoh</td><td>Login, setuju syarat, daftar allowlist</td><td>Kirim ETH, swap, mint NFT, approve token</td></tr>
+      <tr><td>Biaya gas</td><td>Tidak ada, karena tidak ditulis ke blockchain</td><td>Ada, karena transaksi disiarkan ke jaringan</td></tr>
+      <tr><td>Efek state</td><td>Tidak mengubah state blockchain</td><td>Mengubah state kalau berhasil</td></tr>
+      <tr><td>Risiko</td><td>Pesan bisa dipakai ulang kalau nonce dan domain tidak dijaga</td><td>Dana atau izin token bisa berubah permanen</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Izin yang sering disalahpahami
+
+<ul>
+  <li><strong>Connect:</strong> berbagi alamat. Tidak memberi izin memindahkan dana.</li>
+  <li><strong>Login signature:</strong> membuktikan kamu memegang kunci. Tidak mengubah state. Tetap periksa domain dan isi pesan.</li>
+  <li><strong>Token approval:</strong> mengizinkan kontrak mengambil token sampai batas tertentu. Banyak situs meminta jumlah tidak terbatas. Batasi jumlah dan cabut izin lama.</li>
+  <li><strong>Permit:</strong> izin berbasis tanda tangan yang bisa dieksekusi orang lain. Mirip approval, tetapi tidak selalu memunculkan transaksi terpisah.</li>
+  <li><strong>Transaction:</strong> aksi yang ditulis ke chain dan membayar gas. Bisa berupa transfer, swap, atau panggilan kontrak.</li>
+</ul>
+
+<aside class="warn">
+  <span class="note-label">Penting</span>
+  <p>Drainer sering menyamar sebagai "login" atau "verifikasi wallet". Di layar wallet, periksa domain, jenis pesan, kontrak yang dituju, dan izin yang diminta. Kalau kamu tidak memahami isinya, jangan tanda tangani. Batalkan dengan aman.</p>
+</aside>
+
+### Mengenali situs penipu
+
+<ul>
+  <li>Domain hampir mirip, misalnya memakai huruf pengganti atau tambahan kata.</li>
+  <li>Mendesak: "klaim dalam 5 menit" atau "wallet kamu akan dibekukan".</li>
+  <li>Meminta seed phrase, private key, atau kode verifikasi.</li>
+  <li>Meminta kamu menandatangani pesan panjang yang tidak bisa dibaca.</li>
+  <li>Mengaku dari tim resmi, lalu mengarahkan ke chat pribadi.</li>
+</ul>
+
+URL yang benar dan buku markah pribadi lebih kuat daripada tampilan yang meyakinkan. Kalau ragu, tutup tab, buka situs lewat alamat resmi, dan periksa kontrak di block explorer.
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Sebuah situs meminta kamu menandatangani pesan "Login" tanpa biaya gas. Setelah itu saldo token di wallet hilang. Apakah mungkin, dan bagaimana?</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Mungkin. Tanda tangan login murni tidak bisa memindahkan dana, tetapi drainer bisa menyamarkan izin berbahaya sebagai pesan login. Contohnya tanda tangan permit atau approval yang memberi kontrak hak menarik token. Wallet yang menampilkan detail seharusnya memperlihatkan jenis izin dan kontraknya. Karena itu, jangan menandatangani pesan yang tidak kamu pahami, sekalipun labelnya "login" dan tidak ada gas.</p>
+  </details>
+</div>

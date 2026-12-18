@@ -1,0 +1,296 @@
+---
+order: 26
+title: "Glosarium dan cheatsheet"
+group: "Ujian dan rujukan"
+tracked: false
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Rujukan<span class="chapter-type">GLOSARIUM</span></p>
+  <h2>Istilah yang akan kamu temui lagi.</h2>
+  <p class="chapter-lead">Definisi singkat untuk istilah keamanan, protokol, dan infrastruktur. Nama tool dan versi bisa berubah; konsepnya lebih stabil.</p>
+</header>
+
+<h3>Glosarium</h3>
+
+<dl class="glossary">
+  <div>
+    <dt>Attack surface</dt>
+    <dd>Semua titik yang bisa dipengaruhi pihak luar: fungsi, callback, hak admin, dan dependensi.</dd>
+  </div>
+  <div>
+    <dt>Threat model</dt>
+    <dd>Dokumen yang memetakan aset, aktor, kemampuan, jalur, dan dampak.</dd>
+  </div>
+  <div>
+    <dt>Trust boundary</dt>
+    <dd>Batas antara komponen yang kamu kendalikan dan yang kamu percaya.</dd>
+  </div>
+  <div>
+    <dt>Reentrancy</dt>
+    <dd>Panggilan ulang ke kontrak sebelum state selesai diperbarui.</dd>
+  </div>
+  <div>
+    <dt>CEI</dt>
+    <dd>Checks-effects-interactions. Urutan pengerjaan yang membuat state konsisten sebelum panggilan keluar.</dd>
+  </div>
+  <div>
+    <dt>Pull payment</dt>
+    <dd>Pola mencatat kewajiban lalu membiarkan penerima menariknya sendiri.</dd>
+  </div>
+  <div>
+    <dt>Access control</dt>
+    <dd>Aturan siapa boleh memanggil fungsi atau mengubah state.</dd>
+  </div>
+  <div>
+    <dt>Role</dt>
+    <dd>Kumpulan izin yang diberikan kepada alamat, dikelola oleh admin role.</dd>
+  </div>
+  <div>
+    <dt>Timelock</dt>
+    <dd>Kontrak yang menunda eksekusi keputusan selama periode tertentu.</dd>
+  </div>
+  <div>
+    <dt>Overflow</dt>
+    <dd>Nilai melewati batas tipe dan membungkus atau revert, tergantung mode aritmetika.</dd>
+  </div>
+  <div>
+    <dt>Rounding</dt>
+    <dd>Pemotongan sisa pembagian integer. Arahnya menentukan siapa menanggung kerugian.</dd>
+  </div>
+  <div>
+    <dt>Share inflation</dt>
+    <dd>Serangan yang memanipulasi harga share untuk membuat korban menerima nol share.</dd>
+  </div>
+  <div>
+    <dt>Oracle</dt>
+    <dd>Sumber data eksternal yang dipercaya kontrak, biasanya harga.</dd>
+  </div>
+  <div>
+    <dt>TWAP</dt>
+    <dd>Time-weighted average price, rata-rata harga selama jendela waktu.</dd>
+  </div>
+  <div>
+    <dt>Staleness</dt>
+    <dd>Kondisi ketika data oracle terlalu lama dan tidak lagi mewakili pasar.</dd>
+  </div>
+  <div>
+    <dt>Front-running</dt>
+    <dd>Menaruh transaksi sebelum transaksi lain yang sudah terlihat di mempool.</dd>
+  </div>
+  <div>
+    <dt>Sandwich</dt>
+    <dd>Membeli sebelum korban dan menjual setelahnya untuk mengambil selisih harga.</dd>
+  </div>
+  <div>
+    <dt>MEV</dt>
+    <dd>Maximal extractable value, nilai yang bisa diambil dari pengurutan transaksi.</dd>
+  </div>
+  <div>
+    <dt>Slippage</dt>
+    <dd>Selisih harga eksekusi dari harga yang diharapkan.</dd>
+  </div>
+  <div>
+    <dt>Flash loan</dt>
+    <dd>Pinjaman tanpa jaminan yang harus dikembalikan dalam transaksi yang sama.</dd>
+  </div>
+  <div>
+    <dt>Atomicity</dt>
+    <dd>Sifat transaksi yang berhasil seluruhnya atau revert seluruhnya.</dd>
+  </div>
+  <div>
+    <dt>EIP-712</dt>
+    <dd>Standar tanda tangan data terstruktur dengan domain dan tipe yang jelas.</dd>
+  </div>
+  <div>
+    <dt>Domain separator</dt>
+    <dd>Hash yang mengikat tanda tangan ke nama, versi, chain, dan kontrak.</dd>
+  </div>
+  <div>
+    <dt>Nonce</dt>
+    <dd>Penghitung yang mencegah tanda tangan atau transaksi dipakai ulang.</dd>
+  </div>
+  <div>
+    <dt>EIP-1271</dt>
+    <dd>Standar verifikasi tanda tangan untuk smart account atau kontrak.</dd>
+  </div>
+  <div>
+    <dt>Invariant</dt>
+    <dd>Properti yang harus selalu benar setelah setiap operasi.</dd>
+  </div>
+  <div>
+    <dt>Fuzzing</dt>
+    <dd>Pengujian dengan input acak untuk menemukan jalur tak terduga.</dd>
+  </div>
+  <div>
+    <dt>Formal verification</dt>
+    <dd>Pembuktian properti terhadap model kode, bukan pengujian sampel.</dd>
+  </div>
+  <div>
+    <dt>Proxy</dt>
+    <dd>Pola yang memisahkan storage dan logika agar logika bisa diganti.</dd>
+  </div>
+  <div>
+    <dt>Upgradeability</dt>
+    <dd>Kemampuan mengganti implementasi kontrak, beserta risiko hak adminnya.</dd>
+  </div>
+  <div>
+    <dt>MEV relay</dt>
+    <dd>Jalur privat yang mengirim transaksi tanpa mempublikasikannya ke mempool umum.</dd>
+  </div>
+  <div>
+    <dt>AMM</dt>
+    <dd>Automated market maker, pool yang menentukan harga dari cadangan aset.</dd>
+  </div>
+  <div>
+    <dt>LTV</dt>
+    <dd>Loan-to-value, rasio pinjaman terhadap nilai kolateral.</dd>
+  </div>
+  <div>
+    <dt>Bad debt</dt>
+    <dd>Utang yang tidak lagi tertutup oleh nilai kolateral.</dd>
+  </div>
+  <div>
+    <dt>DAO</dt>
+    <dd>Organisasi yang mengambil keputusan lewat proposal dan suara on-chain.</dd>
+  </div>
+  <div>
+    <dt>Quorum</dt>
+    <dd>Jumlah suara minimum agar hasil voting sah.</dd>
+  </div>
+  <div>
+    <dt>ERC-4337</dt>
+    <dd>Standar account abstraction dengan UserOperation, EntryPoint, bundler, dan paymaster.</dd>
+  </div>
+  <div>
+    <dt>EIP-7702</dt>
+    <dd>Mekanisme agar EOA memasang kode delegasi ke kontrak.</dd>
+  </div>
+  <div>
+    <dt>Rollup</dt>
+    <dd>Lapisan eksekusi yang memposting data atau bukti ke L1.</dd>
+  </div>
+  <div>
+    <dt>Sequencer</dt>
+    <dd>Pihak yang mengurutkan transaksi di Layer 2.</dd>
+  </div>
+  <div>
+    <dt>Bridge</dt>
+    <dd>Mekanisme memindahkan aset atau pesan antar chain.</dd>
+  </div>
+  <div>
+    <dt>CID</dt>
+    <dd>Content identifier di IPFS, diturunkan dari isi file.</dd>
+  </div>
+  <div>
+    <dt>Indexer</dt>
+    <dd>Layanan yang membaca event dan menyimpannya untuk query.</dd>
+  </div>
+  <div>
+    <dt>Reorg</dt>
+    <dd>Penggantian blok oleh rantai lain yang lebih berat.</dd>
+  </div>
+  <div>
+    <dt>SNARK</dt>
+    <dd>Bukti zero knowledge berukuran kecil, sering membutuhkan trusted setup.</dd>
+  </div>
+  <div>
+    <dt>STARK</dt>
+    <dd>Bukti zero knowledge tanpa trusted setup, dengan ukuran bukti lebih besar.</dd>
+  </div>
+  <div>
+    <dt>zkEVM</dt>
+    <dd>EVM yang dieksekusi di dalam sistem pembuktian zero knowledge.</dd>
+  </div>
+</dl>
+
+### Cheatsheet
+
+<div class="cheat-grid">
+  <div>
+    <h3>Pola aman</h3>
+    <div class="code-block">
+      <div class="code-head"><span>Urutan</span><button class="copy-btn" type="button" data-copy-target="cheat-1">Salin</button></div>
+      <Snippet id="cheat-1" lang="text" code={`1. Checks        validasi input dan hak
+  2. Effects       update saldo, supply, status
+  3. Interactions  panggil kontrak luar
+  4. Emit          catat event setelah state konsisten
+
+  Jangan pernah mengirim nilai sebelum state selesai.`} />
+    </div>
+  </div>
+  <div>
+    <h3>Checklist fungsi</h3>
+    <div class="code-block">
+      <div class="code-head"><span>Sebelum merge</span><button class="copy-btn" type="button" data-copy-target="cheat-2">Salin</button></div>
+      <Snippet id="cheat-2" lang="text" code={`[ ] siapa boleh memanggil?
+  [ ] state apa yang berubah?
+  [ ] panggilan luar ke mana?
+  [ ] nilai kembali dicek?
+  [ ] overflow atau casting?
+  [ ] pembulatan ke arah mana?
+  [ ] event untuk audit?
+  [ ] jalur pause atau darurat?`} />
+    </div>
+  </div>
+  <div>
+    <h3>Signature</h3>
+    <div class="code-block">
+      <div class="code-head"><span>EIP-712</span><button class="copy-btn" type="button" data-copy-target="cheat-3">Salin</button></div>
+      <Snippet id="cheat-3" lang="text" code={`domain = {
+    name, version, chainId, verifyingContract
+  }
+  typehash = keccak256("Permit(...)")
+  structHash = keccak256(abi.encode(typehash, ...))
+  digest = keccak256("\\x19\\x01", domain, structHash)
+
+  cek: signer != 0, nonce, deadline, chain`} />
+    </div>
+  </div>
+  <div>
+    <h3>Oracle</h3>
+    <div class="code-block">
+      <div class="code-head"><span>Pemeriksaan</span><button class="copy-btn" type="button" data-copy-target="cheat-4">Salin</button></div>
+      <Snippet id="cheat-4" lang="text" code={`answer > 0
+  updatedAt > 0
+  block.timestamp - updatedAt <= staleness
+  answeredInRound >= roundId
+  normalisasi desimal ke 18
+  L2: cek sequencer uptime
+  batasi perubahan harga per blok`} />
+    </div>
+  </div>
+  <div>
+    <h3>Triage temuan</h3>
+    <div class="code-block">
+      <div class="code-head"><span>Pertanyaan</span><button class="copy-btn" type="button" data-copy-target="cheat-5">Salin</button></div>
+      <Snippet id="cheat-5" lang="text" code={`Siapa yang bisa memicu?
+  Butuh modal berapa?
+  Apa yang bisa hilang?
+  Apakah bisa diulang?
+  Apakah ada mitigasi operasional?
+  Apa bukti bahwa perbaikan bekerja?
+  Apa yang terjadi jika perbaikan dihapus?`} />
+    </div>
+  </div>
+  <div>
+    <h3>Insiden</h3>
+    <div class="code-block">
+      <div class="code-head"><span>Urutan</span><button class="copy-btn" type="button" data-copy-target="cheat-6">Salin</button></div>
+      <Snippet id="cheat-6" lang="text" code={`1. hentikan kerugian
+  2. simpan bukti
+  3. amankan kunci
+  4. komunikasi resmi
+  5. patch dan uji
+  6. rilis bertahap
+  7. postmortem dan invariant baru`} />
+    </div>
+  </div>
+</div>
+
+<div class="note">
+  <span class="note-label">Cara memakai cheatsheet</span>
+  <p>Cheatsheet bukan pengganti membaca kode. Ia daftar pertanyaan yang harus kamu jawab sebelum merge. Jika satu baris tidak bisa dijawab dengan bukti, fungsi itu belum selesai ditinjau.</p>
+</div>

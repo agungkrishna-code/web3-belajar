@@ -1,0 +1,186 @@
+---
+order: 9
+title: "Unit test pertama"
+group: "Pengujian"
+labs: 1
+---
+
+import Snippet from "../../components/Snippet.astro"
+
+<header class="chapter-head">
+  <p class="chapter-mark">Bab 07<span class="chapter-type">TESTING</span></p>
+  <h2>Test pertama menguji satu perilaku, bukan seluruh kontrak.</h2>
+  <p class="chapter-lead">Test yang baik bisa dibaca seperti kalimat: dalam keadaan ini, ketika aku melakukan itu, hasilnya harus begini. Foundry memberi semua alat untuk menulis kalimat itu dalam Solidity.</p>
+  <ul class="goals">
+    <li>Membuat test contract dengan setUp dan assert.</li>
+    <li>Menguji revert, event, dan perubahan state.</li>
+    <li>Menggunakan makeAddr, deal, prank, dan expectRevert.</li>
+    <li>Membaca output test dan trace kegagalan.</li>
+  </ul>
+</header>
+
+### Kerangka test Foundry
+
+File test berakhiran `.t.sol`, contract test mewarisi `Test` dari forge-std, dan fungsi test diawali `test`. `setUp()` berjalan sebelum setiap test, sehingga setiap test mendapat state awal yang bersih.
+
+<div class="code-block">
+  <div class="code-head"><span>test/Counter.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-07-test">Salin</button></div>
+  <Snippet id="code-07-test" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.24;
+
+  import {Test} from "forge-std/Test.sol";
+  import {Counter} from "../src/Counter.sol";
+
+  contract CounterTest is Test {
+      Counter internal counter;
+      address internal alice = makeAddr("alice");
+      address internal bob = makeAddr("bob");
+
+      function setUp() public {
+          counter = new Counter();
+          vm.label(address(counter), "Counter");
+      }
+
+      function test_InitialCountIsZero() public view {
+          assertEq(counter.count(), 0);
+      }
+
+      function test_IncrementUpdatesCount() public {
+          counter.increment();
+          assertEq(counter.count(), 1);
+      }
+
+      function test_RevertWhen_NonOwnerIncrements() public {
+          vm.prank(bob);
+          vm.expectRevert(Counter.BukanOwner.selector);
+          counter.increment();
+      }
+
+      function test_ResetByOwner() public {
+          counter.increment();
+          counter.reset();
+          assertEq(counter.count(), 0);
+      }
+  }`} />
+</div>
+
+Contoh di atas mengasumsikan `Counter` memberi owner kepada deployer, yaitu contract test. Karena itu `alice` bukan owner. Ini detail penting: test contract adalah alamat yang men-deploy kontrak di dalam `setUp`. Kalau kamu ingin alice menjadi owner, deploy dengan `vm.prank(alice)` atau ubah constructor agar menerima owner.
+
+### Assertion yang akan sering kamu pakai
+
+<div class="table-wrap">
+  <table>
+    <caption>Semua assertion berasal dari forge-std. Pilih yang paling spesifik agar pesan gagal mudah dibaca.</caption>
+    <thead>
+      <tr><th scope="col">Assertion</th><th scope="col">Dipakai untuk</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>`assertEq(a, b)`</td><td>Nilai harus sama persis.</td></tr>
+      <tr><td>`assertTrue(x)`, `assertFalse(x)`</td><td>Kondisi boolean.</td></tr>
+      <tr><td>`assertGt`, `assertGe`, `assertLt`, `assertLe`</td><td>Perbandingan yang tidak butuh nilai persis.</td></tr>
+      <tr><td>`assertApproxEqAbs`</td><td>Selisih absolut dalam batas tertentu.</td></tr>
+      <tr><td>`assertApproxEqRel`</td><td>Selisih relatif, berguna untuk perhitungan pembagian.</td></tr>
+      <tr><td>`vm.expectRevert()`</td><td>Panggilan berikutnya harus revert.</td></tr>
+      <tr><td>`vm.expectEmit(...)`</td><td>Event yang dipancarkan harus cocok.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+### Menguji revert dan event
+
+`vm.expectRevert` harus dipanggil tepat sebelum panggilan yang diharapkan gagal. Untuk custom error, gunakan selector. Untuk revert string, berikan string-nya. Jangan memakai `try/catch` di test hanya untuk menangkap revert; hasilnya lebih sulit dibaca.
+
+<div class="code-block">
+  <div class="code-head"><span>test/Token.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-07-revert">Salin</button></div>
+  <Snippet id="code-07-revert" lang="solidity" code={`function test_RevertWhen_TransferMelebihiSaldo() public {
+      vm.prank(alice);
+      vm.expectRevert(
+          abi.encodeWithSelector(
+              IERC20Errors.ERC20InsufficientBalance.selector,
+              alice,
+              0,
+              1 ether
+          )
+      );
+      token.transfer(bob, 1 ether);
+  }
+
+  function test_TransferMemancarkanEvent() public {
+      vm.expectEmit(true, true, false, true, address(token));
+      emit IERC20.Transfer(alice, bob, 10 ether);
+
+      vm.prank(alice);
+      token.transfer(bob, 10 ether);
+  }`} />
+</div>
+
+Argumen `expectEmit` menentukan topik dan data mana yang harus cocok. Contoh di atas memeriksa topik pertama (from), topik kedua (to), tidak memeriksa topik ketiga, dan memeriksa data (amount). Alamat emitter opsional membantu memastikan event berasal dari kontrak yang benar.
+
+<div class="lab" id="lab-unit">
+  <div class="lab-head">
+    <p class="lab-kicker">Lab 06</p>
+    <h3>Baca test runner, temukan satu bug.</h3>
+    <p>Kontrak di lab ini punya bug pada `increment()`. Jalankan test, baca mana yang gagal, lalu perbaiki dan jalankan lagi.</p>
+  </div>
+  <div class="lab-body">
+    <div class="split-2">
+      <div class="code-block">
+        <div class="code-head"><span>Counter.sol</span><span>versi lab</span></div>
+        <Snippet lang="solidity" code={`contract Counter {
+          uint256 public count;
+          address public owner;
+
+          constructor() { owner = msg.sender; }
+
+          function increment() external {
+            count += 2; // bug
+          }
+
+          function setCount(uint256 n) external {
+            require(msg.sender == owner, "bukan owner");
+            count = n;
+          }
+        }`} />
+      </div>
+      <div class="code-block">
+        <div class="code-head"><span>Counter.t.sol</span><span>tiga test</span></div>
+        <Snippet lang="solidity" code={`function test_Increment() public {
+          counter.increment();
+          assertEq(counter.count(), 1);
+        }
+
+        function test_SetCount() public {
+          counter.setCount(42);
+          assertEq(counter.count(), 42);
+        }
+
+        function test_RevertWhen_NotOwner() public {
+          vm.prank(bob);
+          vm.expectRevert("bukan owner");
+          counter.setCount(7);
+        }`} />
+      </div>
+    </div>
+    <label class="check-row" for="unit-fix"> <input id="unit-fix" type="checkbox" /> <span><strong>Perbaiki increment</strong><small>Mengubah `count += 2` menjadi `count += 1`.</small></span> </label>
+    <div class="lab-actions"> <button class="btn btn-primary" id="unit-run" type="button">forge test -vvv</button> <button class="btn btn-quiet" id="unit-reset" type="button">Reset</button> </div>
+    <ul class="test-lines" id="unit-lines">
+      <li><span class="t-ok">--</span><span>Belum dijalankan</span><span class="t-why">menunggu</span></li>
+    </ul>
+    <pre class="cmd-out" id="unit-out" aria-live="polite">{"$ forge test -vvv"}</pre>
+    <p class="status" id="unit-status" role="status" aria-live="polite">Jalankan test untuk melihat hasil.</p>
+  </div>
+</div>
+
+<aside class="note">
+  <span class="note-label">Inti bab</span>
+  <p>setUp menyiapkan state, assert memeriksa hasil, expectRevert memeriksa kegagalan, dan expectEmit memeriksa event. Satu test menguji satu perilaku. Nama test harus bisa dibaca tanpa membuka isinya.</p>
+</aside>
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Tambahkan test untuk memastikan `reset()` mengembalikan nilai ke nol dan hanya bisa dipanggil owner. Jangan lupa menguji jalur gagalnya.</p>
+  <details>
+    <summary>Lihat jawaban</summary>
+    <p>Buat dua test: satu memanggil `reset()` dari owner lalu `assertEq(count, 0)`, satu lagi memakai `vm.prank(bob)` dan `vm.expectRevert` sebelum memanggil `reset()`. Kalau hanya menguji jalur sukses, kamu belum membuktikan access control.</p>
+  </details>
+</div>
