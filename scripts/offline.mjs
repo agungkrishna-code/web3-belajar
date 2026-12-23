@@ -32,7 +32,7 @@ const worker = await readFile('scripts/worker.js', 'utf8');
 const hash = createHash('sha256').update(worker);
 const urls = [];
 for (const file of (await readdir('dist', { recursive: true })).sort()) {
-  if (!/\.(html|css|js|woff2|svg|png|webmanifest)$/.test(file) || file === 'sw.js') continue;
+  if (!/\.(html|css|js|woff2|svg|png|webmanifest|txt)$/.test(file) || file === 'sw.js') continue;
   const path = file.replaceAll('\\', '/');
   hash.update(path).update(await readFile(join('dist', file)));
   urls.push('./' + path.replace(/index\.html$/, ''));

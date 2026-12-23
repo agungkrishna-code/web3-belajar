@@ -4,3 +4,8 @@
 @source "../components";
 @source "../layouts";
 @source "../pages";
+@plugin "daisyui" {
+  themes: false;
+  include: textarea;
+  logs: false;
+}

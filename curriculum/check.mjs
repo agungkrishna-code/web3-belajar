@@ -9,6 +9,8 @@ import examples from './package.json' with { type: 'json' };
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
 const read = (path) => readFileSync(path, 'utf8');
 const versions = { ...examples.dependencies, ...examples.devDependencies, ...edition.external };
+const site = JSON.parse(readFileSync('package.json', 'utf8'));
+assert.equal(site.dependencies.solc, versions.solc, 'Versi compiler latihan dan kurikulum berbeda');
 const links = new Map();
 const due = [];
 const files = new Map();

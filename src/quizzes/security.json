@@ -1,119 +1,159 @@
 [
   {
+    "id": "setoran-donasi",
+    "chapter": "permukaan",
     "q": "Vault kosong menerima setoran 3 wei lewat deposit() dan donasi langsung 2 wei. Berapa totalDeposits()?",
     "options": ["2 wei", "3 wei", "5 wei", "0 wei"],
     "answer": 1,
     "explain": "Donasi melalui receive() menambah ETH di kontrak tanpa memberi hak tarik. MiniVault hanya mencatat setoran 3 wei sebagai kewajiban."
   },
   {
+    "id": "pengirim-panggilan",
+    "chapter": "panggilan",
     "q": "Akun A meminta dompet kontrak B memanggil deposit() di MiniVault. Alamat mana yang memperoleh saldo?",
     "options": ["Alamat A", "Pemilik MiniVault", "Alamat MiniVault", "Alamat B"],
     "answer": 3,
     "explain": "B adalah pemanggil langsung atau msg.sender di MiniVault. Setoran masuk ke balanceOf(B)."
   },
   {
+    "id": "saldo-sebelum-kirim",
+    "chapter": "reentrancy",
     "q": "Apa yang harus sudah berubah saat MiniVault mulai mengirim ETH dalam withdraw?",
     "options": ["Saldo pemanggil dan totalDeposits", "Hanya saldo pemanggil", "Hanya totalDeposits", "Pemilik kontrak dan status jeda"],
     "answer": 0,
     "explain": "Pola CEI memperbarui kedua catatan sebelum interaksi keluar. Jika pengiriman gagal, MiniVault membatalkan perubahan itu."
   },
   {
+    "id": "transfer-gagal",
+    "chapter": "panggilan",
     "q": "Pengiriman ETH dalam withdraw gagal dan MiniVault menjalankan TransferFailed(). Apa hasilnya?",
     "options": ["Saldo tetap berkurang", "Hanya totalDeposits yang pulih", "Kedua catatan pulih dan tidak ada log Withdrawn dari penarikan itu", "Penarikan tercatat sebagai donasi"],
     "answer": 2,
     "explain": "Revert membatalkan perubahan dan log dalam panggilan itu. Biaya gas transaksi di jaringan masih bisa berlaku."
   },
   {
+    "id": "saldo-pemilik",
+    "chapter": "akses",
     "q": "Vault aktif. Pemilik kontrak memiliki saldo 1 wei dan meminta penarikan 2 wei. Apa hasil yang diharapkan?",
     "options": ["Pemilik menerima 2 wei", "InsufficientBalance()", "ZeroAmount()", "Pemilik menerima 1 wei secara otomatis"],
     "answer": 1,
     "explain": "Hak pemilik untuk menjeda kontrak tidak menambah hak tarik. MiniVault menolak seluruh permintaan dengan InsufficientBalance() tanpa argumen."
   },
   {
+    "id": "jeda-vault",
+    "chapter": "akses",
     "q": "Saat MiniVault dijeda, tindakan apa yang tetap tersedia bagi penyetor biasa?",
     "options": ["Membaca saldo melalui balanceOf", "Membuka jeda dengan unpause", "Menyetor lewat deposit", "Menarik tepat sebesar saldo"],
     "answer": 0,
     "explain": "Jeda membatasi deposit dan withdraw. Pembacaan saldo tetap tersedia, sedangkan unpause hanya untuk pemilik kontrak."
   },
   {
+    "id": "saldo-rpc",
+    "chapter": "model-ancaman",
     "q": "Aplikasi tidak berhasil membaca saldo dari RPC. Informasi apa yang sebaiknya muncul?",
     "options": ["Saldo nol yang dianggap terbaru", "Setoran terakhir dianggap hilang", "Saldo lama tanpa penanda waktu", "Saldo belum dapat dibaca dan pilihan memuat ulang"],
     "answer": 3,
     "explain": "Permintaan data yang gagal tidak memberi bukti bahwa saldo nol. Beri penanda waktu jika aplikasi masih menampilkan nilai terakhir."
   },
   {
+    "id": "overflow-uint8",
+    "chapter": "integer",
     "q": "Dalam mode bawaan Solidity 0.8.39, dua variabel uint8 berisi 250 dan 10 dijumlahkan sebagai uint8. Apa hasilnya?",
     "options": ["4", "255", "Eksekusi dibatalkan", "260"],
     "answer": 2,
     "explain": "Batas uint8 adalah 255. Penjumlahan bawaan memeriksa batas tipe. Hasil 4 berlaku pada penjumlahan unchecked dalam contoh ini."
   },
   {
+    "id": "pembulatan-share",
+    "chapter": "integer",
     "q": "Vault simulasi memiliki 12 unit aset dan 3 share. Berapa share utuh untuk setoran 5 unit jika hasil dibulatkan ke bawah?",
     "options": ["1", "2", "3", "4"],
     "answer": 0,
     "explain": "Perhitungannya 5 × 3 / 12 = 1,25. Setelah pembulatan, penyetor menerima 1 share. MiniVault sendiri mencatat wei secara langsung."
   },
   {
+    "id": "usia-oracle",
+    "chapter": "oracle",
     "q": "Harga feed sama dengan harga pembanding, tetapi umurnya 31 menit. Batas usia 30 menit. Apa keputusan sesuai kebijakan lab?",
     "options": ["Terima karena harga sama", "Tunda keputusan sampai data baru tersedia", "Ubah waktu pembaruan menjadi waktu sekarang", "Gunakan nol sebagai harga pengganti"],
     "answer": 1,
     "explain": "Usia dan selisih harga diperiksa terpisah. Kecocokan harga tidak memperbarui waktu yang dilaporkan oleh feed."
   },
   {
+    "id": "minimum-pertukaran",
+    "chapter": "frontrunning",
     "q": "Perkiraan pertukaran 1.000 unit, toleransi 100 bps, dan tenggat masih berlaku. Berapa hasil minimum menurut lab?",
     "options": ["900 unit", "999 unit", "1.000 unit", "990 unit"],
     "answer": 3,
     "explain": "100 basis poin setara 1%. Selisih maksimum 10 unit, sehingga 990 masih diterima dan 989 berada di bawah batas."
   },
   {
+    "id": "biaya-flash-loan",
+    "chapter": "flashloan",
     "q": "Dalam contoh flash loan, pokok 10.000 unit token dan biayanya 5 bps. Berapa yang harus tersedia untuk pelunasan?",
     "options": ["10.000 unit token", "10.500 unit token", "10.005 unit token", "10.005 gwei"],
     "answer": 2,
     "explain": "Biaya 5 bps dari 10.000 adalah 5 unit token. Biaya jaringan dihitung terpisah dari pelunasan pokok dan biaya pinjaman."
   },
   {
+    "id": "deadline-permit",
+    "chapter": "signature",
     "q": "Permit ERC-2612 sudah diterima kontrak token. Apa yang terjadi ketika deadline pesan itu lewat?",
     "options": ["Izin belanja otomatis nol", "Sisa izin belanja dapat tetap berlaku", "Semua koneksi situs diputus", "Transfer yang sudah selesai batal"],
     "answer": 1,
     "explain": "Deadline membatasi waktu penerimaan permit. Periksa allowance yang tersisa dan cabut izin yang tidak diperlukan di jaringan yang sesuai."
   },
   {
+    "id": "izin-koleksi",
+    "chapter": "nft",
     "q": "Dompet meminta setApprovalForAll untuk koleksi ERC-721. Apa cakupan izin itu jika disetujui?",
     "options": ["Semua NFT milik akun pada kontrak koleksi tersebut selama izin aktif", "Hanya NFT yang sedang ditampilkan", "Semua koleksi di semua jaringan", "Hanya akses membaca metadata"],
     "answer": 0,
     "explain": "Izin operator berlaku untuk token milik akun pada kontrak koleksi itu. Jika tujuannya satu NFT, periksa apakah izin per token tersedia."
   },
   {
+    "id": "sponsor-4337",
+    "chapter": "akun-abstraksi",
     "q": "Dompet ERC-4337 menyebut biaya operasi disponsori. Apa yang masih perlu diperiksa?",
     "options": ["Hanya nama sponsor", "Hanya saldo ETH", "Tujuan, nilai, izin tiap tindakan, serta syarat sponsor", "Hanya urutan operasi dalam antrean"],
     "answer": 2,
     "explain": "Paymaster dapat menanggung gas sesuai kebijakannya. Pengguna tetap perlu memahami tindakan yang dijalankan akun dan biaya lain yang mungkin berlaku."
   },
   {
+    "id": "status-bridge",
+    "chapter": "l2",
     "q": "Bridge mencatat transaksi berhasil di jaringan asal. Kapan aplikasi boleh menyatakan aset sudah diterima?",
     "options": ["Saat dompet menampilkan perkiraan biaya", "Saat transaksi asal mendapat hash", "Begitu sequencer memberi konfirmasi awal", "Setelah penyelesaian di tujuan dikonfirmasi sesuai aturan rute"],
     "answer": 3,
     "explain": "Konfirmasi asal dan penerimaan di tujuan adalah tahap berbeda. Sebagian rute memerlukan waktu tunggu atau klaim tambahan."
   },
   {
+    "id": "ltv-jaminan",
+    "chapter": "defi",
     "q": "Posisi pinjaman memiliki utang 60 dan jaminan senilai 100 dalam satuan yang sama. Nilai jaminan turun ke 80. Berapa LTV sekarang?",
     "options": ["60%", "75%", "80%", "125%"],
     "answer": 1,
     "explain": "LTV adalah utang dibagi nilai jaminan: 60 / 80 = 75%. Bandingkan dengan aturan likuidasi khusus protokol tersebut."
   },
   {
+    "id": "bukti-owasp",
+    "chapter": "owasp",
     "q": "Tim ingin mencatat persyaratan pengelolaan hak akses beserta buktinya. Rujukan OWASP mana yang paling langsung membahas kontrol tersebut?",
     "options": ["SCSVS-AUTH", "Urutan angka dalam Top 10", "Tanggal penerbitan Top 10", "Jumlah kategori risiko"],
     "answer": 0,
     "explain": "SCSVS-AUTH membahas kontrol akses dan autentikasi. SC01:2026 dapat dipakai sebagai label risiko terkait. Tim tetap perlu melampirkan hasil pengujian."
   },
   {
+    "id": "revisi-dependensi",
+    "chapter": "pola",
     "q": "Revisi dependensi berubah setelah pengujian. Apa yang perlu dilakukan sebelum meninjau rilis?",
     "options": ["Pakai laporan lama karena nama paket sama", "Hapus berkas pengunci versi", "Catat hanya nama compiler", "Tinjau perubahan, kunci revisi, dan ulangi pengujian"],
     "answer": 3,
     "explain": "Laporan perlu merujuk pada kode, dependensi, dan pengaturan yang benar-benar diuji. Perbarui bukti jika salah satunya berubah."
   },
   {
+    "id": "batas-laporan",
+    "chapter": "proyek",
     "q": "Semua kotak laporan MiniVault sudah dicentang di lab. Apa yang bisa disimpulkan?",
     "options": ["Kontrak siap menampung dana publik", "Aplikasi telah menjalankan audit otomatis", "Daftar latihan terisi dan bukti masih perlu ditinjau", "Versi yang akan dirilis pasti sama dengan versi yang diuji"],
     "answer": 2,

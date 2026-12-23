@@ -1,5 +1,7 @@
 [
   {
+    "id": "riwayat-jaringan",
+    "chapter": "blockchain",
     "q": "Satu operator mengubah transaksi lama dan menghitung ulang semua hash pada salinannya. Mengapa riwayat jaringan tidak otomatis berubah?",
     "options": [
       "Node lain memeriksa blok dan mengikuti aturan konsensus",
@@ -11,6 +13,8 @@
     "explain": "Bab 01 dan 02: tautan hash membantu mendeteksi perubahan. Salinan lokal yang konsisten tetap harus memenuhi aturan validasi dan konsensus jaringan."
   },
   {
+    "id": "kendali-alamat",
+    "chapter": "kunci",
     "q": "Alamat EOA dan kontrak kas komunitas sama-sama diawali 0x. Apa yang bisa kamu simpulkan tentang kendalinya?",
     "options": [
       "Setiap alamat memiliki satu seed phrase sendiri",
@@ -22,6 +26,8 @@
     "explain": "Bab 03: alamat EOA berasal dari public key, sedangkan alamat kontrak mengikuti aturan pembuatan kontrak. Kode akun bisa mensyaratkan persetujuan beberapa pengurus. Jangan pernah membagikan kunci privat."
   },
   {
+    "id": "permit-login",
+    "chapter": "wallet",
     "q": "Wallet menampilkan permit ERC-2612 saat kamu hanya ingin login. Apa tindakan yang tepat?",
     "options": [
       "Setujui karena tidak ada tagihan gas",
@@ -33,6 +39,8 @@
     "explain": "Bab 04: periksa domain, kontrak, spender, nilai, dan deadline. Pihak lain bisa mengajukan permit ke kontrak. Memutus koneksi situs tidak mencabut allowance."
   },
   {
+    "id": "delegasi-7702",
+    "chapter": "wallet",
     "q": "Delegasi EIP-7702 sudah terpasang. Panggilan setelah pemasangan gagal. Apa yang perlu diperiksa?",
     "options": [
       "Apakah alamat EOA berubah menjadi alamat baru",
@@ -44,6 +52,8 @@
     "explain": "Bab 04: delegasi yang berhasil diproses tetap berlaku meski eksekusi berikutnya gagal. Kunci EOA tetap berwenang. Periksa dan kelola delegasi secara terpisah dari izin token."
   },
   {
+    "id": "hasil-useroperation",
+    "chapter": "transaksi",
     "q": "Transaksi bundler ERC-4337 berhasil. Bagaimana memastikan operasi pembeli juga berhasil?",
     "options": [
       "Periksa hasil UserOperation pembeli dan bukti transfer yang sesuai",
@@ -55,6 +65,8 @@
     "explain": "Bab 04 dan 06: bundler mengirim transaksi ke EntryPoint. Setiap operasi punya hasil sendiri. Paymaster bisa menanggung gas sesuai syaratnya, tetapi tidak menjamin keberhasilan operasi."
   },
   {
+    "id": "hash-sertifikat",
+    "chapter": "hashing",
     "q": "Hash sebuah sertifikat cocok dengan catatan penerbit yang tepercaya. Apa yang didukung oleh bukti itu?",
     "options": [
       "Seluruh isi sertifikat pasti benar",
@@ -66,6 +78,8 @@
     "explain": "Bab 05: perbandingan hash dengan fungsi dan format yang sama membantu memeriksa integritas. Kebenaran isi dan ketersediaan dokumen asli perlu diperiksa terpisah."
   },
   {
+    "id": "nonce-revert",
+    "chapter": "transaksi",
     "q": "Transaksi tipe 2 dengan nonce 4 sudah masuk blok, tetapi statusnya 0x0. Apa akibatnya untuk pengirim?",
     "options": [
       "Nonce 4 bisa dipakai lagi setelah beberapa menit",
@@ -77,6 +91,8 @@
     "explain": "Bab 06 dan 07: perubahan dari panggilan yang gagal dibatalkan. Transaksi tetap tercatat, nonce pengirim bertambah, dan jaringan mengenakan biaya gas."
   },
   {
+    "id": "biaya-eksekusi",
+    "chapter": "gas",
     "q": "Base fee 25 gwei, batas tip 2 gwei, max fee 26 gwei. Berapa biaya eksekusi jika terpakai 21.000 gas?",
     "options": [
       "0,000525 ETH",
@@ -88,6 +104,8 @@
     "explain": "Bab 07: max fee menyisakan 1 gwei untuk tip setelah base fee 25 gwei. Harga efektif 26 gwei dikali 21.000 menghasilkan 546.000 gwei, yaitu 0,000546 ETH."
   },
   {
+    "id": "batas-fee",
+    "chapter": "gas",
     "q": "Apa yang terjadi jika max fee 24 gwei dan base fee blok 25 gwei?",
     "options": [
       "Transaksi tidak bisa masuk blok tersebut",
@@ -99,6 +117,8 @@
     "explain": "Bab 07: max fee harus menutup base fee blok. Transaksi yang belum masuk blok belum dikenai biaya eksekusi. Ini berbeda dari kehabisan gas saat eksekusi."
   },
   {
+    "id": "finalitas-tertunda",
+    "chapter": "konsensus",
     "q": "Blok baru masih muncul, tetapi finalitas Ethereum tertunda. Apa salah satu penjelasannya?",
     "options": [
       "Semua transaksi di blok gagal",
@@ -110,6 +130,8 @@
     "explain": "Bab 08: mengusulkan blok dan menyepakati checkpoint adalah tugas yang berbeda. Banyaknya blok baru saja tidak membuktikan suatu blok sudah final."
   },
   {
+    "id": "receipt-null",
+    "chapter": "node-rpc",
     "q": "Node mengembalikan null untuk eth_getTransactionReceipt. Apa yang sebaiknya ditampilkan aplikasi?",
     "options": [
       "Pembayaran gagal permanen",
@@ -121,6 +143,8 @@
     "explain": "Bab 09: transaksi mungkin tertunda atau belum dikenal node tersebut. Periksa jaringan dan riwayat wallet sebelum mengambil tindakan agar pembayaran tidak berulang."
   },
   {
+    "id": "peerdas-blob",
+    "chapter": "layer",
     "q": "Apa manfaat PeerDAS yang aktif sejak Fusaka untuk data blob rollup?",
     "options": [
       "Menjamin setiap node menyimpan semua blob selamanya",
@@ -132,6 +156,8 @@
     "explain": "Bab 10: PeerDAS membantu node memeriksa ketersediaan data tanpa mengunduh seluruh blob. Pengarsipan jangka panjang dan pemeriksaan keabsahan eksekusi tetap memerlukan mekanisme tersendiri."
   },
   {
+    "id": "glamsterdam-testnet",
+    "chapter": "layer",
     "q": "Pada 23 Desember 2026, fitur Glamsterdam sudah terlihat di Sepolia. Apa kesimpulan yang tepat untuk mainnet Ethereum?",
     "options": [
       "Mainnet pasti memakai aturan biaya Sepolia",
@@ -143,6 +169,8 @@
     "explain": "Bab 10: testnet memiliki jadwal sendiri. Periksa pengumuman mainnet dan riwayat aktivasi sebelum memakai perubahan biaya atau aturan baru."
   },
   {
+    "id": "cadangan-emas",
+    "chapter": "web2-web3",
     "q": "Kontrak mencatat 500 token, masing-masing menjanjikan satu gram emas. Apa yang masih perlu diperiksa?",
     "options": [
       "Laporan cadangan, pihak penyimpan, dan hak penebusan",
@@ -154,6 +182,8 @@
     "explain": "Bab 11: catatan token menunjukkan jumlah yang beredar. Keberadaan emas dan hak pemegang bergantung pada bukti cadangan, perjanjian, serta pihak yang bertanggung jawab di luar blockchain."
   },
   {
+    "id": "kontrak-stablecoin",
+    "chapter": "studi-kasus",
     "q": "Tagihan meminta stablecoin terbitan langsung di satu rollup. Log Transfer mencatat jumlah dan penerima yang benar, tetapi kontrak token berbeda. Apa keputusanmu?",
     "options": [
       "Lunasi karena simbol token sama",

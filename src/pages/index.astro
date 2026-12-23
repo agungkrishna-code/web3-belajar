@@ -1,6 +1,8 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import ReaderControls from '../components/ReaderControls.astro';
+import Backup from '../components/Backup.astro';
+import { exercises } from '../features/playground/progress';
 import { catalog } from '../lib/catalog';
 import home from '../styles/home.css?url';
 import edition from '../../curriculum/edition.json';
@@ -17,6 +19,9 @@ const search = series.flatMap(({dir, name, intro, description, items}, i) => [
     href: dir+'/#'+id, title, text: `${title} ${standards(entry.body)}`, mark: name
   }))
 ]);
+for (const { href, title } of exercises) {
+  search.push({ href, title, mark: 'Latihan kode', text: `${title} playground latihan kode` });
+}
 ---
 <Layout styles={[home]} title="Buku Besar | Belajar Web3 dari nol" description={`Belajar Web3 dalam bahasa Indonesia. Ikuti ${series.length} seri dan ${labs} lab interaktif, dari JavaScript hingga keamanan smart contract.`}>
   <script type="application/json" id="catalog-data" is:inline set:html={JSON.stringify(search).replaceAll('<', '\\u003c')} />
@@ -50,10 +55,17 @@ const search = series.flatMap(({dir, name, intro, description, items}, i) => [
       <a href={dir+'/'}>{name}</a>
       <progress aria-label={name} value="0"></progress>
       <small data-total={questions.length}></small>
+      <a class="review-link" data-questions={questions.map(q => q.id).join(',')} href={dir+'/?latihan=ulang#uji'} hidden></a>
     </div>)}
+    <h3>Latihan kode</h3>
+    {exercises.map(({ href, id, title }) => (
+      <a class="exercise-link" href={href}>{title}<span data-passed={id}></span></a>
+    ))}
     <h3>Penanda dan catatan</h3>
     <div id="notebook"></div>
+    <Backup />
     <button id="offline" class="btn btn-quiet" hidden>Simpan semua seri untuk dibaca offline</button>
+    <p class="offline-info">Unduhan mencakup alat latihan kode dan compiler Solidity (sekitar 11 MB sebelum kompresi).</p>
     <p role="status" id="download-status"></p>
   </dialog>
   <main id="konten">
@@ -102,6 +114,10 @@ const search = series.flatMap(({dir, name, intro, description, items}, i) => [
           </li>
         ))}
       </ol>
+      <div class="exercise-list">
+        <h3>Latihan kode di browser</h3>
+        {exercises.map(({ href, title }) => <a href={href}>{title}</a>)}
+      </div>
     </section>
     <section class="wrap-home guide" id="panduan" aria-labelledby="guide-title">
       <h2 id="guide-title">Panduan belajar</h2>
@@ -116,7 +132,7 @@ const search = series.flatMap(({dir, name, intro, description, items}, i) => [
         </details>
         <details>
           <summary>Bagaimana cara melanjutkan belajar?</summary>
-          <p>Pilih “Tandai bab selesai” di akhir setiap bab. Tombol di beranda membawamu ke bab yang belum selesai. Browser ini menyimpan progres bab dan skor kuis secara terpisah. Jika kamu menghapus data situs, keduanya ikut terhapus.</p>
+          <p>Pilih “Tandai bab selesai” di akhir setiap bab. Tombol di beranda membawamu ke bab yang belum selesai. Buka <a href="#belajarku">Belajarku</a> untuk mengulang soal yang salah atau mencadangkan progres sebelum berganti perangkat. Jika kamu menghapus data situs, salinan di browser ikut terhapus.</p>
         </details>
         <details>
           <summary>Bagaimana cara belajar secara lokal?</summary>
@@ -127,6 +143,7 @@ const search = series.flatMap(({dir, name, intro, description, items}, i) => [
   </main>
   <footer class="wrap-home end flex items-center">
     <a class="brand" href="#beranda"><img src="assets/book.svg" alt="" width="29" height="29">Buku Besar</a>
+    <a href="lisensi-latihan.txt">Lisensi alat latihan</a>
     <a href="#beranda">Kembali ke atas ↑</a>
   </footer>
 </Layout>

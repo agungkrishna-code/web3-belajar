@@ -1,5 +1,7 @@
 [
   {
+    "id": "provider-klien",
+    "chapter": "batas",
     "q": "Di App Router Next.js 16, di mana WagmiProvider dan QueryClientProvider dipasang untuk MiniVault?",
     "options": [
       "Di file ABI",
@@ -11,6 +13,8 @@
     "explain": "Provider memakai context React. Tandai app/providers.tsx dengan \"use client\" dan biarkan layout menjadi Server Component. Aktifkan ssr: true di config Wagmi."
   },
   {
+    "id": "hook-baca",
+    "chapter": "baca",
     "q": "Hook Wagmi mana yang dipakai untuk membaca fungsi view kontrak?",
     "options": [
       "useBalance",
@@ -22,6 +26,8 @@
     "explain": "useReadContract memanggil fungsi view atau pure dengan ABI dan argumen. useWriteContract untuk transaksi yang mengubah state."
   },
   {
+    "id": "hash-transaksi",
+    "chapter": "tulis",
     "q": "Setelah write.mutate dipanggil dari useWriteContract, write.data berisi hash. Apa artinya?",
     "options": [
       "Transaksi pasti berhasil",
@@ -33,6 +39,8 @@
     "explain": "Mutation bisa selesai sebelum transaksi masuk blok. Periksa receipt dan hash pengganti sebelum menyimpulkan hasilnya."
   },
   {
+    "id": "receipt-reverted",
+    "chapter": "status",
     "q": "Apa arti receipt.status === \"reverted\"?",
     "options": [
       "Transaksi belum dikirim",
@@ -44,6 +52,8 @@
     "explain": "Perubahan kontrak dari eksekusi itu dibatalkan. Pengirim transaksi biasa tetap membayar gas dan nonce transaksi terpakai."
   },
   {
+    "id": "gagal-menunggu",
+    "chapter": "status",
     "q": "useWaitForTransactionReceipt melaporkan error setelah wallet memberi hash. Apa langkah berikutnya?",
     "options": [
       "Simpulkan pengguna menolak",
@@ -55,6 +65,8 @@
     "explain": "Wagmi bisa melaporkan revert atau gangguan RPC sebagai error. Baca status lewat useTransactionReceipt. Timeout saja belum membuktikan transaksi hilang."
   },
   {
+    "id": "verifikasi-wallet",
+    "chapter": "tanda-tangan",
     "q": "Mengapa server memakai publicClient.verifyMessage saat mendukung smart wallet?",
     "options": [
       "Kontrak wallet bisa menentukan validitas tanda tangan lewat ERC-1271 di jaringan terkait",
@@ -66,6 +78,8 @@
     "explain": "Aturan validasi akun kontrak dapat bergantung pada state jaringan. Pilih jaringan yang diizinkan. Memeriksa satu pesan belum membuat sesi login."
   },
   {
+    "id": "nonce-siwe",
+    "chapter": "tanda-tangan",
     "q": "Mengapa server SIWE (EIP-4361) harus menandai nonce sebagai terpakai secara atomik?",
     "options": [
       "Menambah biaya gas",
@@ -77,6 +91,8 @@
     "explain": "Jika dua permintaan membawa pesan valid yang sama, hanya satu boleh membuka sesi. Nonce SIWE berbeda dari penghitung transaksi di jaringan."
   },
   {
+    "id": "env-publik",
+    "chapter": "setup",
     "q": "Awalan mana yang dipakai Next.js untuk variabel publik yang dirujuk langsung kode klien?",
     "options": [
       "NEXT_PUBLIC_",
@@ -88,6 +104,8 @@
     "explain": "Next.js memasukkan nilai publik ke bundle saat build. Isi NEXT_PUBLIC_ANVIL_VAULT dengan alamat hasil deploy lokal dan simpan kunci privat di luar aplikasi."
   },
   {
+    "id": "gas-eth-call",
+    "chapter": "baca",
     "q": "Apakah pengguna membayar gas saat aplikasi membaca balanceOf(address) lewat eth_call?",
     "options": [
       "Ya, selalu",
@@ -99,6 +117,8 @@
     "explain": "Pembacaan ini gratis dari sisi gas pengguna. Memanggil fungsi view di dalam transaksi tetap memakai gas."
   },
   {
+    "id": "parse-ether",
+    "chapter": "wagmi",
     "q": "Apa hasil parseEther(\"0.01\")?",
     "options": [
       "1000000000000000n",
@@ -110,6 +130,8 @@
     "explain": "1 ETH = 10^18 wei. 0.01 ETH = 10^16 wei = 10000000000000000n."
   },
   {
+    "id": "tipe-uint256",
+    "chapter": "baca",
     "q": "Viem mengembalikan uint256 sebagai tipe apa?",
     "options": [
       "number",
@@ -121,6 +143,8 @@
     "explain": "Nilai uint256 bisa melebihi batas aman number. Viem mengembalikannya sebagai bigint agar presisi tidak hilang."
   },
   {
+    "id": "simulasi-nominal",
+    "chapter": "tulis",
     "q": "Nominal berubah setelah simulasi deposit. Kapan tombol kirim boleh aktif lagi?",
     "options": [
       "Segera setelah teks berubah",
@@ -132,6 +156,8 @@
     "explain": "Gunakan request dari simulasi yang sesuai. Kunci tombol dan cek ulang handler untuk mencegah pengiriman ganda."
   },
   {
+    "id": "batch-5792",
+    "chapter": "tulis",
     "q": "Wallet mengembalikan id dari useSendCalls untuk batch EIP-5792. Apa yang perlu dilakukan?",
     "options": [
       "Anggap semua tindakan sukses",
@@ -143,6 +169,8 @@
     "explain": "Satu batch bisa berisi beberapa tindakan. Cek dukungan wallet dengan useCapabilities. Jika semua harus berhasil bersama, minta forceAtomic: true sebelum mengirim."
   },
   {
+    "id": "provider-6963",
+    "chapter": "connect",
     "q": "Dua ekstensi mengumumkan provider lewat EIP-6963. Bagaimana pengguna memilih di Wagmi 3?",
     "options": [
       "Tampilkan useConnectors(), lalu panggil connect.mutate dengan connector pilihan",
@@ -154,6 +182,8 @@
     "explain": "useConnectors memberi daftar pilihan. Setelah pengguna mengizinkan akun, useConnection menyediakan alamat dan jaringan aktif."
   },
   {
+    "id": "indexed-event",
+    "chapter": "event",
     "q": "Pada Deposited(address indexed akun, uint256 jumlah), apa kegunaan indexed?",
     "options": [
       "Membuat jumlah masuk ke storage",
@@ -165,6 +195,8 @@
     "explain": "Parameter indexed di-encode ke topik log. Parameter non-indexed berada di data dan tidak bisa difilter langsung."
   },
   {
+    "id": "riwayat-event",
+    "chapter": "event",
     "q": "Halaman baru dibuka setelah deposit. Bagaimana mengambil riwayat lalu mengikuti event baru?",
     "options": [
       "Pakai useBalance untuk daftar semua log",
@@ -176,6 +208,8 @@
     "explain": "useWatchContractEvent berlangganan event baru selama komponen aktif. getLogs membaca rentang blok historis."
   },
   {
+    "id": "chain-wallet",
+    "chapter": "rantai",
     "q": "Apa yang harus dilakukan jika chain wallet tidak sesuai?",
     "options": [
       "Abaikan dan kirim transaksi",
@@ -187,6 +221,8 @@
     "explain": "Bandingkan useConnection().chainId dengan jaringan tujuan, Anvil 31337 atau Sepolia 11155111. Panggil mutation useSwitchChain setelah klik dan periksa hasilnya."
   },
   {
+    "id": "jeda-setelah-simulasi",
+    "chapter": "tulis",
     "q": "Pemilik menjeda MiniVault setelah simulasi lolos. Apa yang berlaku saat deposit dieksekusi?",
     "options": [
       "Kontrak menolak deposit selama paused() bernilai true",
@@ -198,6 +234,8 @@
     "explain": "Kontrak memeriksa whenNotPaused saat eksekusi. State bisa berubah setelah simulasi. Frontend membantu pengguna, sedangkan kontrak menegakkan aturan."
   },
   {
+    "id": "verifikasi-login",
+    "chapter": "tanda-tangan",
     "q": "Di mana signature login harus diverifikasi?",
     "options": [
       "Di browser, lalu kirim boolean true ke server",
@@ -209,6 +247,8 @@
     "explain": "Server harus membandingkan pesan dengan tantangan tersimpan, memverifikasi tanda tangan dan menggunakan nonce sekali sebelum membuat sesi."
   },
   {
+    "id": "log-reorg",
+    "chapter": "event",
     "q": "Apa arti log dengan removed: true?",
     "options": [
       "Event baru",

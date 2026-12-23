@@ -1,8 +1,9 @@
 ---
-import { quizFor } from '../lib/catalog';
-import series from '../lib/series.json';
+import { catalog } from '../lib/catalog';
 import QuizForm from './QuizForm';
-const { dir, namespace, pass } = series.find(s => s.dir === Astro.params.series)!;
-const questions = quizFor(dir);
+import '../styles/review.css';
+
+const { namespace, pass, questions, items } = (await catalog()).find(s => s.dir === Astro.params.series)!;
+const chapterTitles = Object.fromEntries(items.filter(item => item.tracked).map(item => [item.id, item.title]));
 ---
-<QuizForm client:visible={{ rootMargin: '1200px' }} namespace={namespace} pass={pass} questions={questions} />
+<QuizForm client:visible={{ rootMargin: '1200px' }} {namespace} {pass} {questions} {chapterTitles} />

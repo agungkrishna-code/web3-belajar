@@ -6,6 +6,7 @@ group: "Lima proyek"
 ---
 
 import Snippet from "../../components/Snippet.astro"
+import Playground from "../../components/Playground.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 11<span class="chapter-type">PROYEK</span></p>
@@ -28,6 +29,8 @@ import Snippet from "../../components/Snippet.astro"
   <li>Setiap perubahan memancarkan event dengan nilai baru dan pengubahnya.</li>
   <li>Owner ditetapkan saat deploy dan tidak bisa diganti.</li>
 </ul>
+
+<Playground id="counter" />
 
 <div class="code-block">
   <div class="code-head"><span>src/Counter.sol</span><button class="copy-btn" type="button" data-copy-target="code-11a">Salin</button></div>

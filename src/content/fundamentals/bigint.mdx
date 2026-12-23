@@ -6,6 +6,7 @@ labs: 1
 ---
 
 import Snippet from "../../components/Snippet.astro"
+import Playground from "../../components/Playground.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 10<span class="chapter-type">ANGKA</span></p>
@@ -46,6 +47,8 @@ Number adalah floating point 64 bit. Integer yang aman hanya sampai 2 pangkat 53
 </div>
 
 Pembagian BigInt membuang pecahan menuju nol. `5n / 2n` menghasilkan `2n`, dan `-5n / 2n` menghasilkan `-2n`. Gunakan `%` untuk mengambil sisanya. Jika kamu membagi 5 wei sama rata untuk dua penerima, masih ada 1 wei yang perlu diperhitungkan.
+
+<Playground id="bigint" />
 
 ### Desimal token
 

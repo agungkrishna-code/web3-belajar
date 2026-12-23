@@ -1,0 +1,64 @@
+#backup {
+  font-size: .9375rem;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+#backup [hidden] { display: none; }
+#backup p { margin: 0 0 .75rem; color: var(--ink-soft); }
+#backup h4 { margin: 1.25rem 0 .375rem; font-size: 1rem; }
+#backup #backup-warning,
+#backup #backup-status[data-error] { color: var(--warn); }
+#backup #backup-status:empty { margin: 0; }
+#backup #backup-status:not(:empty) { margin-top: .75rem; }
+
+.backup-actions {
+  display: flex;
+  gap: .625rem;
+  flex-wrap: wrap;
+}
+
+#backup .btn {
+  flex: 1 1 11rem;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: .75rem;
+  font-size: .875rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#backup #backup-notes { flex-basis: 100%; }
+#backup .btn:enabled:hover,
+#backup .backup-choice:hover { text-decoration: underline; text-underline-offset: .2em; }
+#backup .btn:enabled:active, #backup .backup-choice:active { text-decoration-thickness: 2px; }
+#backup .btn:disabled { color: var(--muted); border-color: var(--line-strong); background: none; opacity: 1; border-style: dashed; }
+
+#backup :is(select, label, input) { cursor: pointer; }
+#backup :is(select, input):disabled, #backup label:has(input:disabled) { cursor: not-allowed; }
+#backup select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--paper);
+  padding: .4rem;
+  margin: .25rem 0 .625rem;
+  font-size: 1rem;
+}
+#backup select:hover { border-color: var(--accent); }
+#backup select:active { background: var(--accent-soft); }
+#backup .backup-choice {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: .625rem;
+  margin-bottom: .875rem;
+}
+#backup .checkbox {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--accent);
+}

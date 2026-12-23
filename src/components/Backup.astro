@@ -1,0 +1,55 @@
+---
+import { catalog } from '../lib/catalog';
+import { exercises } from '../features/playground/progress';
+import type { BackupCatalog } from '../features/backup/model';
+import '../styles/backup.css';
+
+const data: BackupCatalog = {
+  series: (await catalog()).map(({ namespace, name, items, questions }) => ({
+    namespace,
+    name,
+    chapters: items.filter(item => item.tracked).map(({ id, title }) => ({ id, title })),
+    questions: questions.map(({ id }) => id),
+  })),
+  playground: exercises.map(({ id }) => id),
+};
+---
+<section id="backup" aria-labelledby="backup-title" data-catalog={JSON.stringify(data)}>
+  <h3 id="backup-title">Cadangan belajar</h3>
+  <p>Pindahkan progres dan catatan lewat berkas JSON. Cadangan mencakup centang proyek Fondasi dan Next.js, tanpa isian rilis atau kode latihan.</p>
+  <p>Siapa pun yang membuka berkas bisa membaca catatanmu. Hapus informasi rahasia sebelum mengunduh.</p>
+  <div class="backup-actions">
+    <button type="button" class="btn btn-quiet" id="backup-export">Ekspor progres (JSON)</button>
+    <button type="button" class="btn btn-quiet" id="backup-import">Impor progres (JSON)</button>
+    <input type="file" hidden id="backup-file" aria-labelledby="backup-import" accept=".json,application/json" />
+    <button type="button" class="btn btn-quiet" id="backup-notes">Unduh catatan (Markdown)</button>
+  </div>
+  <div id="backup-preview" hidden>
+    <h4 id="backup-date" tabindex="-1"></h4>
+    <p id="backup-summary"></p>
+    <p><strong>Di browser ini:</strong> <span id="backup-current"></span></p>
+    <label for="backup-mode">Cara mengimpor</label>
+    <select class="select" id="backup-mode" aria-describedby="backup-effect">
+      <option value="merge">Gabungkan</option>
+      <option value="replace">Ganti data browser</option>
+    </select>
+    <p id="backup-effect"></p>
+    <div id="backup-conflict" hidden>
+      <p id="backup-differences"></p>
+      <label class="backup-choice"><input type="checkbox" class="checkbox" id="backup-keep" /> Pakai catatan browser saja untuk bab ini.</label>
+    </div>
+    <label class="backup-choice" id="backup-warning" hidden>
+      <input type="checkbox" class="checkbox" id="backup-confirm" />
+      Saya setuju mengganti seluruh progres dan catatan di browser ini, termasuk menghapus data yang tidak ada di cadangan.
+    </label>
+    <div class="backup-actions">
+      <button type="button" class="btn btn-primary" id="backup-apply">Gabungkan progres</button>
+      <button type="button" class="btn btn-quiet" id="backup-cancel">Batal</button>
+    </div>
+  </div>
+  <p role="status" id="backup-status"></p>
+</section>
+<script>
+  import { initBackup } from '../features/backup';
+  initBackup();
+</script>

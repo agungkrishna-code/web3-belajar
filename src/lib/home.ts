@@ -2,6 +2,8 @@ import { atom } from 'nanostores';
 import { storageKeys, watchStorage } from './storage';
 import { learningProgress, readQuiz, readStudy } from '../features/progress/model';
 import { initOffline } from '../features/offline';
+import { playgroundKey, readExercises } from '../features/playground/progress';
+import { readMistakes, reviewKey } from '../features/progress/review';
 import { topics as catalog } from '../features/search';
 
 const entries = Array.from(document.querySelectorAll<HTMLAnchorElement>('.entry'), (link) => ({
@@ -83,6 +85,10 @@ function renderLibrary({ total, count, completed }: ReturnType<typeof learningPr
   library.querySelector('#learned')!.textContent = count + ' dari ' + total + ' bab selesai';
   const focused = notebook.contains(document.activeElement) ? document.activeElement : null;
   notebook.replaceChildren();
+  const passed = readExercises();
+  for (const item of library.querySelectorAll<HTMLElement>('[data-passed]')) {
+    item.textContent = passed.some((id) => id === item.dataset.passed) ? 'Lulus' : '';
+  }
   library.querySelectorAll('.report').forEach((row, i) => {
     const { namespace, ids, link } = entries[i];
     const bar = row.querySelector('progress')!;
@@ -90,6 +96,11 @@ function renderLibrary({ total, count, completed }: ReturnType<typeof learningPr
     bar.value = completed[i];
     const label = row.querySelector('small')!;
     const best = readQuiz(namespace, Number(label.dataset.total));
+    const review = row.querySelector<HTMLAnchorElement>('.review-link')!;
+    const mistakes = readMistakes(namespace, review.dataset.questions!.split(',')).length;
+    review.hidden = mistakes === 0;
+    review.textContent = `Ulangi ${mistakes} soal yang salah`;
+    review.setAttribute('aria-label', `${review.textContent} di ${link.querySelector('h3')!.textContent}`);
     label.textContent =
       completed[i] +
       '/' +
@@ -123,16 +134,22 @@ const progressKeys = new Set([
 ]);
 const libraryKeys = entries.flatMap(({ namespace, ids }) => [
   storageKeys.quiz(namespace),
+  reviewKey(namespace),
   ...ids.map((id) => storageKeys.study(namespace, id)),
 ]);
-watchStorage([...progressKeys, ...libraryKeys], (key) => {
+watchStorage([...progressKeys, ...libraryKeys, playgroundKey], (key) => {
   if (key === null || progressKeys.has(key)) learning.set(learningProgress(entries));
   if (library.open && key !== storageKeys.last) renderLibrary(learning.get());
+});
+window.addEventListener('bukubesar:restored', () => {
+  learning.set(learningProgress(entries));
+  if (library.open) renderLibrary(learning.get());
 });
 function showLibrary() {
   learning.set(learningProgress(entries));
   renderLibrary(learning.get());
   library.showModal();
+  library.scrollTop = 0;
   void checkOffline?.();
 }
 document.querySelector<HTMLButtonElement>('#belajarku')!.onclick = showLibrary;

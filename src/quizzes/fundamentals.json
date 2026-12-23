@@ -1,5 +1,7 @@
 [
   {
+    "id": "pecahan-biner",
+    "chapter": "angka",
     "q": "Mengapa 0.1 + 0.2 === 0.3 bernilai false di JavaScript?",
     "options": [
       "Karena operator + mengubah angka menjadi string",
@@ -11,6 +13,8 @@
     "explain": "IEEE 754 menyimpan pecahan dalam basis 2. 0.1 dan 0.2 tidak punya representasi biner yang berakhir, sehingga hasil penjumlahannya 0.30000000000000004."
   },
   {
+    "id": "presisi-token",
+    "chapter": "bigint",
     "q": "AI menyarankan Number(supplyWei) / 1e18 untuk semua aset. Bagaimana kamu memeriksanya?",
     "options": [
       "Cukup lihat apakah editor menandai kesalahan sintaks",
@@ -22,6 +26,8 @@
     "explain": "Number bisa menghilangkan satu wei dari 1000000000000000001. Pembagi 10^18 juga salah untuk token dengan 6 desimal. Periksa satuan dan uji kasus batas sebelum menerima saran."
   },
   {
+    "id": "typeof-null",
+    "chapter": "nilai",
     "q": "Apa hasil typeof null?",
     "options": [
       "null",
@@ -33,6 +39,8 @@
     "explain": "typeof null mengembalikan \"object\" karena bug historis JavaScript yang dipertahankan untuk kompatibilitas. Untuk memeriksa null, gunakan value === null."
   },
   {
+    "id": "campuran-bigint",
+    "chapter": "bigint",
     "q": "Apa yang terjadi saat menjalankan 10n + 5?",
     "options": [
       "Menghasilkan 15n",
@@ -44,6 +52,8 @@
     "explain": "JavaScript menolak mencampur BigInt dan Number dalam operasi aritmetika karena berisiko kehilangan presisi. Ubah salah satunya secara eksplisit, misalnya 10n + 5n."
   },
   {
+    "id": "json-bigint",
+    "chapter": "json",
     "q": "Apa yang terjadi saat JSON.stringify({ supply: 10n })?",
     "options": [
       "Menghasilkan {\"supply\":\"10\"}",
@@ -55,6 +65,8 @@
     "explain": "JSON tidak punya tipe BigInt. Serialisasi BigInt melempar TypeError. Kirim sebagai string, misalnya supplyWei: value.toString(), lalu parse kembali dengan BigInt di penerima."
   },
   {
+    "id": "fetch-404",
+    "chapter": "api",
     "q": "fetch menerima respons HTTP 404. Apa yang dilakukan promise fetch?",
     "options": [
       "Reject dengan error 404",
@@ -66,6 +78,8 @@
     "explain": "Status 404 tetap menghasilkan Response. Periksa res.ok dan res.status. Untuk 204, res.ok bernilai true, tetapi tidak ada isi untuk dibaca sebagai JSON."
   },
   {
+    "id": "promise-all",
+    "chapter": "async",
     "q": "Dalam fungsi async, bagaimana memulai tiga permintaan independen dan menunggu ketiga hasilnya jika semua wajib berhasil?",
     "options": [
       "Tiga await berurutan di dalam loop",
@@ -77,6 +91,8 @@
     "explain": "Pemanggilan a(), b(), dan c() memulai pekerjaan. Promise.all menunggu ketiga hasil sesuai urutan masukan atau menolak saat satu gagal. Permintaan lain tidak otomatis dibatalkan."
   },
   {
+    "id": "urutan-microtask",
+    "chapter": "promise",
     "q": "Dalam satu tugas browser, kode menjadwalkan setTimeout 0, memanggil Promise.resolve().then(...), lalu mencetak log sinkron. Apa urutan lognya?",
     "options": [
       "sync, setTimeout, Promise.then",
@@ -88,6 +104,8 @@
     "explain": "Kode sinkron selesai lebih dulu. Microtask Promise dikuras sebelum event loop mengambil macrotask berikutnya, sehingga Promise.then berjalan sebelum setTimeout 0."
   },
   {
+    "id": "const-objek",
+    "chapter": "nilai",
     "q": "Apa yang dilakukan const pada objek?",
     "options": [
       "Membekukan seluruh properti objek",
@@ -99,6 +117,8 @@
     "explain": "const mengikat nama ke satu nilai. Properti objek tetap bisa berubah. Readonly di TypeScript memeriksa penulisan saat kompilasi. Object.freeze membatasi perubahan properti tingkat pertama saat program berjalan."
   },
   {
+    "id": "urut-array",
+    "chapter": "array",
     "q": "Bagaimana mengurutkan array angka tanpa mengubah urutan array asal?",
     "options": [
       "items.toSorted((a, b) => a - b)",
@@ -110,6 +130,8 @@
     "explain": "toSorted membuat salinan terurut. sort mengubah array asal. Pembanding a - b cocok untuk Number. Untuk BigInt, gunakan perbandingan yang mengembalikan Number negatif, nol, atau positif."
   },
   {
+    "id": "unknown-any",
+    "chapter": "typescript",
     "q": "Apa perbedaan utama unknown dan any di TypeScript?",
     "options": [
       "Keduanya sama, hanya berbeda penulisan",
@@ -121,6 +143,8 @@
     "explain": "unknown adalah tipe aman untuk nilai yang belum diperiksa. Kamu harus melakukan narrowing. any melewati pemeriksaan dan menyebarkan ketidakpastian ke seluruh kode."
   },
   {
+    "id": "union-kind",
+    "chapter": "typescript",
     "q": "Bagaimana cara TypeScript mempersempit union berdasarkan properti kind?",
     "options": [
       "Dengan memakai as any",
@@ -132,6 +156,8 @@
     "explain": "Discriminated union memakai properti literal seperti kind: \"native\" | \"token\". Setelah if (payment.kind === \"token\"), TypeScript tahu field mana yang tersedia."
   },
   {
+    "id": "omit-field",
+    "chapter": "generics",
     "q": "Tipe apa yang menghapus field supplyWei dari Token?",
     "options": [
       "Pick<Token, \"supplyWei\">",
@@ -143,6 +169,8 @@
     "explain": "Omit<T, K> membentuk tipe baru tanpa kunci K. Pick justru memilih kunci yang disebut. Partial membuat semua properti opsional."
   },
   {
+    "id": "validasi-token",
+    "chapter": "api-types",
     "q": "Di proyek Denominasi, respons API berisi decimals: -1 dan supplyWei: \"1.5\". Apa yang seharusnya dilakukan klien?",
     "options": [
       "Gunakan as Token agar TypeScript memperbaiki nilainya",
@@ -154,6 +182,8 @@
     "explain": "Tipe number dan string saja belum cukup. Proyek mensyaratkan decimals bulat dari 0 sampai 18 dan supplyWei berupa teks digit dalam rentang uint256. Anotasi tipe tidak mengubah respons."
   },
   {
+    "id": "batas-klien",
+    "chapter": "proyek",
     "q": "Page adalah Server Component yang langsung mengimpor TokenBoard. Bagaimana menandai batas klien agar TokenBoard dapat memakai useState dan onClick?",
     "options": [
       "Direktif \"use client\" di bagian atas file",
@@ -165,6 +195,8 @@
     "explain": "Taruh \"use client\" sebelum impor di token-board.tsx. Komponen yang diimpor dari batas klien itu tidak perlu mengulang direktif di setiap file."
   },
   {
+    "id": "rahasia-env",
+    "chapter": "proyek",
     "q": "Environment variable mana yang aman untuk API key rahasia di Next.js?",
     "options": [
       "NEXT_PUBLIC_API_KEY",
@@ -176,6 +208,8 @@
     "explain": "Simpan kunci di server. NEXT_PUBLIC_ menandai nilai untuk penggunaan di browser. Nama variabel saja tidak melindungi kunci jika kamu ikut mengirimnya dalam respons API atau props."
   },
   {
+    "id": "git-staging",
+    "chapter": "git",
     "q": "Kamu menjalankan git add README.md, mengedit lagi, lalu menjalankan git commit tanpa opsi lain. Versi mana yang tercatat?",
     "options": [
       "Versi sebelum perubahan pertama",
@@ -187,6 +221,8 @@
     "explain": "git add menyalin isi file saat itu ke index. Edit setelahnya tetap di folder kerja. Bandingkan git diff dan git diff --staged sebelum commit."
   },
   {
+    "id": "git-restore",
+    "chapter": "git",
     "q": "Kamu ingin membuang perubahan yang belum di-stage pada satu file terlacak. Perintah paling langsung adalah?",
     "options": [
       "git commit --amend",
@@ -198,6 +234,8 @@
     "explain": "git restore nama-file menimpa file kerja dengan versi di index. Periksa git diff lebih dulu. Untuk mengeluarkan perubahan dari staging sambil mempertahankan isi file kerja, gunakan git restore --staged nama-file."
   },
   {
+    "id": "npm-ci",
+    "chapter": "modul",
     "q": "Proyek punya package-lock.json yang sesuai dengan package.json. Perintah apa yang memasang ulang paket sesuai lockfile di CI?",
     "options": [
       "npm ci",
@@ -209,6 +247,8 @@
     "explain": "npm ci memasang ulang dependensi dari lockfile dan berhenti bila daftar dependensi tidak cocok. Simpan package.json dan package-lock.json bersama di Git."
   },
   {
+    "id": "find-undefined",
+    "chapter": "typescript",
     "q": "Dengan mode strict, hasil tokens.find(...) dapat berupa undefined. Apa yang perlu dilakukan sebelum membaca symbol?",
     "options": [
       "Tambahkan as any agar akses selalu berhasil",

@@ -1,7 +1,14 @@
 import { getCollection } from 'astro:content';
 import series from './series.json';
 
-export type Question = { q: string; options: string[]; answer: number; explain: string };
+export type Question = {
+  id: string;
+  chapter: string;
+  q: string;
+  options: string[];
+  answer: number;
+  explain: string;
+};
 const quizzes = import.meta.glob<Question[]>('../quizzes/*.json', { eager: true, import: 'default' });
 
 export function quizFor(dir: string) {

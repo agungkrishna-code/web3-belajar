@@ -27,7 +27,9 @@
 
 ## Jalur belajar
 
-**7 seri · 128 bab · 85 lab interaktif · 135 soal kuis**
+**7 seri · 128 bab · 85 lab interaktif · 135 soal kuis · [2 latihan kode](#latihan-kode-di-browser)**
+
+Setelah menyelesaikan kuis, kamu bisa [mengulang soal yang salah](#mengulang-soal-yang-salah). Kalau ingin melanjutkan di perangkat lain, [pindahkan progres dan catatan](#memindahkan-progres-dan-catatan) lewat berkas JSON.
 
 Pilih nama seri untuk belajar di situs. Kolom **Materi** membuka folder sumber dan panduan tiap seri di GitHub.
 
@@ -71,11 +73,46 @@ Jika kontrak lama belum punya `owner()`, mengganti ABI saja tidak akan menambahk
 
 Di [beranda](https://agungkrishna-code.github.io/web3-belajar/), tekan <kbd>/</kbd> untuk mencari bab, seri, atau standar seperti `ERC-4626`. Di dalam seri, kamu juga bisa mencari kata dalam isi bab. Pilih **Lanjut belajar** untuk membuka bab yang belum selesai di seri terakhir yang kamu baca.
 
-Gunakan **Tandai bab** untuk menyimpan penanda, **Tulis catatan** untuk mencatat hasil latihan, dan **Atur teks** untuk menyesuaikan ukuran huruf serta jarak baris. Buka **Belajarku** di beranda untuk melihat semuanya, termasuk progres bab dan nilai kuis yang dicatat terpisah.
+Gunakan **Tandai bab** untuk menyimpan penanda, **Tulis catatan** untuk mencatat hasil latihan, dan **Atur teks** untuk menyesuaikan ukuran huruf serta jarak baris. Buka [Belajarku](https://agungkrishna-code.github.io/web3-belajar/#belajarku) untuk melihat penanda, catatan, progres bab, nilai kuis, dan hasil latihan kode.
 
-**Untuk membaca offline**, buka **Belajarku**, pilih **Simpan semua seri untuk dibaca offline**, lalu tunggu konfirmasi. Materi, kuis, dan simulasi lokal bisa dibuka tanpa internet. Tautan luar tetap memerlukan koneksi. Jika browser menghapus sebagian unduhan, buka lagi **Belajarku** saat terhubung ke internet dan pilih tombol yang sama untuk melengkapi berkas yang hilang.
+### Mengulang soal yang salah
 
-> Progres dan catatan tersimpan di `localStorage` pada browser dan alamat situs yang sama. Menghapus data situs juga menghapus progres dan catatan. Data dari `file://`, situs publik, dan server lokal tidak otomatis berpindah satu sama lain.
+Pilih **Ulangi … soal yang salah** di hasil kuis atau di Belajarku. Gunakan tautan **Baca ulang** untuk membuka bab yang membahas soal tersebut. Setelah kamu memilih **Periksa jawaban**, soal yang kamu jawab dengan benar keluar dari daftar latihan.
+
+Hanya kuis lengkap yang menentukan skor terbaik dan kelulusan. Jika kamu punya skor dari edisi lama, kerjakan kuis lengkap sekali agar Buku Besar mulai mencatat soal yang perlu kamu ulang.
+
+### Memindahkan progres dan catatan
+
+1. Di perangkat asal, buka **Belajarku**, cari **Cadangan belajar**, lalu pilih **Ekspor progres (JSON)**.
+2. Pindahkan berkas `bukubesar-progres-YYYY-MM-DD.json` ke perangkat tujuan. Buka **Belajarku** di sana, pilih **Impor progres (JSON)**, lalu pilih berkas tadi (maksimal 4 MB).
+3. Bandingkan tanggal dan isi cadangan dengan data di browser. Pilih cara impor sebelum mengonfirmasi:
+   - **Gabungkan** menyatukan progres, penanda, dan daftar soal yang salah. Kamu tetap mendapat skor tertinggi dan bisa melanjutkan dari posisi baca di perangkat tujuan. Jika dua catatan untuk bab yang sama berbeda, kamu bisa menyimpan keduanya atau memilih catatan browser saja. Batasnya 5.000 karakter per bab.
+   - **Ganti data browser** menghapus progres dan catatan lokal yang tidak ada di cadangan. Ekspor data lama terlebih dahulu, lalu centang persetujuan dan pilih **Ganti progres dan catatan**.
+
+Cadangan JSON juga memuat status lulus latihan kode dan centang proyek Fondasi serta Next.js. Kode yang kamu ketik, isian rilis, dan pengaturan tampilan tidak ikut disalin.
+
+Untuk membaca catatan di luar situs, pilih **Unduh catatan (Markdown)**. Gunakan berkas JSON untuk memulihkan progres. Siapa pun yang memiliki salah satu berkas tersebut bisa membaca catatanmu. Hapus informasi rahasia sebelum mengunduh.
+
+### Belajar offline
+
+Di Belajarku, pilih **Simpan semua seri untuk dibaca offline** dan tunggu konfirmasi sebelum memutus koneksi. Unduhan mencakup materi, kuis, simulasi, kedua latihan kode, dan compiler Solidity (sekitar 11 MB sebelum kompresi). Tautan luar tetap memerlukan internet. Jika ada berkas yang hilang, sambungkan kembali perangkat ke internet dan pilih tombol yang sama untuk melengkapi unduhan.
+
+> **Unduhan offline tidak mencadangkan progres.** Browser menyimpan progres dan catatan di `localStorage` untuk alamat situs yang kamu buka. Ekspor JSON sebelum menghapus data situs, berganti browser, atau berpindah antara situs publik dan server lokal.
+
+## Latihan kode di browser
+
+Di beranda, tekan <kbd>/</kbd> dan ketik `playground`, atau buka salah satu latihan berikut. Keduanya berjalan di browser tanpa akun atau wallet.
+
+| Latihan | Yang perlu kamu perbaiki |
+| --- | --- |
+| [JavaScript: jumlahkan saldo](https://agungkrishna-code.github.io/web3-belajar/fundamentals/#latihan-bigint) | `jumlahWei("2", "3")` menghasilkan teks `"23"`. Ubah fungsi agar mengembalikan `5n` dan tetap tepat saat menjumlahkan 1 ETH dengan 1 wei. |
+| [Solidity: batasi akses Counter](https://agungkrishna-code.github.io/web3-belajar/solidity/#latihan-counter) | Siapa saja boleh memanggil `increment()`. Batasi `decrement()` agar hanya pemilik yang bisa mengurangi hitungan dan hitungan tidak bisa turun di bawah nol. |
+
+Pilih **Jalankan pengujian** sebelum mengubah kode untuk melihat kasus yang gagal. Buka **Lihat petunjuk** jika perlu, perbaiki kode, lalu jalankan pengujian lagi. **Hentikan** membatalkan proses yang sedang berjalan. **Pulihkan contoh** mengembalikan kode awal.
+
+Untuk mencoba kode sendiri, pilih **Jalankan kode saja** dan gunakan `console.log()` untuk melihat keluaran JavaScript. QuickJS menjalankan kode sinkron secara terpisah dengan batas waktu dan memori, tanpa akses ke halaman atau jaringan. Untuk Solidity, pilih **Kompilasi saja** dengan satu berkas tanpa impor. Pengujian `Counter` memakai dua akun di EVM lokal tanpa mengirim transaksi ke jaringan publik.
+
+**Salin kodemu sebelum meninggalkan halaman.** Belajarku hanya menyimpan status lulus setelah semua kasus latihan berhasil. Hasil ini terpisah dari progres bab dan nilai kuis.
 
 ## Menjalankan situs di komputer sendiri
 
@@ -96,7 +133,7 @@ Buka alamat yang muncul di terminal, biasanya `http://localhost:4321/`. Gunakan 
 | `npm run lint` | Periksa JavaScript dan TypeScript dengan Biome. |
 | `npm run format:check` | Periksa format berkas tanpa mengubah isinya. |
 | `npm run format` | Rapikan berkas JavaScript dan TypeScript. Perintah ini mengubah berkas di komputer kamu. |
-| `npm run test:unit` | Uji perhitungan lab, pencarian, dan penyimpanan tanpa membuka browser. |
+| `npm run test:unit` | Uji perhitungan lab, pencarian, daftar soal yang salah, dan pemulihan cadangan tanpa membuka browser. |
 | `npm run check` | Periksa tipe, komponen Astro, urutan bab, jumlah lab, kuis, dan versi contoh. |
 | `npm run build` | Buat beranda dan tujuh halaman seri di `dist/`. |
 | `npm run preview` | Buka hasil build di server pratinjau. |
@@ -134,7 +171,7 @@ Buka `http://127.0.0.1:4334/web3-belajar/`. Saat menerbitkan situs, sajikan isi 
 
 ## Panduan kontributor
 
-Materi ada di [src/content/](src/content/), simulasi di [src/labs/](src/labs/), dan bank soal di [src/quizzes/](src/quizzes/). Jika kamu mengubah MiniVault, periksa juga ABI frontend, perintah Cast di seri deploy, dan kriteria penerimaan di seri keamanan.
+Materi ada di [src/content/](src/content/), simulasi di [src/labs/](src/labs/), dan bank soal di [src/quizzes/](src/quizzes/). Pertahankan `id` soal saat mengubah urutan. Isi `chapter` dengan ID bab aktif di seri yang sama agar tautan baca ulang tetap berfungsi. Jika kamu mengubah MiniVault, periksa juga ABI frontend, perintah Cast di seri deploy, dan kriteria penerimaan di seri keamanan.
 
 Untuk menambahkan simulasi, ikuti contoh [lab gas](src/labs/docs/gas.js). Simpan perhitungan di [modul TypeScript](src/labs/docs/fees.ts), panggil fungsi inisialisasi dari [index.js seri](src/labs/docs/index.js), lalu tambahkan [tes perhitungan](tests/unit/gas.test.ts). Setiap seri memuat latihan pembuka dari `intro.js` jika ada. [Pemuat lab](src/features/labs.ts) mengambil `index.js` saat pembaca mulai berinteraksi atau langsung membuka bab. Gunakan [fungsi bersama](src/labs/shared/) untuk konversi satuan dan pencatatan event.
 
@@ -200,6 +237,8 @@ npm run review:curriculum
 | [catalog.ts](src/lib/catalog.ts) | Urutan bab, data navigasi, pencarian, dan ringkasan progres. |
 | [QuizForm.tsx](src/components/QuizForm.tsx) dan [lab](src/labs/) | Kuis React dengan indeks jawaban mulai dari 0. Lab memakai JavaScript, DOM, data simulasi, dan Web Crypto API. |
 | [src/features/](src/features/) | Navigasi, tema, pencarian, progres, dan pengelolaan unduhan offline. |
+| [backup](src/features/backup/) dan [review](src/features/progress/review.ts) | Validasi cadangan, penggabungan catatan, pemulihan data dan daftar soal yang perlu diulang. |
+| [Playground.astro](src/components/Playground.astro) dan [playground](src/features/playground/) | Editor dan worker untuk JavaScript serta Solidity. Versi `solc` di folder utama harus sama dengan versi di `curriculum/`. |
 | [storage.ts](src/lib/storage.ts) dan [model.ts](src/features/progress/model.ts) | Kunci penyimpanan, validasi catatan dan skor, serta pembaruan antartab. Pertahankan kunci lama agar data pembaca tetap terbaca. |
 | [src/styles/](src/styles/) | Gaya dasar di `base/`, pola lab bersama di `labs/`, dan gaya tiap seri. Komponen memakai utilitas Tailwind CSS. Shiki mewarnai kode saat build. |
 | [public/assets/](public/assets/) | Logo, ilustrasi, font DM Sans, dan lisensi font. |
@@ -209,4 +248,4 @@ npm run review:curriculum
 
 ## Lisensi
 
-[MIT](LICENSE) © 2026 agungkrishna-code.
+[MIT](LICENSE) © 2026 agungkrishna-code. Lisensi alat pihak ketiga tersedia di [Lisensi alat latihan](https://agungkrishna-code.github.io/web3-belajar/lisensi-latihan.txt) atau `dist/lisensi-latihan.txt` setelah build.

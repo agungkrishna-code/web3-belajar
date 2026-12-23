@@ -1,11 +1,15 @@
 [
   {
+    "id": "forge-test",
+    "chapter": "unit",
     "q": "Kamu ingin menjalankan unit test, fuzz test dan invariant test di folder proyek. Perintah mana yang dipakai?",
     "options": ["cast call", "anvil", "forge test", "forge build"],
     "answer": 2,
     "explain": "Forge menjalankan ketiga jenis test. forge build hanya mengompilasi proyek. Anvil menyediakan node lokal, sedangkan Cast memanggil kontrak."
   },
   {
+    "id": "konfigurasi-compiler",
+    "chapter": "proyek",
     "q": "Semua file contoh memakai pragma solidity ^0.8.39. Pengaturan mana yang menyamakan compiler dan target EVM dengan Bab 03?",
     "options": [
       "solc = \"0.8.39\" dan evm_version = \"prague\"",
@@ -17,6 +21,8 @@
     "explain": "Pragma mengizinkan beberapa versi compiler mulai 0.8.39 hingga sebelum 0.9.0. foundry.toml memilih 0.8.39 dan menetapkan Prague secara terpisah."
   },
   {
+    "id": "fuzz-bound",
+    "chapter": "fuzz",
     "q": "Saldo awal 100 wei. Bagaimana memastikan setiap percobaan fuzz menguji penarikan 1 sampai 100 wei tanpa membuang input?",
     "options": [
       "vm.assume(x > 0)",
@@ -28,6 +34,8 @@
     "explain": "bound memetakan x ke rentang inklusif. Operasi x % 100 masih bisa menghasilkan nol dan tidak pernah menghasilkan 100."
   },
   {
+    "id": "fuzz-assume",
+    "chapter": "fuzz",
     "q": "Apa yang terjadi ketika vm.assume(alice != bob) menerima dua alamat yang sama dalam fuzz test?",
     "options": [
       "Kontrak mengganti alamat Bob",
@@ -39,6 +47,8 @@
     "explain": "vm.assume menolak sampel yang tidak memenuhi kondisi. Jika terlalu banyak sampel ditolak, Forge bisa mencapai batas penolakan sebelum jumlah percobaan terpenuhi."
   },
   {
+    "id": "target-handler",
+    "chapter": "invariant",
     "q": "Mengapa MiniVaultInvariantTest mendaftarkan targetContract(address(handler))?",
     "options": [
       "Agar semua akun otomatis menjadi pemilik",
@@ -50,12 +60,16 @@
     "explain": "Handler menjadi sasaran panggilan acak. Ia menyiapkan ETH uji untuk setoran dan membatasi penarikan sesuai saldo akun yang dipilih."
   },
   {
+    "id": "invariant-donasi",
+    "chapter": "invariant",
     "q": "Handler mencatat setoran berhasil 7 ETH dan penarikan berhasil 2 ETH. Seseorang juga menyumbang 1 ETH lewat receive(). Berapa totalDeposits yang benar?",
     "options": ["5 ETH", "6 ETH", "7 ETH", "8 ETH"],
     "answer": 0,
     "explain": "Dua ghost variable memberi selisih 7 dikurangi 2, yaitu 5 ETH. Donasi menambah saldo ETH kontrak menjadi 6 ETH tanpa menambah utang ke pengguna."
   },
   {
+    "id": "akun-anvil",
+    "chapter": "anvil",
     "q": "Kamu akan memakai akun terbuka milik Anvil di Bab 14. Hasil pemeriksaan mana yang sesuai dengan latihan?",
     "options": [
       "RPC publik dengan chain ID 1",
@@ -67,6 +81,8 @@
     "explain": "Periksa alamat RPC dan chain ID sebelum memakai --unlocked. Kunci akun bawaan Anvil diketahui publik dan hanya cocok untuk latihan lokal."
   },
   {
+    "id": "simulasi-cast",
+    "chapter": "cast",
     "q": "Kamu menyimulasikan deposit() dengan cast call dan menyertakan nilai 1 ETH. Apa yang terjadi pada totalDeposits setelah simulasi selesai?",
     "options": [
       "Bertambah saat blok baru muncul",
@@ -78,6 +94,8 @@
     "explain": "cast call menjalankan simulasi tanpa menyimpan perubahan. Gunakan cast send untuk mengirim transaksi, lalu periksa receipt dan baca ulang totalDeposits."
   },
   {
+    "id": "biaya-receipt",
+    "chapter": "cast",
     "q": "Transaksi biasa di Anvil memiliki receipt berstatus 0. Bagaimana menghitung biaya eksekusinya?",
     "options": [
       "gasUsed × effectiveGasPrice",
@@ -89,6 +107,8 @@
     "explain": "Pengirim tetap membayar gas untuk transaksi gagal yang masuk blok. Perubahan saldo di dalam vault dibatalkan dan nonce pengirim tetap bertambah."
   },
   {
+    "id": "pemilik-deploy",
+    "chapter": "script",
     "q": "Bagaimana memeriksa calon pemilik MiniVault sebelum mengirim transaksi deploy?",
     "options": [
       "Jalankan forge build --sizes saja",
@@ -100,6 +120,8 @@
     "explain": "Simulasi script Bab 15 menampilkan alamat vault dan owner. MiniVault memakai pengirim transaksi pembuatan sebagai pemilik awal."
   },
   {
+    "id": "resume-script",
+    "chapter": "script",
     "q": "RPC putus setelah deploy. Kapan --resume sesuai untuk mengirim transaksi setoran berikutnya?",
     "options": [
       "Setoran sudah masuk blok dengan status 0",
@@ -111,6 +133,8 @@
     "explain": "Resume memakai catatan transaksi tanpa simulasi ulang. Periksa receipt dan nonce pending. Transaksi gagal yang sudah masuk blok juga menghabiskan nonce."
   },
   {
+    "id": "keystore-sepolia",
+    "chapter": "deploy",
     "q": "Bagaimana memakai akun khusus Sepolia tanpa menuliskan private key di riwayat perintah?",
     "options": [
       "Tulis kunci di foundry.toml",
@@ -122,6 +146,8 @@
     "explain": "cast wallet import deployer --interactive menerima kunci lewat prompt dan menyimpannya dalam keystore terenkripsi. Gunakan kata sandi yang kuat."
   },
   {
+    "id": "verifikasi-bytecode",
+    "chapter": "deploy",
     "q": "Deploy sudah berhasil tetapi verifier melaporkan bytecode berbeda. Apa yang diperiksa dahulu?",
     "options": [
       "Commit source, versi dependensi, solc, optimizer, via_ir dan target EVM saat deploy",
@@ -133,6 +159,8 @@
     "explain": "Verifier mengompilasi ulang source dengan pengaturan yang diberikan. Cocokkan juga alamat, jaringan dan argumen constructor sebelum mencoba verifikasi lagi."
   },
   {
+    "id": "argumen-revert",
+    "chapter": "proyek-akhir",
     "q": "Bob mencoba menjeda vault. Bagaimana memeriksa bahwa error OwnableUnauthorizedAccount memang memuat alamat Bob?",
     "options": [
       "Panggil vm.expectRevert() tanpa argumen",
@@ -144,6 +172,8 @@
     "explain": "Gunakan vm.prank(bob) lalu cocokkan data lengkap error. Selector saja hanya mengenali jenis error dan tidak memeriksa alamat di dalamnya."
   },
   {
+    "id": "expect-emit",
+    "chapter": "proyek-akhir",
     "q": "Event Deposited memiliki satu alamat indexed dan satu jumlah tanpa indexed. Bagaimana memeriksa keduanya beserta alamat penerbit?",
     "options": [
       "vm.expectEmit(false, false, false, false)",
@@ -155,6 +185,8 @@
     "explain": "Boolean pertama memeriksa alamat indexed pada topik 1. Boolean terakhir memeriksa data jumlah. Berikan alamat vault, pancarkan event pembanding, lalu jalankan deposit."
   },
   {
+    "id": "coverage-assert",
+    "chapter": "kualitas",
     "q": "Coverage baris mencapai 100%, tetapi test tetap lulus ketika pengurangan totalDeposits dihapus. Apa yang perlu ditambahkan?",
     "options": [
       "Lebih banyak log tanpa perbandingan",
@@ -166,6 +198,8 @@
     "explain": "Coverage mencatat eksekusi baris. Periksa hasil penarikan terhadap saldo yang diharapkan agar perubahan akuntansi yang keliru membuat test gagal."
   },
   {
+    "id": "fork-blok",
+    "chapter": "fork",
     "q": "Bagaimana mengulang test integrasi pada state Ethereum yang sama tanpa mewajibkan RPC untuk test biasa?",
     "options": [
       "Pakai blok terbaru pada setiap test",
@@ -177,6 +211,8 @@
     "explain": "Profil fork di Bab 18 memakai folder terpisah. Nomor blok menentukan kondisi awal, sementara RPC menyediakan data yang diperlukan."
   },
   {
+    "id": "counter-remix",
+    "chapter": "remix",
     "q": "Di Remix VM, akun A membuat Counter Bab 05. Akun B memanggil increment() tanpa deploy ulang. Apa hasilnya?",
     "options": [
       "Panggilan gagal dengan BukanOwner() dan count tidak berubah",
@@ -188,6 +224,8 @@
     "explain": "Constructor menyimpan alamat A. Mengganti akun di Remix hanya mengubah pengirim transaksi berikutnya."
   },
   {
+    "id": "submodule-ci",
+    "chapter": "ci",
     "q": "CI tidak menemukan forge-std/Test.sol, padahal proyek memakai submodule dan test lokal lulus. Apa yang perlu diperiksa?",
     "options": [
       "Saldo akun Sepolia",
@@ -199,6 +237,8 @@
     "explain": "Runner CI perlu mengambil isi submodule yang dicatat proyek. Pastikan forge-std/ menunjuk ke lib/forge-std/src/."
   },
   {
+    "id": "regresi-invariant",
+    "chapter": "invariant",
     "q": "Invariant gagal setelah setoran dan penarikan. Apa langkah berikutnya agar kesalahan yang sama mudah terdeteksi lagi?",
     "options": [
       "Ganti seed sampai laporan lulus",
