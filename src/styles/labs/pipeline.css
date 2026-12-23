@@ -1,0 +1,112 @@
+.pipeline {
+  margin: 16px 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.pipe-step {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 11px 13px;
+  border-top: 1px solid var(--line);
+}
+
+.pipe-step:first-child {
+  border-top: 0;
+}
+
+.pipe-dot {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+}
+
+.pipe-step strong {
+  display: block;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.pipe-step small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.pipe-state {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.pipe-step.is-active {
+  background: var(--accent-soft);
+}
+
+.pipe-step.is-active .pipe-dot,
+.pipe-step.is-ok .pipe-dot {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.pipe-step.is-ok .pipe-state {
+  color: var(--accent);
+}
+
+.pipe-step.is-bad {
+  background: var(--warn-soft);
+}
+
+.pipe-step.is-bad .pipe-dot,
+.pipe-step.is-bad .pipe-state {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.pipe-step.is-idle .pipe-dot {
+  border-style: dashed;
+}
+
+.config-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.config-preview {
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  background: var(--code-bg);
+  color: var(--code-ink);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.65;
+  white-space: pre;
+  overflow-x: auto;
+  min-height: 280px;
+}
+
+@media (max-width: 900px) {
+  .config-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

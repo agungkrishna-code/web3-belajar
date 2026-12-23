@@ -6,48 +6,40 @@ group: "Eksplorasi"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 19<span class="chapter-type">EKSPLORASI</span></p>
-  <h2>Layer 2 memindahkan eksekusi, bukan menghilangkan kepercayaan.</h2>
-  <p class="chapter-lead">Rollup menjalankan transaksi di luar Ethereum lalu memposting data atau bukti ke mainnet. Hasilnya lebih murah dan lebih cepat, dengan model keamanan yang berbeda. Bridge menambahkan lapisan lain: aset di satu chain dikunci, lalu representasinya dicetak di chain lain. Di situlah sebagian besar risiko berpusat.</p>
+  <h2>Transaksi asal selesai, aset tujuan belum terlihat</h2>
+  <p class="chapter-lead">Saat memakai jembatan lintas jaringan atau <em>bridge</em>, penerimaan aset di tujuan dapat memerlukan beberapa tahap. Periksa status rute sebelum mengirim ulang.</p>
   <ul class="goals">
-    <li>Membedakan optimistic rollup dan zk rollup.</li>
-    <li>Memahami peran sequencer, finality, dan jendela penarikan.</li>
-    <li>Menilai model kepercayaan bridge.</li>
-    <li>Mengenali bug yang khas di aplikasi lintas chain.</li>
+    <li>Bedakan konfirmasi awal, finalitas, dan waktu tunggu penarikan.</li>
+    <li>Catat bukti untuk jaringan asal dan tujuan.</li>
   </ul>
 </header>
 
-### Dua jenis rollup
+### Cara rollup menyelesaikan transaksi
+
+Rollup menjalankan transaksi di Layer 2 (L2) dan menerbitkan data yang diperlukan untuk merekonstruksi keadaan ke Layer 1 (L1). Pada banyak rollup, *sequencer* mengurutkan transaksi dan memberikan konfirmasi awal. Finalitas menunjukkan kapan hasil dapat dianggap tetap sesuai aturan jaringan. Status awal dari sequencer belum menunjukkan bahwa proses penyelesaian di L1 sudah berakhir.
 
 <div class="table-wrap">
   <table>
-    <caption>Perbandingan singkat.</caption>
-    <thead>
-      <tr><th scope="col">Aspek</th><th scope="col">Optimistic rollup</th><th scope="col">ZK rollup</th></tr>
-    </thead>
+    <caption>Dua model penyelesaian rollup</caption>
+    <thead><tr><th scope="col">Jenis</th><th scope="col">Validasi</th><th scope="col">Saat menarik ke L1</th></tr></thead>
     <tbody>
-      <tr><td>Validasi</td><td>Asumsi valid, ada jendela fraud proof.</td><td>Bukti kriptografis diverifikasi on-chain.</td></tr>
-      <tr><td>Penarikan ke L1</td><td>Menunggu jendela tantangan, bisa beberapa hari.</td><td>Lebih cepat setelah bukti diverifikasi.</td></tr>
-      <tr><td>Biaya komputasi</td><td>Lebih murah untuk umum.</td><td>Pembuatan bukti mahal, verifikasi murah.</td></tr>
-      <tr><td>Kompleksitas</td><td>Fraud proof dan data availability.</td><td>Sirkuit, prover, dan trusted setup.</td></tr>
+      <tr><td>Optimistic rollup</td><td>Usulan hasil dapat dipersoalkan dalam periode tantangan.</td><td>Jembatan bawaan dapat meminta pengguna menunggu periode tersebut dan menyelesaikan klaim.</td></tr>
+      <tr><td>ZK rollup</td><td>Kontrak L1 memeriksa bukti validitas perubahan keadaan.</td><td>Tunggu penerbitan dan verifikasi bukti serta tahapan yang disyaratkan jembatan.</td></tr>
     </tbody>
   </table>
 </div>
 
-### Sequencer dan finality
+Jika sequencer berhenti, informasi aplikasi bisa tertinggal. Tampilkan waktu pembaruan terakhir dan rujuk pengguna ke status resmi jaringan. Periksa panduan jaringan untuk jalur pemulihan atau penarikan. Waktu tunggu dan biaya berbeda antarjaringan.
 
-Sequencer mengurutkan transaksi di L2. Ia bisa lambat, down, atau menyensor transaksi. Sebagian rollup punya jalur paksa untuk memasukkan transaksi lewat L1 jika sequencer bermasalah. Finality di L2 berbeda dari finality di L1: transaksi bisa terlihat selesai di L2 tetapi belum final di L1. Aplikasi yang menunggu setoran lintas chain harus memahami perbedaan ini.
+### Catatan perjalanan aset
 
-### Bridge: siapa yang memegang aset
+1. Cocokkan ID jaringan asal dan tujuan, alamat kontrak token pada keduanya, penerima, serta alamat bridge dari dokumentasi resmi. Simbol token yang sama dapat digunakan oleh aset berbeda.
+2. Bandingkan hasil minimum setelah biaya, perkiraan waktu, kebutuhan gas di tujuan, dan siapa yang memverifikasi pesan. Jembatan pihak ketiga bisa menambah ketergantungan pada operator atau penyedia likuiditas.
+3. Simpan hash transaksi asal dan pengenal pesan. Periksa apakah rute masih menunggu penyelesaian, memerlukan klaim, atau sudah selesai.
+4. Cocokkan konfirmasi tujuan dan saldo pada jaringan yang tepat. Jika status belum jelas, gunakan kanal dukungan resmi tanpa membagikan kunci atau frasa pemulihan.
 
-<ul>
-  <li><strong>Canonical bridge:</strong> dikendalikan oleh protokol rollup. Aset dikunci di L1 dan dicetak di L2. Kepercayaan mengarah ke kontrak rollup dan mekanisme exit.</li>
-  <li><strong>Third-party bridge:</strong> validator atau multisig memegang aset. Kepercayaan mengarah ke operator dan kunci mereka.</li>
-  <li><strong>Liquidity network:</strong> penyedia likuiditas membayar di tujuan dan menagih di sumber. Risiko berpindah ke penyedia dan kontrak rute.</li>
-</ul>
-
-Bridge pihak ketiga dengan multisig 3 dari 5 memiliki model kepercayaan yang sangat berbeda dari canonical bridge. Baca dokumentasinya, cek apakah ada audit, dan pahami waktu tunggu penarikan sebelum memindahkan dana besar.
-
-<div class="warn">
-  <span class="note-label">Alamat yang sama, chain berbeda</span>
-  <p>Kontrak di L2 bisa punya alamat yang sama dengan kontrak di L1, tetapi state dan dananya terpisah. Jangan mengirim aset ke alamat yang "terlihat benar" tanpa memeriksa chain ID dan alamat bridge resmi. Frontend yang salah jaringan adalah penyebab kerugian yang tidak terlihat seperti serangan.</p>
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Transaksi asal berhasil. Jembatan menampilkan status menunggu klaim. Apa yang perlu ditampilkan aplikasi?</p>
+  <details><summary>Lihat jawaban</summary><p>Tampilkan konfirmasi asal, status menunggu klaim, jaringan tempat klaim dilakukan, dan perkiraan biaya jika tersedia. Tunda label diterima sampai ada bukti di tujuan.</p></details>
 </div>

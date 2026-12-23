@@ -23,16 +23,16 @@ import Snippet from "../../components/Snippet.astro"
 
 <div class="table-wrap">
   <table>
-    <caption>Kalau salah satu berbeda, bytecode tidak akan cocok.</caption>
+    <caption>Bandingkan input kompilasi dan data deploy sebelum mengirim source.</caption>
     <thead>
       <tr><th scope="col">Pengaturan</th><th scope="col">Contoh</th><th scope="col">Sumber umum kesalahan</th></tr>
     </thead>
     <tbody>
       <tr><td>Source</td><td>File dan isi yang sama persis</td><td>File diubah setelah deploy</td></tr>
-      <tr><td>Compiler</td><td>0.8.24</td><td>Remix memakai versi lain</td></tr>
+      <tr><td>Compiler</td><td>0.8.39</td><td>Remix memakai versi lain</td></tr>
       <tr><td>Optimizer</td><td>Aktif, runs 200</td><td>Deploy dengan runs 1, verifikasi dengan 200</td></tr>
-      <tr><td>EVM version</td><td>cancun atau target lain</td><td>Default tool berbeda</td></tr>
-      <tr><td>Constructor args</td><td>Alamat owner, supply</td><td>Lupa meng-encode atau urutan salah</td></tr>
+      <tr><td>EVM version</td><td>`prague`</td><td>Alat lain memilih target bawaan yang berbeda</td></tr>
+      <tr><td>Constructor args</td><td>Kosong untuk MiniVault</td><td>Menambahkan alamat owner padahal constructor membaca `msg.sender`</td></tr>
       <tr><td>Library</td><td>Alamat library yang di-link</td><td>Library di-deploy di alamat berbeda</td></tr>
     </tbody>
   </table>
@@ -47,11 +47,10 @@ Foundry bisa memverifikasi saat deploy dengan `--verify`, atau setelah deploy de
 <div class="code-block">
   <div class="code-head"><span>Verifikasi MiniVault</span><button class="copy-btn" type="button" data-copy-target="code-13-verify">Salin</button></div>
   <Snippet id="code-13-verify" lang="bash" code={`forge verify-contract \\
-    0xALAMAT_KONTRAK \\
+    "$VAULT" \\
     src/MiniVault.sol:MiniVault \\
     --chain sepolia \\
-    --watch \\
-    --etherscan-api-key "$ETHERSCAN_API_KEY"`} />
+    --verifier etherscan --watch`} />
 </div>
 
 <p>`--watch` menunggu hasil verifikasi. Tanpa itu, Foundry mengirim request dan keluar. Kalau kamu memakai alias `sepolia` di `foundry.toml`, pastikan alias itu menunjuk chain yang benar.</p>
@@ -65,22 +64,23 @@ Foundry bisa memverifikasi saat deploy dengan `--verify`, atau setelah deploy de
     --chain sepolia \\
     --constructor-args "$(cast abi-encode 'constructor(address,uint256)' \\
       0xALAMAT_ADMIN 1000000000000000000000000)" \\
-    --watch \\
-    --etherscan-api-key "$ETHERSCAN_API_KEY"`} />
+    --verifier etherscan --watch`} />
 </div>
 
-Di PowerShell, substitusi `$(...)` tidak berjalan seperti di bash. Jalankan `cast abi-encode` terpisah, salin hasilnya, lalu tempel sebagai nilai `--constructor-args`.
+Contoh kedua hanya untuk kontrak Token dengan dua argumen. Jangan menambahkan `--constructor-args` pada MiniVault. Foundry membaca `ETHERSCAN_API_KEY` dari environment sehingga nilainya tidak perlu ditulis di baris perintah.
 
 ### Etherscan V2 dan Sourcify
 
-Etherscan API V2 memakai satu API key untuk banyak chain. Chain dipilih dengan parameter `chainid`. Sepolia (11155111) tersedia di free tier menurut daftar chain Etherscan per November 2026. Kalau kamu memakai layanan lain, periksa dukungan API-nya.
+Etherscan API V2 menggunakan `https://api.etherscan.io/v2/api` dengan `chainid=11155111` untuk Ethereum Sepolia. Jangan gunakan URL API V1 per jaringan. Satu API key Etherscan bisa dipakai di beberapa jaringan, tetapi kuota dan akses data bergantung pada jaringan dan paket.
+
+Jika memakai API dari server, kirim `POST` dengan `module=contract`, `action=verifysourcecode`, alamat dan input kompilasi Standard JSON. Simpan GUID dari pengajuan yang diterima. Cek `action=checkverifystatus` dengan GUID itu sampai ada hasil. Respons HTTP sukses atau GUID saja belum membuktikan kecocokan. `--watch` membantu mengikuti proses ini dari terminal.
 
 Sourcify adalah verifier independen yang tidak membutuhkan API key. Ia berguna sebagai pembanding dan untuk kontrak yang ingin diverifikasi di luar Etherscan. Foundry bisa memakai Sourcify langsung.
 
 <div class="code-block">
   <div class="code-head"><span>Verifikasi Sourcify</span><button class="copy-btn" type="button" data-copy-target="code-13-sourcify">Salin</button></div>
   <Snippet id="code-13-sourcify" lang="bash" code={`forge verify-contract \\
-    0xALAMAT_KONTRAK \\
+    "$VAULT" \\
     src/MiniVault.sol:MiniVault \\
     --chain sepolia \\
     --verifier sourcify \\
@@ -127,9 +127,10 @@ Verifikasi di dua tempat tidak saling menggantikan. Etherscan lebih sering dipak
   </div>
   <div class="lab-body">
     <div class="field-row-3">
-      <div class="field"> <label for="verify-compiler">Compiler</label> <select id="verify-compiler"> <option value="0.8.24">0.8.24</option> <option value="0.8.20">0.8.20</option> <option value="0.8.26">0.8.26</option> </select> </div>
+      <div class="field"> <label for="verify-compiler">Compiler</label> <select id="verify-compiler"> <option value="0.8.39">0.8.39</option> <option value="0.8.38">0.8.38</option> <option value="0.8.37">0.8.37</option> </select> </div>
+      <div class="field"> <label for="verify-evm">Target EVM</label> <select id="verify-evm"> <option value="prague">prague</option> <option value="cancun">cancun</option> <option value="osaka">osaka</option> </select> </div>
       <div class="field"> <label for="verify-optimizer">Optimizer</label> <select id="verify-optimizer"> <option value="200">Aktif, runs 200</option> <option value="1">Aktif, runs 1</option> <option value="off">Nonaktif</option> </select> </div>
-      <div class="field"> <label for="verify-args">Constructor args</label> <select id="verify-args"> <option value="none">Tidak ada argumen</option> <option value="wrong">Argumen tertukar</option> <option value="missing">Argumen tidak dikirim</option> </select> </div>
+      <div class="field"> <label for="verify-args">Constructor args</label> <select id="verify-args"> <option value="none">Tidak ada argumen</option> <option value="wrong">Alamat owner</option> <option value="missing">Angka nol</option> </select> </div>
     </div>
     <div class="field"> <label for="verify-source">Source</label> <select id="verify-source"> <option value="same">File dan import sama</option> <option value="edited">File diedit setelah deploy</option> <option value="other">File kontrak lain</option> </select> </div>
     <div class="lab-actions"> <button class="btn btn-primary" id="verify-run" type="button">Cocokkan dengan deploy</button> <button class="btn btn-quiet" id="verify-reset" type="button">Ulangi</button> </div>
@@ -137,6 +138,6 @@ Verifikasi di dua tempat tidak saling menggantikan. Etherscan lebih sering dipak
       <li><span class="v-mark">-</span><span>Tekan tombol untuk membandingkan.</span><span class="v-state">menunggu</span></li>
     </ul>
     <p class="status" id="verify-status" role="status" aria-live="polite">Belum ada pemeriksaan.</p>
-    <p class="lab-note">Pengaturan deploy yang dipakai sebagai acuan: compiler 0.8.24, optimizer aktif runs 200, tanpa constructor args, source sama. Di proyek nyata, acuan ini harus datang dari artefak build, bukan ingatan.</p>
+    <p class="lab-note">Acuan MiniVault: compiler 0.8.39, EVM `prague`, optimizer aktif 200 runs, tanpa argumen constructor dan source yang sama. Lab menganggap `viaIR` nonaktif dan OpenZeppelin Contracts 5.6.1. Lab membandingkan pilihan, tanpa melakukan kompilasi.</p>
   </div>
 </div>

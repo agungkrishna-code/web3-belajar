@@ -6,11 +6,12 @@ labs: 1
 ---
 
 import Snippet from "../../components/Snippet.astro"
+import miniVault from '../../examples/MiniVault.sol?raw'
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 17<span class="chapter-type">PROYEK</span></p>
-  <h2>Delapan target, satu halaman yang bisa dipakai.</h2>
-  <p class="chapter-lead">Proyek akhir menggabungkan semua bab: kontrak MiniVault, config Wagmi, provider, tombol connect, kartu saldo, panel deposit, status transaksi, signature, dan event feed. Tidak ada fitur baru; yang baru adalah cara semuanya disusun agar bisa dibaca dan diuji.</p>
+  <h2>Hubungkan MiniVault ke halaman Next.js.</h2>
+  <p class="chapter-lead">Setorkan 0.01 ETH latihan melalui `deposit()`. Catat selisih saldo wallet dan vault, periksa receipt, lalu cocokkan jumlahnya dengan event `Deposited`. Uji tanda tangan pesan secara terpisah.</p>
   <ul class="goals">
     <li>Men-deploy kontrak MiniVault ke Anvil atau Sepolia.</li>
     <li>Menyusun halaman dApp dengan komponen yang terpisah.</li>
@@ -23,58 +24,24 @@ import Snippet from "../../components/Snippet.astro"
 
 <div class="code-block">
   <div class="code-head"><span>src/MiniVault.sol</span><button class="copy-btn" type="button" data-copy-target="code-17-contract">Salin</button></div>
-  <Snippet id="code-17-contract" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
-
-  contract MiniVault {
-      mapping(address => uint256) public balanceOf;
-      uint256 public totalDeposits;
-
-      event Deposited(address indexed user, uint256 amount);
-      event Withdrawn(address indexed user, uint256 amount);
-
-      error ZeroAmount();
-      error InsufficientBalance(uint256 available, uint256 requested);
-
-      function deposit() external payable {
-          if (msg.value == 0) revert ZeroAmount();
-          balanceOf[msg.sender] += msg.value;
-          totalDeposits += msg.value;
-          emit Deposited(msg.sender, msg.value);
-      }
-
-      function withdraw(uint256 amount) external {
-          uint256 available = balanceOf[msg.sender];
-          if (amount == 0) revert ZeroAmount();
-          if (amount > available) {
-              revert InsufficientBalance(available, amount);
-          }
-
-          balanceOf[msg.sender] = available - amount;
-          totalDeposits -= amount;
-          emit Withdrawn(msg.sender, amount);
-
-          (bool ok, ) = msg.sender.call{value: amount}("");
-          require(ok, "ETH transfer failed");
-      }
-  }`} />
+  <Snippet id="code-17-contract" lang="solidity" code={miniVault} />
 </div>
 
-Kontrak ini menjaga urutan checks-effects-interactions: saldo dikurangi sebelum ETH dikirim. Untuk produksi, tambahkan reentrancy guard, batas ukuran, dan test yang lebih lengkap. Latihan ini fokus pada frontend; jangan menganggap kontrak contoh ini sudah diaudit.
+Gunakan proyek Foundry dari [Tahap 4](../tools/#proyek-akhir) dengan dependensi dan remapping OpenZeppelin Contracts yang sama. Kontrak ini memakai `Ownable`, `Pausable` dan `ReentrancyGuard`. Periksa `owner()` dan `paused()` di halaman. Saat pemilik menjeda vault, deposit dan penarikan berhenti. `InsufficientBalance()` tidak membawa argumen. Event `Deposited` dan `Withdrawn` memakai `akun` dan `jumlah`. Gunakan dana latihan saja.
 
 ### Halaman utama
 
-Halaman disusun sebagai client component karena seluruh isinya bergantung pada wallet. Jika kamu ingin sebagian halaman tetap server-rendered, pecah menjadi komponen client yang lebih kecil dan biarkan teks penjelasan di server.
+Biarkan halaman menjadi Server Component. Komponen klien membaca koneksi dari provider yang sama di layout. `DepositForm` menyerahkan hash ke `TxStatus` sehingga halaman tidak perlu menyimpan salinan hash.
 
 <div class="code-block">
   <div class="code-head"><span>app/page.tsx</span><button class="copy-btn" type="button" data-copy-target="code-17-page">Salin</button></div>
-  <Snippet id="code-17-page" lang="tsx" code={`"use client";
-
-  import { ConnectButton } from "@/components/connect-button";
+  <Snippet id="code-17-page" lang="tsx" code={`import { ConnectButton } from "@/components/connect-button";
+  import { NetworkGuard } from "@/components/network-guard";
   import { AccountCard } from "@/components/account-card";
   import { BalanceCard } from "@/components/balance-card";
   import { VaultPanel } from "@/components/vault-panel";
-  import { TxStatus } from "@/components/tx-status";
+  import { VaultBalance } from "@/components/vault-balance";
+  import { DepositForm } from "@/components/deposit-form";
   import { SignMessage } from "@/components/sign-message";
   import { EventFeed } from "@/components/event-feed";
 
@@ -84,23 +51,29 @@ Halaman disusun sebagai client component karena seluruh isinya bergantung pada w
         <header>
           <h1>MiniVault</h1>
           <ConnectButton />
+          <NetworkGuard />
         </header>
 
         <section>
+          <h2>Akun dan saldo</h2>
           <AccountCard />
           <BalanceCard />
         </section>
 
         <section>
+          <h2>Deposit</h2>
           <VaultPanel />
-          <TxStatus />
+          <VaultBalance />
+          <DepositForm />
         </section>
 
         <section>
+          <h2>Tanda tangan latihan</h2>
           <SignMessage />
         </section>
 
         <section>
+          <h2>Deposit baru</h2>
           <EventFeed />
         </section>
       </main>
@@ -113,27 +86,27 @@ Halaman disusun sebagai client component karena seluruh isinya bergantung pada w
 <ol class="steps">
   <li>
     <strong>Config dan provider.</strong>
-    <p>Pastikan halaman bisa dirender dan tombol connect muncul sebelum menambah fitur lain.</p>
+    <p>Buat proyek Bab 02. Salin `lib/wagmi.ts` Bab 04, `lib/env.ts` dan `contracts/addresses.ts` Bab 14, lalu provider dan layout Bab 03. Ikuti Bab 15 untuk deploy lokal dan isi `.env.local`.</p>
   </li>
   <li>
     <strong>Connect dan address.</strong>
-    <p>Uji connect, disconnect, ganti akun, dan refresh halaman. Belum ada transaksi.</p>
+    <p>Salin `network-guard.tsx` Bab 05, `connect-button.tsx` Bab 06 dan `account-card.tsx` Bab 07 ke `components/`. Lewati contoh opsional.</p>
   </li>
   <li>
     <strong>Saldo dan baca kontrak.</strong>
-    <p>Tampilkan saldo wallet dan vault. Uji dengan akun berbeda dan chain berbeda.</p>
+    <p>Tambahkan `balance-card.tsx` Bab 07. Salin ABI dan kedua komponen Bab 08. Cocokkan struktur folder dengan Bab 14.</p>
   </li>
   <li>
     <strong>Deposit dan status.</strong>
-    <p>Simulasikan, kirim, tampilkan hash, tunggu receipt, lalu refresh saldo dan event.</p>
+    <p>Salin `lib/errors.ts` Bab 13, `components/tx-status.tsx` Bab 11, lalu hook simulasi dan form Bab 09.</p>
   </li>
   <li>
     <strong>Signature.</strong>
-    <p>Tambahkan login message dengan nonce. Verifikasi di server jika kamu punya route.</p>
+    <p>Salin `components/sign-message.tsx` dan `app/api/verify/route.ts` Bab 10. Endpoint memeriksa teks latihan tanpa membuat sesi login.</p>
   </li>
   <li>
     <strong>Event dan UX.</strong>
-    <p>Tambahkan feed, filter, state error, dan pesan yang jelas untuk setiap jalur gagal.</p>
+    <p>Tambahkan `components/event-feed.tsx` Bab 12. Ganti `app/page.tsx` dengan contoh di atas. Jalankan `npm run dev`, uji checklist, lalu hentikan dev server dan periksa `npm run lint`, `npx tsc --noEmit` dan `npm run build`.</p>
   </li>
 </ol>
 
@@ -149,12 +122,12 @@ Centang setelah kamu benar-benar mencobanya di proyek sendiri, bukan hanya memba
   </div>
   <div class="lab-body">
     <ul class="checklist" id="checklist">
-      <li><label><input type="checkbox" data-check="connect" /><span><strong>Connect wallet</strong><small>Tombol connect membuka MetaMask, menampilkan state menunggu, dan menangani penolakan.</small></span></label></li>
+      <li><label><input type="checkbox" data-check="connect" /><span><strong>Connect wallet</strong><small>Pengguna bisa memilih wallet EIP-6963, menyetujui atau menolak koneksi.</small></span></label></li>
       <li><label><input type="checkbox" data-check="address" /><span><strong>Tampilkan address</strong><small>Address aktif terlihat, bisa disalin, dan berubah saat akun wallet diganti.</small></span></label></li>
       <li><label><input type="checkbox" data-check="balance" /><span><strong>Baca saldo ETH</strong><small>Saldo wallet tampil dalam ETH dan wei, dengan loading dan error RPC.</small></span></label></li>
       <li><label><input type="checkbox" data-check="read" /><span><strong>Baca data kontrak</strong><small>`balanceOf` dan `totalDeposits` tampil dari kontrak, bukan angka hardcode.</small></span></label></li>
-      <li><label><input type="checkbox" data-check="write" /><span><strong>Kirim transaksi</strong><small>Deposit mengubah saldo wallet dan vault, dengan hash yang bisa dibuka di explorer.</small></span></label></li>
-      <li><label><input type="checkbox" data-check="sign" /><span><strong>Tanda tangan pesan</strong><small>Pesan dengan nonce ditandatangani dan diverifikasi; mengubah pesan membuat verifikasi gagal.</small></span></label></li>
+      <li><label><input type="checkbox" data-check="write" /><span><strong>Kirim transaksi</strong><small>Periksa hash deposit melalui cast di Anvil atau explorer Sepolia. Cocokkan perubahan saldo.</small></span></label></li>
+      <li><label><input type="checkbox" data-check="sign" /><span><strong>Tanda tangan pesan</strong><small>Server menerima teks asli dan menolak teks yang diubah. Kamu bisa menjelaskan fungsi nonce SIWE.</small></span></label></li>
       <li><label><input type="checkbox" data-check="status" /><span><strong>Status transaksi</strong><small>UI membedakan menunggu wallet, menunggu blok, sukses, revert, dan penolakan.</small></span></label></li>
       <li><label><input type="checkbox" data-check="event" /><span><strong>Event blockchain</strong><small>Event Deposited muncul setelah transaksi, dengan argumen dan nomor blok yang benar.</small></span></label></li>
     </ul>

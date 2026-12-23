@@ -8,30 +8,39 @@ labs: 1
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 04</p>
-  <h2>Wallet dan digital signature.</h2>
-  <p class="chapter-lead">Wallet tidak menyimpan uang. Wallet memegang kunci dan meminta izinmu untuk menandatangani. Saldo ada di blockchain, bukan di dalam aplikasi.</p>
+  <h2>Wallet dan tanda tangan digital</h2>
+  <p class="chapter-lead">Kamu ingin masuk ke situs, tetapi wallet menampilkan jumlah token dan alamat yang boleh membelanjakannya. Batalkan permintaan itu. Untuk login, situs cukup memeriksa bukti kendali akun.</p>
   <ul class="goals">
     <li>Menjelaskan apa yang terjadi saat wallet "connect".</li>
     <li>Membedakan tanda tangan pesan dan tanda tangan transaksi.</li>
     <li>Membaca izin wallet: connect, signature, approval, transaction.</li>
-    <li>Mengenali pola phishing yang menyamar sebagai login.</li>
+    <li>Menjelaskan perbedaan ERC-4337 dan delegasi EIP-7702.</li>
   </ul>
 </header>
 
 ### Wallet sebagai penandatangan
 
-Wallet adalah pengelola kunci plus antarmuka untuk menandatangani. Saat situs meminta "connect wallet", wallet biasanya hanya membagikan alamatmu. Situs bisa membaca saldo dan riwayat publik, tetapi tidak bisa memindahkan dana tanpa tanda tanganmu.
+Wallet menampilkan saldo dari jaringan dan membantu kamu mengelola akses akun. Saat kamu menyetujui permintaan `eth_requestAccounts`, situs mendapat alamat yang kamu pilih. Situs yang sudah tahu alamat itu bisa membaca saldo publik tanpa koneksi wallet.
 
-Yang berbahaya bukan tombol connect, melainkan tanda tangan yang kamu setujui setelahnya. Tanda tangan bisa berarti login, bisa berarti mengizinkan kontrak mengambil token, dan bisa berarti mengirim transaksi. Wallet yang baik menampilkan bedanya. Kamu tetap harus membaca.
+Periksa setiap permintaan secara terpisah. Situs bisa meminta izin tambahan setelah kamu terhubung. Saat wallet menampilkan beberapa tindakan sekaligus, baca setiap tujuan, nilai, dan perubahan izin sebelum menyetujui seluruh rangkaian.
+
+### Dua cara memakai smart account
+
+Pada smart account, kode bisa menentukan siapa yang boleh menyetujui tindakan, berapa batas belanja, atau bagaimana memulihkan akses. Pendekatan ini disebut **abstraksi akun** (account abstraction). Fitur yang tersedia bergantung pada kode dan dukungan wallet.
+
+**ERC-4337** mengatur cara mengirim instruksi melalui kontrak yang sudah bisa dipakai di mainnet. Wallet menyusun `UserOperation`. Layanan **bundler** menggabungkan satu atau beberapa operasi dalam transaksi ke kontrak `EntryPoint`. Kontrak ini mengoordinasikan pemeriksaan oleh akun dan menjalankan operasi yang lolos. **Paymaster** opsional bisa menanggung biaya dengan syarat tertentu. Periksa apakah sponsor meminta penggantian dalam token.
+
+**EIP-7702** memungkinkan pemilik EOA menandatangani otorisasi agar akun menjalankan kode dari alamat lain. Transaksi tipe 4 bisa memasang delegasi ini di alamat EOA yang sama. Pengirim transaksi bisa berbeda dari pemilik EOA. Delegasi yang sudah terpasang bertahan sampai diganti atau dicabut, bahkan jika panggilan berikutnya dalam transaksi itu gagal.
+
+Keduanya bisa dipakai bersama. Contohnya, EOA menunjuk kode yang mendukung ERC-4337, lalu wallet mengirim operasi lewat bundler. Periksa jaringan, alamat kode tujuan, siapa yang bisa memperbaruinya, dan cara mencabut delegasi. Tolak permintaan delegasi untuk login biasa.
 
 ### Tanda tangan: dari pesan ke bukti
 
 <ol>
-  <li>Wallet menyusun pesan yang akan ditandatangani. Untuk login, pesan biasanya berisi domain, alamat, nonce, dan waktu kedaluwarsa.</li>
-  <li>Pesan di-hash mengikuti standar tertentu, misalnya EIP-191 untuk pesan sederhana atau EIP-712 untuk data terstruktur.</li>
-  <li>Wallet menandatangani hash itu dengan private key. Private key tidak pernah keluar dari wallet.</li>
-  <li>Situs atau kontrak memverifikasi tanda tangan dengan public key dan memulihkan address penandatangan.</li>
-  <li>Kalau address cocok dan nonce valid, server menerima login. Kalau pesan berubah satu karakter, verifikasi gagal.</li>
+  <li>Untuk login dengan Sign-In with Ethereum (SIWE, ERC-4361), server menyiapkan kode sekali pakai atau nonce. Periksa domain, alamat, URI tujuan, jaringan, waktu terbit, dan masa berlaku jika ada.</li>
+  <li>Wallet menampilkan pesan SIWE dan meminta tanda tangan sesuai EIP-191. EIP-712 dipakai untuk data terstruktur seperti izin token. Format yang terbaca tetap perlu diperiksa.</li>
+  <li>Untuk tanda tangan langsung EOA, server membandingkan alamat hasil verifikasi dengan alamat yang diminta. Untuk akun kontrak yang mendukung ERC-1271, server menanyakan keabsahan tanda tangan pada kontrak di jaringan terkait.</li>
+  <li>Server mencocokkan isi pesan dengan permintaan login, memeriksa waktu, lalu menandai nonce terpakai sebelum membuka sesi. Pesan yang sama harus ditolak jika diajukan lagi.</li>
 </ol>
 
 Tanda tangan membuktikan bahwa pemegang kunci menyetujui isi pesan tertentu. Tanda tangan tidak mengenkripsi pesan dan tidak menyembunyikan isinya. Jangan menandatangani teks yang tidak kamu mengerti, terutama data terstruktur yang panjang.
@@ -43,12 +52,12 @@ Tanda tangan membuktikan bahwa pemegang kunci menyetujui isi pesan tertentu. Tan
     <p>Lab ini memakai kunci demo dari Lab 02. Kalau belum punya kunci, buat dulu di <a href="#lab-kunci">Lab 02</a>. Setelah menandatangani, ubah pesan lalu coba verifikasi lagi.</p>
   </div>
   <div class="lab-body">
-    <div class="field"> <label for="sig-message">Pesan yang ditandatangani</label> <textarea id="sig-message" spellcheck="false">{"Saya mengizinkan aplikasi demo ini membaca alamat wallet saya. Nonce: 7f3a. Berlaku sampai: 12 November 2026."}</textarea> <span class="hint">Di aplikasi nyata, pesan login harus memuat domain, nonce, dan waktu kedaluwarsa agar tidak bisa dipakai ulang.</span> </div>
+    <div class="field"> <label for="sig-message">Pesan yang ditandatangani</label> <textarea id="sig-message" spellcheck="false">{"Latihan lokal di contoh.invalid. Nomor catatan: 17."}</textarea> <span class="hint">Coba ubah 17 menjadi 18. Lab hanya memeriksa kecocokan pesan dan tanda tangan. Lab tidak membuat sesi login atau memeriksa nonce.</span> </div>
     <div class="lab-actions"> <button class="btn btn-primary btn-small" id="sig-sign" type="button">Tandatangani pesan</button> <button class="btn btn-quiet btn-small" id="sig-verify" type="button">Verifikasi</button> <button class="btn btn-quiet btn-small" id="sig-tamper" type="button">Ubah pesan</button> </div>
     <p class="status" id="sig-status" role="status" aria-live="polite">Belum ada tanda tangan.</p>
     <p class="readout" id="sig-output"></p>
     <p class="readout" id="sig-verify-output" aria-live="polite"></p>
-    <p class="inst-note">Signature di lab ini memakai ECDSA P-256 dan ditampilkan dalam base64. Signature Ethereum memakai secp256k1 dan format yang berbeda, tetapi prinsip verifikasinya sama.</p>
+    <p class="inst-note">Lab memakai ECDSA P-256 dan SHA-256. Hasilnya ditampilkan dalam base64. Transaksi langsung EOA Ethereum memakai secp256k1 dan format berbeda.</p>
   </div>
 </div>
 
@@ -62,9 +71,9 @@ Tanda tangan membuktikan bahwa pemegang kunci menyetujui isi pesan tertentu. Tan
     </thead>
     <tbody>
       <tr><td>Contoh</td><td>Login, setuju syarat, daftar allowlist</td><td>Kirim ETH, swap, mint NFT, approve token</td></tr>
-      <tr><td>Biaya gas</td><td>Tidak ada, karena tidak ditulis ke blockchain</td><td>Ada, karena transaksi disiarkan ke jaringan</td></tr>
-      <tr><td>Efek state</td><td>Tidak mengubah state blockchain</td><td>Mengubah state kalau berhasil</td></tr>
-      <tr><td>Risiko</td><td>Pesan bisa dipakai ulang kalau nonce dan domain tidak dijaga</td><td>Dana atau izin token bisa berubah permanen</td></tr>
+      <tr><td>Biaya gas</td><td>Menandatangani secara lokal tidak memakai gas</td><td>Jaringan mengenakan biaya setelah transaksi masuk blok</td></tr>
+      <tr><td>Efek pada akun</td><td>Pihak lain bisa mengajukan izin yang ditandatangani lewat transaksi terpisah</td><td>Transfer atau izin bisa berlaku. Jika eksekusi gagal, biaya tetap terpakai</td></tr>
+      <tr><td>Yang perlu dibaca</td><td>Domain, tujuan, nonce, masa berlaku, dan hak yang diberikan</td><td>Jaringan, penerima, nilai, data panggilan, dan batas biaya</td></tr>
     </tbody>
   </table>
 </div>
@@ -72,16 +81,15 @@ Tanda tangan membuktikan bahwa pemegang kunci menyetujui isi pesan tertentu. Tan
 ### Izin yang sering disalahpahami
 
 <ul>
-  <li><strong>Connect:</strong> berbagi alamat. Tidak memberi izin memindahkan dana.</li>
-  <li><strong>Login signature:</strong> membuktikan kamu memegang kunci. Tidak mengubah state. Tetap periksa domain dan isi pesan.</li>
-  <li><strong>Token approval:</strong> mengizinkan kontrak mengambil token sampai batas tertentu. Banyak situs meminta jumlah tidak terbatas. Batasi jumlah dan cabut izin lama.</li>
-  <li><strong>Permit:</strong> izin berbasis tanda tangan yang bisa dieksekusi orang lain. Mirip approval, tetapi tidak selalu memunculkan transaksi terpisah.</li>
-  <li><strong>Transaction:</strong> aksi yang ditulis ke chain dan membayar gas. Bisa berupa transfer, swap, atau panggilan kontrak.</li>
+  <li><strong>Connect</strong> membagikan alamat terpilih. Putuskan koneksi untuk menghentikan akses situs lewat wallet. Keluar dari sesi login secara terpisah.</li>
+  <li><strong>Approve</strong> pada token ERC-20 menetapkan jumlah yang boleh dibelanjakan alamat tertentu (spender). Periksa kontrak token, spender, dan batasnya (allowance). Untuk mencabut izin standar, tetapkan batas ke nol pada jaringan yang sama dan periksa hasil transaksinya.</li>
+  <li><strong>Permit</strong> pada token yang mendukung ERC-2612 memungkinkan orang lain mengajukan tanda tanganmu untuk menetapkan allowance. Deadline membatasi waktu pengajuan. Izin yang sudah tercatat bisa tetap berlaku setelah deadline.</li>
+  <li><strong>Delegasi akun</strong> memberi kode wewenang pada tingkat akun. Mencabut allowance satu token tidak menghapus delegasi atau izin sesi lain. Tinjau masing-masing lewat pengaturan wallet.</li>
 </ul>
 
 <aside class="warn">
   <span class="note-label">Penting</span>
-  <p>Drainer sering menyamar sebagai "login" atau "verifikasi wallet". Di layar wallet, periksa domain, jenis pesan, kontrak yang dituju, dan izin yang diminta. Kalau kamu tidak memahami isinya, jangan tanda tangani. Batalkan dengan aman.</p>
+  <p>Contoh: kamu ingin menukar 5 token, tetapi wallet menampilkan izin tanpa batas. Batalkan dan cari pilihan untuk membatasi izin ke 5 token. Memutus koneksi situs tidak mencabut izin yang sudah tercatat di blockchain.</p>
 </aside>
 
 ### Mengenali situs penipu
@@ -98,9 +106,9 @@ URL yang benar dan buku markah pribadi lebih kuat daripada tampilan yang meyakin
 
 <div class="practice">
   <span class="note-label">Latihan</span>
-  <p>Sebuah situs meminta kamu menandatangani pesan "Login" tanpa biaya gas. Setelah itu saldo token di wallet hilang. Apakah mungkin, dan bagaimana?</p>
+  <p>Permintaan bertuliskan Login menampilkan kolom spender, value, dan deadline. Mengapa kamu perlu berhenti meskipun wallet tidak menampilkan biaya gas?</p>
   <details>
     <summary>Lihat jawaban</summary>
-    <p>Mungkin. Tanda tangan login murni tidak bisa memindahkan dana, tetapi drainer bisa menyamarkan izin berbahaya sebagai pesan login. Contohnya tanda tangan permit atau approval yang memberi kontrak hak menarik token. Wallet yang menampilkan detail seharusnya memperlihatkan jenis izin dan kontraknya. Karena itu, jangan menandatangani pesan yang tidak kamu pahami, sekalipun labelnya "login" dan tidak ada gas.</p>
+    <p>Kolom tersebut menunjukkan kemungkinan izin belanja token. Tanda tangan permit dapat diajukan oleh pihak lain yang membayar gas. Tolak permintaan karena tujuanmu hanya masuk ke situs.</p>
   </details>
 </div>

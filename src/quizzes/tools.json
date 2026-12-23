@@ -1,222 +1,212 @@
 [
   {
-    "q": "Binary Foundry mana yang menjalankan unit test, fuzz test, dan invariant test?",
-    "options": [
-      "cast",
-      "anvil",
-      "forge",
-      "chisel"
-    ],
+    "q": "Kamu ingin menjalankan unit test, fuzz test dan invariant test di folder proyek. Perintah mana yang dipakai?",
+    "options": ["cast call", "anvil", "forge test", "forge build"],
     "answer": 2,
-    "explain": "forge menjalankan build, test, fuzz, invariant, dan script. cast berinteraksi dengan chain, anvil menyediakan node lokal."
+    "explain": "Forge menjalankan ketiga jenis test. forge build hanya mengompilasi proyek. Anvil menyediakan node lokal, sedangkan Cast memanggil kontrak."
   },
   {
-    "q": "Berapa jumlah fuzz run default di Foundry untuk test yang menerima parameter?",
+    "q": "Semua file contoh memakai pragma solidity ^0.8.39. Pengaturan mana yang menyamakan compiler dan target EVM dengan Bab 03?",
     "options": [
-      "16",
-      "256",
-      "1.000",
-      "10.000"
-    ],
-    "answer": 1,
-    "explain": "Default-nya 256 run. Angka ini bisa diubah di foundry.toml atau dengan flag --fuzz-runs."
-  },
-  {
-    "q": "Apa fungsi bound(x, min, max) pada fuzz test?",
-    "options": [
-      "Membuang input di luar rentang",
-      "Memetakan input ke rentang tanpa membuang run",
-      "Menghentikan fuzzer setelah satu kegagalan",
-      "Mengubah tipe uint256 menjadi uint8"
-    ],
-    "answer": 1,
-    "explain": "bound memetakan nilai ke rentang sehingga input selalu valid. vm.assume membuang input, yang bisa meningkatkan reject."
-  },
-  {
-    "q": "Apa yang terjadi saat vm.assume(kondisi) bernilai false?",
-    "options": [
-      "Test langsung gagal",
-      "Input tersebut dibuang dan fuzzer mencari input lain",
-      "Kontrak di-deploy ulang",
-      "Foundry mengganti seed"
-    ],
-    "answer": 1,
-    "explain": "assume membuang input yang tidak memenuhi kondisi. Terlalu banyak assume membuat fuzzer sulit menemukan input valid."
-  },
-  {
-    "q": "Di invariant test, mengapa handler perlu didaftarkan dengan targetContract(address(handler))?",
-    "options": [
-      "Agar handler otomatis di-deploy ke mainnet",
-      "Agar fuzzer memanggil fungsi handler, bukan kontrak target secara langsung",
-      "Agar gas test dihitung dua kali",
-      "Agar invariant berhenti setelah satu panggilan"
-    ],
-    "answer": 1,
-    "explain": "targetContract menentukan kontrak yang fungsinya dipanggil fuzzer. Handler membatasi input dan mencatat ghost variable."
-  },
-  {
-    "q": "Apa peran ghost variable di handler?",
-    "options": [
-      "Menyimpan private key",
-      "Mencatat state yang tidak disimpan on-chain untuk dibandingkan dengan state kontrak",
-      "Menghapus storage kontrak",
-      "Mengganti nama fungsi di trace"
-    ],
-    "answer": 1,
-    "explain": "Ghost variable mencatat akumulasi seperti total deposit atau total withdraw, lalu invariant membandingkannya dengan state kontrak."
-  },
-  {
-    "q": "Berapa chain id default Anvil?",
-    "options": [
-      "1",
-      "11155111",
-      "31337",
-      "1337"
-    ],
-    "answer": 2,
-    "explain": "Anvil default memakai chain id 31337 dan port 8545, dengan 10 akun berisi 10.000 ETH."
-  },
-  {
-    "q": "Perintah cast mana yang membaca fungsi view tanpa mengirim transaksi?",
-    "options": [
-      "cast send",
-      "cast call",
-      "cast publish",
-      "cast mktx"
-    ],
-    "answer": 1,
-    "explain": "cast call menjalankan panggilan terhadap state tanpa mengirim transaksi. cast send benar-benar mengirim dan membayar gas."
-  },
-  {
-    "q": "Apa yang dilakukan cast send?",
-    "options": [
-      "Hanya mensimulasikan panggilan",
-      "Mengirim transaksi dan mengubah state jika berhasil",
-      "Mengompilasi kontrak",
-      "Membuat node lokal"
-    ],
-    "answer": 1,
-    "explain": "cast send menandatangani dan mengirim transaksi. Di jaringan nyata, ia membayar gas dan bisa mengubah state."
-  },
-  {
-    "q": "Bagaimana menjalankan forge script dalam mode simulasi?",
-    "options": [
-      "Tambahkan --broadcast",
-      "Hilangkan --broadcast",
-      "Tambahkan --resume",
-      "Tambahkan --verify"
-    ],
-    "answer": 1,
-    "explain": "Tanpa --broadcast, Foundry mensimulasikan script terhadap state RPC dan tidak mengirim transaksi."
-  },
-  {
-    "q": "Apa fungsi flag --resume pada forge script?",
-    "options": [
-      "Mengulang deploy dari langkah pertama",
-      "Melanjutkan broadcast dari langkah yang belum selesai",
-      "Menghapus folder broadcast",
-      "Mengganti RPC endpoint"
-    ],
-    "answer": 1,
-    "explain": "Resume melanjutkan transaksi yang belum selesai tanpa mengulang langkah yang sudah berhasil."
-  },
-  {
-    "q": "Cara paling aman menyimpan private key untuk deploy dari terminal adalah ...",
-    "options": [
-      "Menulisnya di foundry.toml",
-      "Menempelkannya di perintah --private-key",
-      "Mengimpor ke keystore dan memakai --account",
-      "Menyimpannya di file README"
-    ],
-    "answer": 2,
-    "explain": "Keystore terenkripsi dan tidak muncul di shell history. Untuk mainnet, hardware wallet atau multisig lebih baik."
-  },
-  {
-    "q": "Verifikasi kontrak gagal karena bytecode tidak cocok. Apa yang paling mungkin berbeda?",
-    "options": [
-      "Alamat wallet",
-      "Versi compiler, optimizer, atau via_ir",
-      "Jumlah akun Anvil",
-      "Nama file test"
-    ],
-    "answer": 1,
-    "explain": "Verifier mereproduksi bytecode dari source dan pengaturan compiler. Perbedaan versi, optimizer, atau via_ir menghasilkan bytecode berbeda."
-  },
-  {
-    "q": "Kapan vm.expectRevert harus dipasang?",
-    "options": [
-      "Sebelum panggilan yang diharapkan revert",
-      "Setelah panggilan berhasil",
-      "Di setUp saja",
-      "Setelah test selesai"
+      "solc = \"0.8.39\" dan evm_version = \"prague\"",
+      "solc = \"0.8.38\" dan evm_version = \"prague\"",
+      "Hanya optimizer_runs = 200",
+      "Hanya pragma, tanpa memilih target EVM"
     ],
     "answer": 0,
-    "explain": "expectRevert menunggu panggilan berikutnya. Pasang tepat sebelum panggilan yang harus gagal."
+    "explain": "Pragma mengizinkan beberapa versi compiler mulai 0.8.39 hingga sebelum 0.9.0. foundry.toml memilih 0.8.39 dan menetapkan Prague secara terpisah."
   },
   {
-    "q": "Empat argumen boolean pada vm.expectEmit menentukan ...",
+    "q": "Saldo awal 100 wei. Bagaimana memastikan setiap percobaan fuzz menguji penarikan 1 sampai 100 wei tanpa membuang input?",
     "options": [
-      "Jumlah event yang diharapkan",
-      "Topik dan data mana yang harus dicocokkan",
-      "Gas maksimum event",
-      "Alamat pengirim event"
+      "vm.assume(x > 0)",
+      "x = bound(x, 1, 100)",
+      "x = x % 100",
+      "vm.deal(alice, 100)"
     ],
     "answer": 1,
-    "explain": "Boolean menunjukkan apakah topik 1, topik 2, topik 3, dan data diperiksa. Alamat emitter bisa ditambahkan sebagai argumen terpisah."
+    "explain": "bound memetakan x ke rentang inklusif. Operasi x % 100 masih bisa menghasilkan nol dan tidak pernah menghasilkan 100."
   },
   {
-    "q": "Coverage 100% berarti ...",
+    "q": "Apa yang terjadi ketika vm.assume(alice != bob) menerima dua alamat yang sama dalam fuzz test?",
     "options": [
-      "Kontrak bebas bug",
-      "Semua baris dieksekusi, tetapi assertion bisa saja tidak memeriksa apa pun",
-      "Semua cabang pasti benar",
-      "Kontrak sudah diaudit"
+      "Kontrak mengganti alamat Bob",
+      "Forge mencatat satu test lulus",
+      "Semua input berikutnya memakai alamat yang berbeda",
+      "Forge membuang sampel itu dan mencari pengganti"
+    ],
+    "answer": 3,
+    "explain": "vm.assume menolak sampel yang tidak memenuhi kondisi. Jika terlalu banyak sampel ditolak, Forge bisa mencapai batas penolakan sebelum jumlah percobaan terpenuhi."
+  },
+  {
+    "q": "Mengapa MiniVaultInvariantTest mendaftarkan targetContract(address(handler))?",
+    "options": [
+      "Agar semua akun otomatis menjadi pemilik",
+      "Agar Forge memilih aksi handler yang menyiapkan akun dan membatasi jumlah",
+      "Agar saldo di vault selalu nol",
+      "Agar Forge melewati panggilan withdraw"
     ],
     "answer": 1,
-    "explain": "Coverage mengukur eksekusi, bukan kebenaran. Test tanpa assertion bisa mencapai coverage tinggi."
+    "explain": "Handler menjadi sasaran panggilan acak. Ia menyiapkan ETH uji untuk setoran dan membatasi penarikan sesuai saldo akun yang dipilih."
   },
   {
-    "q": "Mengapa fork test sebaiknya memakai --fork-block-number?",
-    "options": [
-      "Agar gas lebih murah",
-      "Agar state dan hasil test bisa direproduksi",
-      "Agar tidak perlu RPC",
-      "Agar kontrak otomatis terverifikasi"
-    ],
-    "answer": 1,
-    "explain": "Tanpa pin blok, state berubah setiap hari. Pin blok membuat test konsisten selama RPC menyediakan arsip blok tersebut."
+    "q": "Handler mencatat setoran berhasil 7 ETH dan penarikan berhasil 2 ETH. Seseorang juga menyumbang 1 ETH lewat receive(). Berapa totalDeposits yang benar?",
+    "options": ["5 ETH", "6 ETH", "7 ETH", "8 ETH"],
+    "answer": 0,
+    "explain": "Dua ghost variable memberi selisih 7 dikurangi 2, yaitu 5 ETH. Donasi menambah saldo ETH kontrak menjadi 6 ETH tanpa menambah utang ke pengguna."
   },
   {
-    "q": "Di OpenZeppelin 5.x, bagaimana constructor Ownable ditulis?",
+    "q": "Kamu akan memakai akun terbuka milik Anvil di Bab 14. Hasil pemeriksaan mana yang sesuai dengan latihan?",
     "options": [
-      "Ownable()",
-      "Ownable(msg.sender)",
-      "Ownable(initialOwner)",
-      "Ownable(address(0))"
+      "RPC publik dengan chain ID 1",
+      "RPC Sepolia dengan chain ID 11155111",
+      "Node Anvil sendiri di http://127.0.0.1:8545 dengan chain ID 31337",
+      "Semua RPC yang menampilkan saldo ETH"
     ],
     "answer": 2,
-    "explain": "Ownable 5.x membutuhkan alamat awal, misalnya Ownable(awal) atau Ownable(msg.sender) bila deployer adalah owner."
+    "explain": "Periksa alamat RPC dan chain ID sebelum memakai --unlocked. Kunci akun bawaan Anvil diketahui publik dan hanya cocok untuk latihan lokal."
   },
   {
-    "q": "Pada verbosity mana console.log di test mulai terlihat?",
+    "q": "Kamu menyimulasikan deposit() dengan cast call dan menyertakan nilai 1 ETH. Apa yang terjadi pada totalDeposits setelah simulasi selesai?",
     "options": [
-      "-v",
-      "-vv",
-      "-vvv",
-      "-vvvv"
+      "Bertambah saat blok baru muncul",
+      "Bertambah jika pengirim pemilik vault",
+      "Berkurang sebesar gas yang terpakai",
+      "Tetap seperti sebelum simulasi"
     ],
-    "answer": 1,
-    "explain": "Log muncul pada -vv. -vvv menambahkan trace untuk test yang gagal, -vvvv untuk semua test."
+    "answer": 3,
+    "explain": "cast call menjalankan simulasi tanpa menyimpan perubahan. Gunakan cast send untuk mengirim transaksi, lalu periksa receipt dan baca ulang totalDeposits."
   },
   {
-    "q": "Invariant test gagal dan menampilkan urutan panggilan. Langkah paling tepat berikutnya?",
+    "q": "Transaksi biasa di Anvil memiliki receipt berstatus 0. Bagaimana menghitung biaya eksekusinya?",
     "options": [
-      "Menaikkan runs sampai lulus",
-      "Menghapus invariant",
-      "Mengubah urutan menjadi unit test regresi, lalu memperbaiki penyebab",
-      "Mengganti seed"
+      "gasUsed × effectiveGasPrice",
+      "Selalu nol karena eksekusi gagal",
+      "Nilai ETH yang ingin disetor",
+      "gasLimit × nilai setoran"
+    ],
+    "answer": 0,
+    "explain": "Pengirim tetap membayar gas untuk transaksi gagal yang masuk blok. Perubahan saldo di dalam vault dibatalkan dan nonce pengirim tetap bertambah."
+  },
+  {
+    "q": "Bagaimana memeriksa calon pemilik MiniVault sebelum mengirim transaksi deploy?",
+    "options": [
+      "Jalankan forge build --sizes saja",
+      "Jalankan forge script dengan --broadcast dan lihat hasilnya",
+      "Jalankan forge script dengan RPC dan --sender yang benar tanpa --broadcast atau --resume",
+      "Jalankan cast receipt tanpa hash"
     ],
     "answer": 2,
-    "explain": "Urutan panggilan adalah bukti. Ubah menjadi test regresi yang kecil, perbaiki penyebabnya, lalu jalankan invariant lagi."
+    "explain": "Simulasi script Bab 15 menampilkan alamat vault dan owner. MiniVault memakai pengirim transaksi pembuatan sebagai pemilik awal."
+  },
+  {
+    "q": "RPC putus setelah deploy. Kapan --resume sesuai untuk mengirim transaksi setoran berikutnya?",
+    "options": [
+      "Setoran sudah masuk blok dengan status 0",
+      "Setoran belum terkirim, catatan masih tersedia dan nonce akun sesuai",
+      "Akun sudah memakai nonce itu untuk transaksi lain",
+      "Setoran masih pending dan belum diperiksa"
+    ],
+    "answer": 1,
+    "explain": "Resume memakai catatan transaksi tanpa simulasi ulang. Periksa receipt dan nonce pending. Transaksi gagal yang sudah masuk blok juga menghabiskan nonce."
+  },
+  {
+    "q": "Bagaimana memakai akun khusus Sepolia tanpa menuliskan private key di riwayat perintah?",
+    "options": [
+      "Tulis kunci di foundry.toml",
+      "Tempel kunci setelah --private-key",
+      "Gunakan kunci bawaan Anvil",
+      "Impor secara interaktif ke keystore lalu gunakan --account deployer"
+    ],
+    "answer": 3,
+    "explain": "cast wallet import deployer --interactive menerima kunci lewat prompt dan menyimpannya dalam keystore terenkripsi. Gunakan kata sandi yang kuat."
+  },
+  {
+    "q": "Deploy sudah berhasil tetapi verifier melaporkan bytecode berbeda. Apa yang diperiksa dahulu?",
+    "options": [
+      "Commit source, versi dependensi, solc, optimizer, via_ir dan target EVM saat deploy",
+      "Jumlah akun yang tersedia di Remix VM",
+      "Jumlah fuzz runs pada profil CI",
+      "Tingkat detail trace Forge"
+    ],
+    "answer": 0,
+    "explain": "Verifier mengompilasi ulang source dengan pengaturan yang diberikan. Cocokkan juga alamat, jaringan dan argumen constructor sebelum mencoba verifikasi lagi."
+  },
+  {
+    "q": "Bob mencoba menjeda vault. Bagaimana memeriksa bahwa error OwnableUnauthorizedAccount memang memuat alamat Bob?",
+    "options": [
+      "Panggil vm.expectRevert() tanpa argumen",
+      "Cukup bandingkan selector lewat vm.expectPartialRevert",
+      "Pasang vm.expectRevert dengan abi.encodeWithSelector dan alamat Bob sebelum vault.pause()",
+      "Pasang vm.expectRevert setelah vault.pause()"
+    ],
+    "answer": 2,
+    "explain": "Gunakan vm.prank(bob) lalu cocokkan data lengkap error. Selector saja hanya mengenali jenis error dan tidak memeriksa alamat di dalamnya."
+  },
+  {
+    "q": "Event Deposited memiliki satu alamat indexed dan satu jumlah tanpa indexed. Bagaimana memeriksa keduanya beserta alamat penerbit?",
+    "options": [
+      "vm.expectEmit(false, false, false, false)",
+      "vm.expectEmit(true, true, true, false)",
+      "vm.expectRevert(MiniVault.ZeroAmount.selector)",
+      "vm.expectEmit(true, false, false, true, address(vault))"
+    ],
+    "answer": 3,
+    "explain": "Boolean pertama memeriksa alamat indexed pada topik 1. Boolean terakhir memeriksa data jumlah. Berikan alamat vault, pancarkan event pembanding, lalu jalankan deposit."
+  },
+  {
+    "q": "Coverage baris mencapai 100%, tetapi test tetap lulus ketika pengurangan totalDeposits dihapus. Apa yang perlu ditambahkan?",
+    "options": [
+      "Lebih banyak log tanpa perbandingan",
+      "Assertion yang memeriksa sisa kewajiban setelah penarikan",
+      "Optimizer runs yang lebih besar",
+      "Blok fork yang lebih baru"
+    ],
+    "answer": 1,
+    "explain": "Coverage mencatat eksekusi baris. Periksa hasil penarikan terhadap saldo yang diharapkan agar perubahan akuntansi yang keliru membuat test gagal."
+  },
+  {
+    "q": "Bagaimana mengulang test integrasi pada state Ethereum yang sama tanpa mewajibkan RPC untuk test biasa?",
+    "options": [
+      "Pakai blok terbaru pada setiap test",
+      "Tetapkan hanya seed fuzz",
+      "Pisahkan profil fork, pilih nomor blok tetap dan gunakan RPC yang menyediakan state historis",
+      "Naikkan verbosity menjadi -vvvvv"
+    ],
+    "answer": 2,
+    "explain": "Profil fork di Bab 18 memakai folder terpisah. Nomor blok menentukan kondisi awal, sementara RPC menyediakan data yang diperlukan."
+  },
+  {
+    "q": "Di Remix VM, akun A membuat Counter Bab 05. Akun B memanggil increment() tanpa deploy ulang. Apa hasilnya?",
+    "options": [
+      "Panggilan gagal dengan BukanOwner() dan count tidak berubah",
+      "Akun B otomatis menjadi owner",
+      "count bertambah karena akun B memiliki ETH",
+      "Counter dibuat ulang dengan count nol"
+    ],
+    "answer": 0,
+    "explain": "Constructor menyimpan alamat A. Mengganti akun di Remix hanya mengubah pengirim transaksi berikutnya."
+  },
+  {
+    "q": "CI tidak menemukan forge-std/Test.sol, padahal proyek memakai submodule dan test lokal lulus. Apa yang perlu diperiksa?",
+    "options": [
+      "Saldo akun Sepolia",
+      "Pengaturan block time di Anvil",
+      "Argumen constructor MiniVault",
+      "Referensi submodule di Git, checkout dengan submodules: recursive, dan remapping"
+    ],
+    "answer": 3,
+    "explain": "Runner CI perlu mengambil isi submodule yang dicatat proyek. Pastikan forge-std/ menunjuk ke lib/forge-std/src/."
+  },
+  {
+    "q": "Invariant gagal setelah setoran dan penarikan. Apa langkah berikutnya agar kesalahan yang sama mudah terdeteksi lagi?",
+    "options": [
+      "Ganti seed sampai laporan lulus",
+      "Simpan urutan terkecil yang gagal, buat test regresi, lalu perbaiki penyebabnya",
+      "Hapus pemeriksaan kewajiban",
+      "Turunkan depth menjadi satu"
+    ],
+    "answer": 1,
+    "explain": "Pertahankan nilai, pemanggil dan urutan yang memicu kegagalan. Jalankan test regresi sebelum dan sesudah perbaikan, lalu ulangi kampanye invariant."
   }
 ]

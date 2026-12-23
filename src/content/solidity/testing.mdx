@@ -9,12 +9,13 @@ import Snippet from "../../components/Snippet.astro"
 <header class="chapter-head">
   <p class="chapter-mark">Bab 20<span class="chapter-type">PRODUKSI</span></p>
   <h2>Testing, deploy, dan integrasi.</h2>
-  <p class="chapter-lead">Deploy bukan akhir proyek, melainkan awal dari kewajiban. Setelah kontrak hidup, kamu tidak bisa menariknya kembali. Karena itu test dan proses deploy harus lebih matang daripada kodenya.</p>
+  <p class="chapter-lead">Gunakan BasicToken dari Bab 15. Uji apakah jumlah saldo tetap sama dengan total supply setelah banyak transfer, lalu simulasikan deploy sebelum mencoba jaringan uji.</p>
   <ul class="goals">
     <li>Menulis unit test, test revert, fuzz, dan invariant.</li>
     <li>Men-deploy lewat script dan memverifikasi source code.</li>
     <li>Menghubungkan kontrak ke frontend dengan ethers v6.</li>
     <li>Menyusun checklist kesiapan mainnet.</li>
+    <li>Menyiapkan migrasi compiler ke Solidity 0.9.0.</li>
   </ul>
 </header>
 
@@ -38,28 +39,44 @@ import Snippet from "../../components/Snippet.astro"
 <div class="code-block">
   <div class="code-head"><span>test/Invariant.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-20a">Salin</button></div>
   <Snippet id="code-20a" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   import {Test} from "forge-std/Test.sol";
   import {BasicToken} from "../src/BasicToken.sol";
 
+  contract Pengirim {
+      BasicToken private immutable token;
+      address private constant ALICE = address(0xA11CE);
+      address private constant BOB = address(0xB0B);
+
+      constructor(BasicToken aset) {
+          token = aset;
+      }
+
+      function kirim(uint256 nilai, bool keAlice) external {
+          uint256 saldo = token.balanceOf(address(this));
+          uint256 jumlah = nilai % (saldo + 1);
+          token.transfer(keAlice ? ALICE : BOB, jumlah);
+      }
+  }
+
   contract TokenInvariantTest is Test {
       BasicToken token;
-      address[] pengguna;
+      Pengirim pengirim;
 
       function setUp() public {
           token = new BasicToken("Belajar Token", "BLJ", 1_000_000);
-          pengguna.push(address(0xA11CE));
-          pengguna.push(address(0xB0B));
-          pengguna.push(address(0xCA401));
+          pengirim = new Pengirim(token);
+          token.transfer(address(pengirim), 500_000 * 1e18);
+          targetContract(address(pengirim));
       }
 
       function invariant_SupplyTetap() public view {
-          uint256 total;
-          for (uint256 i = 0; i < pengguna.length; i++) {
-              total += token.balanceOf(pengguna[i]);
-          }
-          total += token.balanceOf(address(this));
+          uint256 total = token.balanceOf(address(this))
+              + token.balanceOf(address(pengirim))
+              + token.balanceOf(address(0xA11CE))
+              + token.balanceOf(address(0xB0B));
+          assertEq(token.totalSupply(), 1_000_000 * 1e18);
           assertEq(total, token.totalSupply());
       }
 
@@ -67,28 +84,33 @@ import Snippet from "../../components/Snippet.astro"
           jumlah = bound(jumlah, 0, token.balanceOf(address(this)));
           vm.assume(penerima != address(0));
           vm.assume(penerima != address(this));
+          uint256 awal = token.balanceOf(penerima);
           token.transfer(penerima, jumlah);
-          assertEq(token.balanceOf(penerima), jumlah);
+          assertEq(token.balanceOf(penerima), awal + jumlah);
       }
   }`} />
 </div>
 
-Invariant test di atas hanya memeriksa tiga pengguna dan deployer. Untuk kontrak nyata, gunakan handler dan target contract agar fuzzer bisa memanggil banyak fungsi. Foundry akan mencoba menemukan urutan panggilan yang mematahkan invariant.
+Jalankan `forge test --match-contract TokenInvariantTest -vvv`. Fuzz test mencoba jumlah dan penerima yang berbeda pada kondisi awal. Untuk invariant, `targetContract` membatasi panggilan acak ke `Pengirim`. Kontrak bantu ini hanya mengirim ke Alice atau Bob sehingga empat alamat di atas mencakup semua saldo. Jika kamu menambah penerima, ikutkan saldonya dalam perhitungan.
 
 ### Deploy dengan script
 
 <div class="code-block">
   <div class="code-head"><span>script/Deploy.s.sol</span><button class="copy-btn" type="button" data-copy-target="code-20b">Salin</button></div>
   <Snippet id="code-20b" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   import {Script} from "forge-std/Script.sol";
   import {BasicToken} from "../src/BasicToken.sol";
 
   contract Deploy is Script {
+      error JaringanSalah(uint256 chainId);
+
       function run() external returns (BasicToken token) {
-          uint256 privateKey = vm.envUint("PRIVATE_KEY");
-          vm.startBroadcast(privateKey);
+          if (block.chainid != 11155111 && block.chainid != 31337) {
+              revert JaringanSalah(block.chainid);
+          }
+          vm.startBroadcast();
 
           token = new BasicToken("Belajar Token", "BLJ", 1_000_000);
 
@@ -97,46 +119,65 @@ Invariant test di atas hanya memeriksa tiga pengguna dan deployer. Untuk kontrak
   }`} />
 </div>
 
+Mulai dari simulasi lokal dengan chain ID 31337. `vm.startBroadcast()` menandai transaksi untuk Forge. Tanpa opsi `--broadcast`, Forge hanya melakukan simulasi.
+
 <div class="code-block">
   <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-20c">Salin</button></div>
-  <Snippet id="code-20c" lang="bash" code={`forge script script/Deploy.s.sol:Deploy \\
-    --rpc-url $SEPOLIA_RPC_URL \\
-    --broadcast \\
-    --verify \\
-    --etherscan-api-key $ETHERSCAN_API_KEY
-
-  # simpan alamat kontrak yang muncul di output
-  # periksa di sepolia.etherscan.io`} />
+  <Snippet id="code-20c" lang="bash" code={`forge test
+  forge script script/Deploy.s.sol:Deploy --chain-id 31337 -vvv`} />
 </div>
 
-Verifikasi source code membuat explorer bisa menampilkan kode yang sama dengan bytecode. Tanpa verifikasi, pengguna hanya melihat bytecode dan tidak bisa membaca logika. Verifikasi bukan jaminan keamanan, tetapi syarat transparansi. Pastikan compiler version, optimization, dan constructor args sama persis.
+Untuk percobaan tambahan di Sepolia, gunakan akun uji terpisah dalam keystore terenkripsi bernama `latihan`. Siapkan `SEPOLIA_RPC_URL` dan `ETHERSCAN_API_KEY` melalui lingkungan lokal. Jangan menempelkan kunci pribadi di terminal, skrip atau frontend. Lihat <a href="../deploy/">seri deploy</a> untuk persiapan wallet dan verifikasi.
+
+<div class="code-block">
+  <div class="code-head"><span>Simulasi Sepolia</span><button class="copy-btn" type="button" data-copy-target="code-20e">Salin</button></div>
+  <Snippet id="code-20e" lang="bash" code={`cast chain-id --rpc-url "$SEPOLIA_RPC_URL"
+  forge script script/Deploy.s.sol:Deploy \\
+    --rpc-url "$SEPOLIA_RPC_URL" --account latihan -vvv`} />
+</div>
+
+Pastikan hasil `cast chain-id` adalah `11155111`, lalu periksa alamat pengirim, saldo ETH uji, argumen constructor dan estimasi gas. Jika siap mengirim, tambahkan `--broadcast --verify` pada perintah `forge script` Sepolia. Catat hash transaksi dan alamat kontrak dari receipt. Bandingkan `totalSupply()` dan saldo penerbit dengan hasil pengujian.
+
+Explorer memverifikasi kecocokan hasil kompilasi dengan bytecode. Cocokkan source, versi solc, target EVM, optimizer, pustaka dan argumen constructor. Verifikasi kode tidak menilai keamanan logika.
 
 ### Frontend dengan ethers v6
 
+Contoh opsional ini memakai proyek JavaScript dengan ethers v6 dan wallet browser. Berikan alamat BasicToken hasil deploy Sepolia ke `sambung`. Panggil fungsi ini setelah pengguna memilih untuk menyambungkan wallet. Untuk proyek Next.js dengan Viem dan Wagmi, lanjutkan ke <a href="../nextjs/">seri frontend</a>.
+
 <div class="code-block">
   <div class="code-head"><span>app.js</span><button class="copy-btn" type="button" data-copy-target="code-20d">Salin</button></div>
-  <Snippet id="code-20d" lang="solidity" code={`import {BrowserProvider, Contract, parseUnits, formatUnits} from "ethers";
+  <Snippet id="code-20d" lang="javascript" code={`import {BrowserProvider, Contract, parseUnits, formatUnits, getAddress, ZeroAddress} from "ethers";
 
-  const ALAMAT = "0x...";
   const ABI = [
     "function balanceOf(address) view returns (uint256)",
     "function transfer(address to, uint256 value) returns (bool)",
     "function decimals() view returns (uint8)"
   ];
 
-  export async function sambung() {
+  export async function sambung(alamatToken) {
+    if (!window.ethereum) throw new Error("Wallet belum tersedia");
     const provider = new BrowserProvider(window.ethereum);
     await provider.send("eth_requestAccounts", []);
+    if ((await provider.getNetwork()).chainId !== 11155111n) {
+      throw new Error("Pilih Sepolia");
+    }
+    const alamat = getAddress(alamatToken);
+    if (await provider.getCode(alamat) === "0x") throw new Error("Kontrak tidak ditemukan");
     const signer = await provider.getSigner();
-    const token = new Contract(ALAMAT, ABI, signer);
+    const token = new Contract(alamat, ABI, signer);
     return {provider, signer, token};
   }
 
-  export async function kirim(token, to, jumlah) {
+  export async function kirim({provider, token}, tujuan, jumlah) {
+    if ((await provider.getNetwork()).chainId !== 11155111n) throw new Error("Pilih Sepolia");
+    const to = getAddress(tujuan);
+    if (to === ZeroAddress) throw new Error("Alamat tujuan nol");
     const decimals = await token.decimals();
     const value = parseUnits(jumlah, Number(decimals));
+    if (value <= 0n) throw new Error("Masukkan jumlah positif");
     const tx = await token.transfer(to, value);
     const receipt = await tx.wait();
+    if (receipt?.status !== 1) throw new Error("Transfer belum terkonfirmasi");
     return receipt.hash;
   }
 
@@ -147,7 +188,16 @@ Verifikasi source code membuat explorer bisa menampilkan kode yang sama dengan b
   }`} />
 </div>
 
-Gunakan ABI minimal untuk operasi yang kamu butuhkan, atau impor artifact lengkap dari `out/`. Jangan menulis alamat kontrak di banyak tempat; simpan di konfigurasi per jaringan. Setelah transaksi dikirim, tunggu `tx.wait()` sebelum memperbarui UI, dan tangani penolakan pengguna (`ACTION_REJECTED`) sebagai keadaan normal, bukan error fatal.
+Berikan objek hasil `sambung` ke `kirim` dan jumlah sebagai string, misalnya `"0.5"`. Batas positif adalah pilihan aplikasi. Kontrak tetap mendukung transfer nol. Jika pengguna menolak permintaan (`ACTION_REJECTED`), pertahankan saldo lama. Jika jaringan atau akun berubah, sambungkan ulang dan baca saldo yang sesuai.
+
+### Migrasi dari Solidity 0.8.39 ke 0.9.0
+
+Rilis 0.9.0 mengubah aturan bahasa. `^0.8.39` mengecualikan 0.9.0. Mengganti compiler saja membuat contoh dan impor OpenZeppelin Contracts 5.6.1 tidak cocok. Simpan latihan di 0.8.39 dan lakukan percobaan migrasi pada cabang terpisah.
+
+1. Catat hasil `forge test`, ABI, layout storage, target `prague` dan pengaturan optimizer sebelum migrasi. Periksa dukungan compiler pada Foundry, `forge-std`, pustaka dan alat verifikasi.
+2. Mulai dari Counter tanpa impor. Pilih versi pustaka yang secara resmi menerima 0.9.0 sebelum memigrasikan proyek lain. Pertahankan versi lama jika belum ada pilihan kompatibel. Hindari mengedit pragma di `lib/` untuk memaksa kompilasi.
+3. Periksa [perubahan resmi 0.9.0](https://docs.soliditylang.org/en/v0.9.0/090-breaking-changes.html). ABI coder v1 dihapus. Modifier harus memiliki badan dan tidak bisa lagi memakai `virtual` atau `override`. Jika perlu, pindahkan logika yang ingin ditimpa ke fungsi `internal virtual`. Perbandingan langsung dua pointer fungsi internal juga tidak diizinkan.
+4. Di cabang migrasi, sesuaikan pragma file milikmu dan kunci compiler baru. Kompilasi ulang, jalankan unit test, fuzz dan invariant, lalu bandingkan ABI, event, custom error dan layout storage. Simulasikan deploy sebelum verifikasi di jaringan uji. Mengubah compiler lokal tidak mengubah kontrak yang sudah terpasang.
 
 ### Checklist kesiapan mainnet
 

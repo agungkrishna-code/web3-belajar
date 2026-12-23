@@ -19,7 +19,7 @@ import Snippet from "../../components/Snippet.astro"
   </ul>
 </header>
 
-### Value type: disalin, bukan ditunjuk
+### Menyalin nilai
 
 Value type menyimpan nilainya langsung. Saat kamu menugaskan ke variabel lain, nilainya disalin. Perubahan pada salinan tidak memengaruhi aslinya.
 
@@ -34,8 +34,8 @@ Value type menyimpan nilainya langsung. Saat kamu menugaskan ke variabel lain, n
       <tr><td>`uint8` sampai `uint256`</td><td>1 sampai 32 byte</td><td>0 sampai 2^n - 1</td><td>Tanpa tanda. `uint256` native EVM</td></tr>
       <tr><td>`int8` sampai `int256`</td><td>1 sampai 32 byte</td><td>-2^(n-1) sampai 2^(n-1)-1</td><td>Bisa negatif</td></tr>
       <tr><td>`address`</td><td>20 byte</td><td>`0x...` 42 karakter</td><td>Punya checksum</td></tr>
-      <tr><td>`address payable`</td><td>20 byte</td><td>Sama seperti address</td><td>Bisa dikirimi ETH</td></tr>
-      <tr><td>`bytes1` sampai `bytes32`</td><td>1 sampai 32 byte</td><td>Data biner tetap</td><td>Lebih murah dari `string`</td></tr>
+      <tr><td>`address payable`</td><td>20 byte</td><td>Sama seperti address</td><td>Penanda tipe. Penerima masih bisa menolak ETH.</td></tr>
+      <tr><td>`bytes1` sampai `bytes32`</td><td>1 sampai 32 byte</td><td>Data biner tetap</td><td>Contoh: hash `bytes32`</td></tr>
       <tr><td>`enum`</td><td>1 byte (biasanya)</td><td>Angka 0 sampai jumlah anggota - 1</td><td>Membatasi nilai yang valid</td></tr>
     </tbody>
   </table>
@@ -46,7 +46,7 @@ Nilai default tidak pernah `null`. Variabel yang belum diisi bernilai nol: `0`, 
 <div class="code-block">
   <div class="code-head"><span>TipeDasar.sol</span><button class="copy-btn" type="button" data-copy-target="code-03a">Salin</button></div>
   <Snippet id="code-03a" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   contract TipeDasar {
       // value type
@@ -63,7 +63,7 @@ Nilai default tidak pernah `null`. Variabel yang belum diisi bernilai nol: `0`, 
       uint256 public satuHari = 1 days;          // 86400 detik
       uint256 public satuMinggu = 1 weeks;       // 604800 detik
 
-      // compile-time, tidak memakai slot storage
+      // Keduanya tidak memakai slot storage.
       uint256 public constant BATAS = 100;
       address public immutable deployer;
 
@@ -90,7 +90,7 @@ Reference type menyimpan data di tempat lain dan variabelnya menyimpan referensi
 <div class="code-block">
   <div class="code-head"><span>Reference.sol</span><button class="copy-btn" type="button" data-copy-target="code-03b">Salin</button></div>
   <Snippet id="code-03b" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   contract Reference {
       struct Profil {
@@ -107,7 +107,7 @@ Reference type menyimpan data di tempat lain dan variabelnya menyimpan referensi
       }
 
       function setProfil(string calldata nama) external {
-          profil[msg.sender] = Profil(nama, 0); // struct literal
+          profil[msg.sender].nama = nama;
       }
 
       function poinNaik() external {
@@ -119,7 +119,7 @@ Reference type menyimpan data di tempat lain dan variabelnya menyimpan referensi
 
 ### Memilih ukuran integer
 
-Gunakan `uint256` sebagai default. Ia native, tidak memerlukan konversi, dan paling aman untuk perhitungan umum. `uint8` atau `uint128` hanya menghemat storage kalau beberapa variabel kecil dideklarasikan berurutan sehingga bisa dipaketkan dalam satu slot 32 byte. Di dalam memori dan stack, EVM tetap memakai 256 bit, jadi tidak ada penghematan gas dari tipe kecil.
+Mulai dengan `uint256` untuk perhitungan umum. `uint8` atau `uint128` bisa menghemat storage jika beberapa nilai muat bersama dalam satu slot 32 byte. Di stack, EVM tetap memakai 256 bit. Ukur biaya sebelum memperkecil tipe agar kamu tahu apakah penghematannya sepadan.
 
 Sejak Solidity 0.8, overflow dan underflow pada integer <em>checked</em> dan otomatis revert. Kamu bisa mematikan pemeriksaan dengan `unchecked` hanya ketika kamu yakin secara matematis, misalnya pada pengurangan yang sudah dicek sebelumnya. Jangan memakai `unchecked` untuk mengejar gas sebelum ada bukti bahwa itu hotspot.
 
@@ -127,7 +127,7 @@ Sejak Solidity 0.8, overflow dan underflow pada integer <em>checked</em> dan oto
 
 Blockchain menyimpan nilai dalam wei. `1 ether` adalah literal untuk `10**18 wei`. Satuan waktu juga literal: `1 seconds`, `1 minutes`, `1 hours`, `1 days`, `1 weeks`. Tidak ada bulan atau tahun karena panjangnya tidak tetap.
 
-Jangan mengandalkan `block.timestamp` untuk presisi tinggi. Validator punya ruang geser beberapa detik. Untuk batas waktu yang longgar, timestamp cukup. Untuk lelang presisi milidetik, mekanisme on-chain murni adalah pilihan yang salah.
+`block.timestamp` menyatakan waktu blok dalam detik. Di Ethereum, waktu ini mengikuti slot konsensus. Transaksi bisa masuk lebih lambat dari saat kamu mengirimnya. Untuk tenggat, uji kondisi sebelum, tepat pada, dan sesudah batas waktu.
 
 <div class="lab" id="lab-tipe">
   <div class="lab-head">
@@ -137,7 +137,7 @@ Jangan mengandalkan `block.timestamp` untuk presisi tinggi. Validator punya ruan
   </div>
   <div class="lab-body">
     <div class="inline-form">
-      <div class="field"> <label for="unit-eth">Jumlah ETH</label> <input id="unit-eth" type="text" inputmode="decimal" value="0.05" autocomplete="off" spellcheck="false" /> </div>
+      <div class="field"> <label for="unit-eth">Jumlah ETH</label> <input id="unit-eth" type="text" inputmode="decimal" value="0.05" maxlength="80" autocomplete="off" spellcheck="false" /> </div>
       <div class="field"> <label for="unit-type">Tipe integer</label> <select id="unit-type"> <option value="8">uint8</option> <option value="16">uint16</option> <option value="64">uint64</option> <option value="256" selected="">uint256</option> </select> </div>
     </div>
     <dl class="kv">
@@ -150,7 +150,7 @@ Jangan mengandalkan `block.timestamp` untuk presisi tinggi. Validator punya ruan
       <dt>batas tipe</dt>
       <dd id="unit-range">-</dd>
       <dt>status</dt>
-      <dd id="unit-status">-</dd>
+      <dd id="unit-status" role="status">-</dd>
     </dl>
     <p class="lab-note">Perhitungan memakai string dan BigInt agar tidak kehilangan presisi. Contoh `0.1 + 0.2` pada floating point tidak sama dengan `0.3`; di Solidity semua nilai integer, jadi tidak ada masalah itu, tetapi konversi desimal ke wei harus eksak.</p>
   </div>
@@ -158,9 +158,9 @@ Jangan mengandalkan `block.timestamp` untuk presisi tinggi. Validator punya ruan
 
 ### Bug casting yang sering terjadi
 
-Konversi ke tipe lebih kecil memotong bit atas tanpa peringatan. `uint8(300)` menghasilkan `44`. Konversi `uint256` ke `int256` di atas `type(int256).max` akan revert pada 0.8. Sebaliknya, `int256(-1)` ke `uint256` menjadi angka maksimum. Selalu periksa jangkauan sebelum cast, atau gunakan library seperti `SafeCast` dari OpenZeppelin.
+Compiler menolak literal `uint8(300)` karena 300 melebihi 255. Pada `uint256 besar = 300;`, konversi `uint8(besar)` menyisakan delapan bit terbawah, yaitu `300 % 256 = 44`. Pemeriksaan overflow aritmetika tidak berlaku pada konversi ini. Coba masukkan `0,000000000000000300` ETH dan pilih `uint8` di lab.
 
-Alamat juga punya jebakan. `address(uint160(...))` memotong 20 byte terakhir. Jangan pernah mengubah angka menjadi alamat tanpa memahami asal angkanya. Alamat nol bukan alamat yang valid untuk menerima aset, dan banyak token akan revert atau membakar token jika dikirim ke sana.
+Mengubah `uint256` menjadi `int256` mempertahankan bitnya. Nilai di atas `type(int256).max` terbaca negatif. Periksa batas sebelum konversi atau gunakan `SafeCast` dari OpenZeppelin. Konversi `uint160(x)` dari `uint256` juga hanya menyisakan 20 byte terbawah. Periksa alamat tujuan dan tolak `address(0)` untuk pengiriman biasa.
 
 <aside class="warn">
   <span class="note-label">Jangan simpan rahasia</span>

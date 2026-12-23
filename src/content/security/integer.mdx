@@ -1,108 +1,68 @@
 ---
 order: 8
 title: "Integer dan pembulatan"
-group: "Tujuh vektor wajib"
+group: "Perlindungan pengguna"
 labs: 1
 ---
 
 import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
-  <p class="chapter-mark">Bab 06<span class="chapter-type">VEKTOR WAJIB</span></p>
-  <h2>Tidak ada angka pecahan di EVM. Hanya pembulatan yang kamu pilih.</h2>
-  <p class="chapter-lead">Solidity tidak punya floating point. Semua nilai token disimpan sebagai integer dengan desimal yang disepakati di luar kontrak. Di sinilah bug lahir: overflow di blok `unchecked`, casting yang memotong angka, dan pembulatan yang menguntungkan pihak yang salah. Tidak ada pengecualian untuk "hanya satu wei".</p>
+  <p class="chapter-mark">Bab 06<span class="chapter-type">PERLINDUNGAN</span></p>
+  <h2>Berapa bagian yang diterima penyetor?</h2>
+  <p class="chapter-lead">MiniVault mencatat wei secara langsung. Vault lain dapat menerbitkan bagian kepemilikan atau <em>share</em>. Jika satu bagian bernilai 4 unit aset dan hanya bagian utuh yang bisa dicetak, setoran 5 unit perlu aturan pembulatan.</p>
   <ul class="goals">
-    <li>Membedakan aritmetika checked, unchecked, dan casting yang memotong.</li>
-    <li>Menghitung share dan aset dengan arah pembulatan yang benar.</li>
-    <li>Mengenali serangan inflasi share pertama.</li>
-    <li>Menguji batas nilai, bukan hanya nilai tengah.</li>
+    <li>Bedakan batas tipe bilangan dari sisa pembagian.</li>
+    <li>Hitung hasil setoran sebelum meminta persetujuan pengguna.</li>
   </ul>
 </header>
 
-### Sejak Solidity 0.8, overflow dicek
+### Batas tipe
 
-Operasi `uint256` yang melewati batas akan revert, bukan membungkus ke nol. Ini menghilangkan sebagian besar bug lama, tetapi tidak semuanya. Blok `unchecked` mematikan pemeriksaan untuk menghemat gas, dan casting antar ukuran tetap memotong bit di atasnya.
+`uint8` memuat bilangan bulat 0 sampai 255. Secara bawaan, penjumlahan dua variabel `uint8` yang melampaui batas membatalkan eksekusi. Dalam blok `unchecked`, hasil penjumlahan kembali ke rentang 8 bit. Pertahankan pemeriksaan bawaan untuk pencatatan dana.
 
 <div class="code-block">
-  <div class="code-head"><span>Tiga kegagalan angka</span><button class="copy-btn" type="button" data-copy-target="code-06-int">Salin</button></div>
-  <Snippet id="code-06-int" lang="solidity" code={`uint8 a = 250;
-  a += 10;                    // revert: melewati 255
-
-  unchecked {
-      uint8 b = 250;
-      b += 10;                // b menjadi 4, tanpa error
-  }
-
-  uint256 besar = 300;
-  uint8 kecil = uint8(besar); // kecil menjadi 44, tanpa error
-
-  uint256 harga = 1_000_000;  // 1 USDC dengan 6 desimal
-  uint256 jumlah = 3;
-  uint256 total = harga * jumlah; // aman untuk uint256, belum tentu aman untuk uint128`} />
+  <div class="code-head"><span>Contoh konversi di dalam fungsi Solidity</span><button class="copy-btn" type="button" data-copy-target="code-06-int">Salin</button></div>
+  <Snippet id="code-06-int" lang="solidity" code={`uint256 nilai = 300;
+require(nilai <= type(uint8).max, "Di luar rentang");
+uint8 hasil = uint8(nilai);`} />
 </div>
 
-### Desimal ada di kepala, bukan di tipe
+Contoh berhenti di `require`. Konversi eksplisit dari variabel yang lebih lebar ke tipe sempit dapat membuang bit tinggi. Literal `uint8(300)` sendiri ditolak compiler. Untuk konversi yang berulang, gunakan fungsi yang memeriksa rentang seperti `SafeCast` dari OpenZeppelin.
 
-`uint256` tidak tahu bahwa nilainya USDC 6 desimal atau ETH 18 desimal. Kesalahan desimal adalah sumber bug yang membosankan tetapi mahal: menganggap 1 USDC sebagai `1` padahal seharusnya `1_000_000`, atau mencampur dua token dengan desimal berbeda tanpa normalisasi.
+### Pembulatan pada vault berbasis share
 
-Selalu simpan besaran dalam unit terkecil dan normalisasi saat menampilkan. Saat menerima input dari pengguna, kalikan dengan `10 ** decimals` sebelum masuk ke perhitungan.
+Dalam model tanpa biaya, `share = setoran × jumlah share / total aset`. Pembagian bilangan bulat positif membuang pecahan. Jika total aset 12 dan ada 3 share, setoran 5 menghasilkan 1 share. Pada rasio awal, bagian itu setara 4 unit. Selisih 1 unit adalah selisih terhadap rasio awal. Nilai tebus sesudah setoran bisa berubah.
 
-### Pembulatan menentukan siapa yang menanggung sisa
-
-Pada vault berbasis share, `shares = assets * totalShares / totalAssets` dan `assets = shares * totalAssets / totalShares`. Pembagian integer selalu memotong ke bawah. Arah pembulatan harus menguntungkan protokol, bukan pengguna, agar sistem tetap solvent.
-
-<ul>
-  <li>Saat pengguna <strong>menyetor</strong>, bulatkan share ke bawah. Pengguna menerima sedikit lebih sedikit share.</li>
-  <li>Saat pengguna <strong>menarik</strong>, bulatkan aset ke bawah. Pengguna menerima sedikit lebih sedikit aset.</li>
-  <li>Saat menghitung <strong>utang</strong>, bulatkan ke atas. Protokol tidak boleh menagih kurang.</li>
-</ul>
-
-Membalik arah ini terlihat tidak berbahaya pada satu transaksi. Setelah ribuan transaksi, selisih satu wei menjadi defisit yang nyata.
-
-<div class="warn">
-  <span class="note-label">Serangan inflasi share</span>
-  <p>Penyerang pertama menyetor 1 wei, lalu mengirim aset langsung ke vault untuk menaikkan harga share. Korban berikutnya menyetor jumlah besar dan menerima 0 share karena pembulatan ke bawah. Mitigasi: dead shares, minimum deposit, atau virtual offset seperti di ERC-4626. Ini bukan bug overflow, tetapi bug desain angka.</p>
-</div>
+Pada ERC-4626, `previewDeposit` memperkirakan share untuk setoran aset dan `previewRedeem` memperkirakan aset untuk penebusan share. Keduanya memberi batas bawah pada kondisi yang sama. `previewMint` dan `previewWithdraw` memberi batas atas untuk jumlah yang perlu dibayar atau dibakar. Pratinjau mencakup biaya yang berlaku.
 
 <div class="lab" id="lab-integer">
   <div class="lab-head">
     <p class="lab-kicker">Lab 04</p>
-    <h3>Hitung batas dan sisa pembulatan.</h3>
-    <p>Bagian pertama menunjukkan overflow 8-bit. Bagian kedua menghitung share vault dari angka yang kamu masukkan. Perhatikan arah pembulatan dan siapa yang kehilangan satu unit.</p>
+    <h3>Hitung batas angka dan nilai share</h3>
+    <p>Gunakan bilangan bulat. Bandingkan dua mode penjumlahan. Untuk simulasi share, ubah setoran dari 5 menjadi 3 unit.</p>
   </div>
   <div class="lab-body">
     <div class="field-row-3">
-      <div class="field"> <label for="int-value">Nilai uint8</label> <input id="int-value" type="number" value="250" min="0" max="255" inputmode="numeric" /> </div>
-      <div class="field"> <label for="int-add">Tambahkan</label> <input id="int-add" type="number" value="10" min="0" inputmode="numeric" /> </div>
-      <div class="field"> <label for="int-mode">Mode aritmetika</label> <select id="int-mode"> <option value="unchecked">unchecked (membungkus)</option> <option value="checked">checked (revert)</option> </select> </div>
+      <div class="field"><label for="int-value">Nilai uint8</label><input id="int-value" type="number" required value="250" min="0" max="255" /></div>
+      <div class="field"><label for="int-add">Tambahan uint8</label><input id="int-add" type="number" required value="10" min="0" max="255" /></div>
+      <div class="field"><label for="int-mode">Mode penjumlahan</label><select id="int-mode"><option value="checked">checked</option><option value="unchecked">unchecked</option></select></div>
     </div>
-    <p class="status" id="int-arith-status" role="status" aria-live="polite">Masukkan angka, hasil muncul otomatis.</p>
+    <p class="status" id="int-arith-status" role="status">Jumlah belum dihitung.</p>
     <hr />
     <div class="field-row-3">
-      <div class="field"> <label for="int-total">Total aset (unit)</label> <input id="int-total" type="number" value="1000000" min="1" inputmode="numeric" /> </div>
-      <div class="field"> <label for="int-shares">Total share beredar</label> <input id="int-shares" type="number" value="3" min="1" inputmode="numeric" /> </div>
-      <div class="field"> <label for="int-deposit">Setoran baru (unit)</label> <input id="int-deposit" type="number" value="1" min="0" inputmode="numeric" /> </div>
+      <div class="field"><label for="int-total">Total aset (unit)</label><input id="int-total" type="number" required value="12" min="1" max="1000000" /></div>
+      <div class="field"><label for="int-shares">Jumlah share</label><input id="int-shares" type="number" required value="3" min="1" max="1000000" /></div>
+      <div class="field"><label for="int-deposit">Setoran (unit)</label><input id="int-deposit" type="number" required value="5" min="1" max="1000000" /></div>
     </div>
     <dl class="readout-grid" id="int-out">
-      <div>
-        <dt>Hasil uint8</dt>
-        <dd id="int-result">4</dd>
-      </div>
-      <div>
-        <dt>Status</dt>
-        <dd id="int-verdict">Membungkus</dd>
-      </div>
-      <div>
-        <dt>Share diterima</dt>
-        <dd id="int-minted">0</dd>
-      </div>
-      <div>
-        <dt>Nilai share</dt>
-        <dd id="int-value-out">0 unit</dd>
-      </div>
+      <div><dt>Hasil uint8</dt><dd id="int-result">-</dd></div>
+      <div><dt>Status hitung</dt><dd id="int-verdict">-</dd></div>
+      <div><dt>Share diterima</dt><dd id="int-minted">-</dd></div>
+      <div><dt>Nilai pada rasio awal</dt><dd id="int-value-out">-</dd></div>
     </dl>
-    <div class="lab-actions"> <button class="btn btn-primary" id="int-run" type="button">Hitung ulang</button> <button class="btn btn-quiet" id="int-reset" type="button">Nilai awal</button> </div>
-    <p class="status" id="int-status" role="status" aria-live="polite"></p>
-    <p class="lab-note">Hasil share memakai pembulatan ke bawah, arah yang aman untuk protokol. Coba setoran 1 unit dengan total aset 1.000.000 dan 3 share: share yang diterima 0, dan nilai setoran tidak kembali sebagai share.</p>
+    <div class="lab-actions"><button class="btn btn-primary" id="int-run" type="button">Hitung hasil</button><button class="btn btn-quiet" id="int-reset" type="button">Nilai awal</button></div>
+    <p class="status" id="int-status" role="status">Belum dihitung.</p>
+    <p class="lab-note">Simulasi membulatkan kedua konversi ke bawah. Tahan setoran jika pratinjau menunjukkan nol share atau kurang dari jumlah minimum yang disetujui pengguna.</p>
   </div>
 </div>

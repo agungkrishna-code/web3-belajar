@@ -6,36 +6,36 @@ kind: "home-block"
 tracked: false
 ---
 
-<h2>Dari "kode ini berjalan" ke "kode ini tetap berperilaku benar saat diserang".</h2>
+<h2>Peta belajar keamanan</h2>
 
-<p class="block-lead">Enam bagian. Model ancaman, tujuh vektor serangan, pola pertahanan, bukti pengujian, lalu eksplorasi protokol dan infrastruktur. Setiap bab menjawab satu pertanyaan yang muncul saat ada orang lain yang ingin membuat kontrakmu melakukan hal lain.</p>
+<p class="block-lead">Mulai dengan aturan MiniVault. Saat beralih ke protokol lain, catat izin tambahan dan data yang dibutuhkan pengguna sebelum menyetujui transaksi.</p>
 
 <ol class="curriculum">
-  <li><a href="#permukaan"><span class="curr-num">01</span><span><span class="curr-title">Permukaan serangan</span><span class="curr-desc">Mengapa kontrak yang benar bisa tetap kehilangan dana.</span></span></a></li>
-  <li><a href="#model-ancaman"><span class="curr-num">02</span><span><span class="curr-title">Model ancaman</span><span class="curr-desc">Aset, aktor, kemampuan, jalur, dan dampak.</span></span></a></li>
-  <li><a href="#panggilan"><span class="curr-num">03</span><span><span class="curr-title">Anatomi panggilan</span><span class="curr-desc">msg.sender, tx.origin, call, dan delegatecall.</span></span></a></li>
-  <li><a href="#reentrancy"><span class="curr-num">04</span><span><span class="curr-title">Reentrancy</span><span class="curr-desc">Panggilan berulang sebelum state selesai diperbarui.</span></span></a></li>
-  <li><a href="#akses"><span class="curr-num">05</span><span><span class="curr-title">Access control</span><span class="curr-desc">Siapa boleh memanggil apa, dan siapa memegang kunci.</span></span></a></li>
-  <li><a href="#integer"><span class="curr-num">06</span><span><span class="curr-title">Integer dan pembulatan</span><span class="curr-desc">Overflow, casting, desimal, dan arah pembulatan.</span></span></a></li>
-  <li><a href="#oracle"><span class="curr-num">07</span><span><span class="curr-title">Manipulasi oracle</span><span class="curr-desc">Harga spot, TWAP, staleness, dan biaya menyerang.</span></span></a></li>
-  <li><a href="#frontrunning"><span class="curr-num">08</span><span><span class="curr-title">Front-running dan MEV</span><span class="curr-desc">Mempool publik, slippage, deadline, dan urutan transaksi.</span></span></a></li>
-  <li><a href="#flashloan"><span class="curr-num">09</span><span><span class="curr-title">Flash loan attacks</span><span class="curr-desc">Modal instan yang memperbesar bug kecil menjadi eksploit.</span></span></a></li>
-  <li><a href="#signature"><span class="curr-num">10</span><span><span class="curr-title">Keamanan tanda tangan</span><span class="curr-desc">ECDSA, EIP-712, nonce, deadline, dan replay.</span></span></a></li>
-  <li><a href="#pola"><span class="curr-num">11</span><span><span class="curr-title">Pola pertahanan</span><span class="curr-desc">CEI, guard, pull payment, least privilege, dan pause.</span></span></a></li>
-  <li><a href="#pengujian"><span class="curr-num">12</span><span><span class="curr-title">Pengujian keamanan</span><span class="curr-desc">Unit, fuzz, invariant, fork test, dan formal verification.</span></span></a></li>
-  <li><a href="#owasp"><span class="curr-num">13</span><span><span class="curr-title">OWASP dan triase</span><span class="curr-desc">Sepuluh kategori risiko dan cara memberi prioritas.</span></span></a></li>
-  <li><a href="#audit"><span class="curr-num">14</span><span><span class="curr-title">Audit dan insiden</span><span class="curr-desc">Persiapan audit, monitoring, runbook, dan postmortem.</span></span></a></li>
-  <li><a href="#defi"><span class="curr-num">15</span><span><span class="curr-title">DeFi</span><span class="curr-desc">AMM, lending, likuidasi, dan risiko komposabilitas.</span></span></a></li>
-  <li><a href="#dao"><span class="curr-num">16</span><span><span class="curr-title">DAO dan governance</span><span class="curr-desc">Quorum, timelock, vote buying, dan eksekusi proposal.</span></span></a></li>
-  <li><a href="#nft"><span class="curr-num">17</span><span><span class="curr-title">NFT</span><span class="curr-desc">Mint, metadata, royalty, dan approval marketplace.</span></span></a></li>
-  <li><a href="#akun-abstraksi"><span class="curr-num">18</span><span><span class="curr-title">Account abstraction</span><span class="curr-desc">ERC-4337, paymaster, validasi, dan EIP-7702.</span></span></a></li>
-  <li><a href="#l2"><span class="curr-num">19</span><span><span class="curr-title">Layer 2 dan bridge</span><span class="curr-desc">Rollup, sequencer, finality, dan model kepercayaan bridge.</span></span></a></li>
-  <li><a href="#ipfs"><span class="curr-num">20</span><span><span class="curr-title">IPFS dan indexing</span><span class="curr-desc">Content addressing, pinning, gateway, dan reorg.</span></span></a></li>
-  <li><a href="#zk"><span class="curr-num">21</span><span><span class="curr-title">Zero knowledge proof</span><span class="curr-desc">SNARK, STARK, zkEVM, privasi, dan skalabilitas.</span></span></a></li>
-  <li><a href="#proyek"><span class="curr-num">22</span><span><span class="curr-title">Mini-audit MiniVault</span><span class="curr-desc">Satu kontrak, empat temuan, dan gate kesiapan.</span></span></a></li>
+  <li><a href="#permukaan"><span class="curr-num">01</span><span><span class="curr-title">Fungsi dan dampaknya</span><span class="curr-desc">Bedakan pembacaan, pencatatan dana, dan perubahan akses.</span></span></a></li>
+  <li><a href="#model-ancaman"><span class="curr-num">02</span><span><span class="curr-title">Model ancaman</span><span class="curr-desc">Tulis aturan untuk aset, peran, dan batas kepercayaan.</span></span></a></li>
+  <li><a href="#panggilan"><span class="curr-num">03</span><span><span class="curr-title">Anatomi panggilan</span><span class="curr-desc">Ikuti identitas pemanggil dan hasil transfer.</span></span></a></li>
+  <li><a href="#reentrancy"><span class="curr-num">04</span><span><span class="curr-title">Reentrancy</span><span class="curr-desc">Bandingkan saldo setelah transfer berhasil dan gagal.</span></span></a></li>
+  <li><a href="#akses"><span class="curr-num">05</span><span><span class="curr-title">Kontrol akses</span><span class="curr-desc">Tentukan siapa yang boleh menjeda dan membuka kembali vault.</span></span></a></li>
+  <li><a href="#integer"><span class="curr-num">06</span><span><span class="curr-title">Integer dan pembulatan</span><span class="curr-desc">Hitung batas angka dan nilai share.</span></span></a></li>
+  <li><a href="#oracle"><span class="curr-num">07</span><span><span class="curr-title">Kualitas data oracle</span><span class="curr-desc">Periksa usia dan selisih harga.</span></span></a></li>
+  <li><a href="#frontrunning"><span class="curr-num">08</span><span><span class="curr-title">Urutan transaksi dan MEV</span><span class="curr-desc">Tentukan hasil minimum saat menukar token.</span></span></a></li>
+  <li><a href="#flashloan"><span class="curr-num">09</span><span><span class="curr-title">Pelunasan flash loan</span><span class="curr-desc">Pisahkan pokok, biaya pinjaman, dan gas.</span></span></a></li>
+  <li><a href="#signature"><span class="curr-num">10</span><span><span class="curr-title">Izin dompet</span><span class="curr-desc">Baca cakupan permit dan cara mencabut izin.</span></span></a></li>
+  <li><a href="#pola"><span class="curr-num">11</span><span><span class="curr-title">Pola pertahanan</span><span class="curr-desc">Susun urutan penarikan dan catat versi dependensi.</span></span></a></li>
+  <li><a href="#pengujian"><span class="curr-num">12</span><span><span class="curr-title">Pengujian keamanan</span><span class="curr-desc">Cocokkan saldo seluruh akun dengan total kewajiban.</span></span></a></li>
+  <li><a href="#owasp"><span class="curr-num">13</span><span><span class="curr-title">Persyaratan OWASP</span><span class="curr-desc">Hubungkan kontrol dengan SCSVS dan Top 10 edisi 2026.</span></span></a></li>
+  <li><a href="#audit"><span class="curr-num">14</span><span><span class="curr-title">Tinjauan dan insiden</span><span class="curr-desc">Catat keputusan jeda dan syarat pemulihan.</span></span></a></li>
+  <li><a href="#defi"><span class="curr-num">15</span><span><span class="curr-title">DeFi</span><span class="curr-desc">Hitung rasio utang dan baca batas likuidasi.</span></span></a></li>
+  <li><a href="#dao"><span class="curr-num">16</span><span><span class="curr-title">Tata kelola DAO</span><span class="curr-desc">Bedakan waktu pencatatan suara dan eksekusi.</span></span></a></li>
+  <li><a href="#nft"><span class="curr-num">17</span><span><span class="curr-title">Izin NFT</span><span class="curr-desc">Bandingkan izin satu token dengan izin seluruh koleksi.</span></span></a></li>
+  <li><a href="#akun-abstraksi"><span class="curr-num">18</span><span><span class="curr-title">Smart account</span><span class="curr-desc">Periksa operasi, sponsor gas, dan delegasi akun.</span></span></a></li>
+  <li><a href="#l2"><span class="curr-num">19</span><span><span class="curr-title">Layer 2 dan bridge</span><span class="curr-desc">Pisahkan konfirmasi sumber dari penerimaan di tujuan.</span></span></a></li>
+  <li><a href="#ipfs"><span class="curr-num">20</span><span><span class="curr-title">IPFS dan indeks data</span><span class="curr-desc">Periksa ketersediaan berkas dan usia riwayat transaksi.</span></span></a></li>
+  <li><a href="#zk"><span class="curr-num">21</span><span><span class="curr-title">Bukti zero-knowledge</span><span class="curr-desc">Tentukan informasi yang tetap terlihat oleh publik.</span></span></a></li>
+  <li><a href="#proyek"><span class="curr-num">22</span><span><span class="curr-title">Kesiapan MiniVault</span><span class="curr-desc">Susun laporan untuk satu revisi kontrak latihan.</span></span></a></li>
 </ol>
 
 <div class="note">
-  <span class="note-label">Cara membaca</span>
-  <p>Jangan lompat ke bagian eksplorasi sebelum kamu bisa menjelaskan tujuh vektor wajib dengan contoh kode. DeFi, DAO, NFT, dan Layer 2 bukan topik terpisah dari keamanan. Mereka adalah tempat yang sama dengan aturan main yang lebih rumit dan dana yang lebih besar.</p>
+  <span class="note-label">Setelah proyek</span>
+  <p>Kerjakan <a href="#uji">20 soal</a>. Buka <a href="#glosarium">glosarium dan lembar kerja</a> untuk mengulang istilah atau <a href="#sumber">rujukan resmi</a> saat terhubung ke internet.</p>
 </div>

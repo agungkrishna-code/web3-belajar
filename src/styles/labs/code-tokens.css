@@ -1,0 +1,9 @@
+.code-block .tok-k { color: #8fd8b8; }
+
+.code-block .tok-t { color: #a8c7f0; }
+
+.code-block .tok-s { color: #e5c07b; }
+
+.code-block .tok-n { color: #d3a4ff; }
+
+.code-block .tok-c { color: var(--code-muted); font-style: italic; }

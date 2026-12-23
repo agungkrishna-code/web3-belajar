@@ -1,14 +1,14 @@
 [
   {
-    "q": "Mengapa provider Wagmi harus berada di client component?",
+    "q": "Di App Router Next.js 16, di mana WagmiProvider dan QueryClientProvider dipasang untuk MiniVault?",
     "options": [
-      "Agar SEO halaman lebih baik",
-      "Karena memakai hook React dan API browser",
-      "Agar ukuran bundle lebih kecil",
-      "Karena kontrak membutuhkannya"
+      "Di file ABI",
+      "Di Client Component yang diimpor layout server",
+      "Di Route Handler untuk verifikasi pesan",
+      "Di file konfigurasi ESLint"
     ],
     "answer": 1,
-    "explain": "WagmiProvider memakai context dan hook React, serta bergantung pada wallet browser. Layout dan route API tetap bisa server component."
+    "explain": "Provider memakai context React. Tandai app/providers.tsx dengan \"use client\" dan biarkan layout menjadi Server Component. Aktifkan ssr: true di config Wagmi."
   },
   {
     "q": "Hook Wagmi mana yang dipakai untuk membaca fungsi view kontrak?",
@@ -22,15 +22,15 @@
     "explain": "useReadContract memanggil fungsi view atau pure dengan ABI dan argumen. useWriteContract untuk transaksi yang mengubah state."
   },
   {
-    "q": "Apa arti hash yang dikembalikan writeContract?",
+    "q": "Setelah write.mutate dipanggil dari useWriteContract, write.data berisi hash. Apa artinya?",
     "options": [
       "Transaksi pasti berhasil",
-      "Wallet sudah menandatangani dan transaksi dikirim, tetapi belum tentu masuk blok",
+      "Kontrak sudah mengeluarkan event Deposited",
       "Dana sudah berpindah",
-      "Kontrak sudah diverifikasi"
+      "Aplikasi punya ID transaksi untuk dipantau pada jaringan asal"
     ],
-    "answer": 1,
-    "explain": "Hash berarti transaksi disusun dan dikirim. Bukti akhir adalah receipt. Transaksi bisa pending, reverted, replaced, atau dropped."
+    "answer": 3,
+    "explain": "Mutation bisa selesai sebelum transaksi masuk blok. Periksa receipt dan hash pengganti sebelum menyimpulkan hasilnya."
   },
   {
     "q": "Apa arti receipt.status === \"reverted\"?",
@@ -41,32 +41,32 @@
       "RPC timeout"
     ],
     "answer": 1,
-    "explain": "Revert terjadi saat eksekusi gagal setelah transaksi masuk blok. State tidak berubah, tetapi gas sudah dikonsumsi."
+    "explain": "Perubahan kontrak dari eksekusi itu dibatalkan. Pengirim transaksi biasa tetap membayar gas dan nonce transaksi terpakai."
   },
   {
-    "q": "useWaitForTransactionReceipt menunggu apa?",
+    "q": "useWaitForTransactionReceipt melaporkan error setelah wallet memberi hash. Apa langkah berikutnya?",
     "options": [
-      "Popup wallet ditutup",
-      "Receipt setelah transaksi masuk blok",
-      "Signature pesan",
-      "Event historis"
+      "Simpulkan pengguna menolak",
+      "Kirim ulang otomatis",
+      "Periksa receipt langsung di jaringan asal dan cek hash pengganti",
+      "Tandai deposit berhasil karena hash tersedia"
     ],
-    "answer": 1,
-    "explain": "Hook ini memantau hash sampai receipt tersedia. Menunggu wallet adalah isPending dari useWriteContract."
+    "answer": 2,
+    "explain": "Wagmi bisa melaporkan revert atau gangguan RPC sebagai error. Baca status lewat useTransactionReceipt. Timeout saja belum membuktikan transaksi hilang."
   },
   {
-    "q": "personal_sign membuktikan apa?",
+    "q": "Mengapa server memakai publicClient.verifyMessage saat mendukung smart wallet?",
     "options": [
-      "Saldo wallet cukup",
-      "Kontrol private key atas address untuk pesan tersebut",
-      "Kontrak bebas bug",
-      "Transaksi sudah final"
+      "Kontrak wallet bisa menentukan validitas tanda tangan lewat ERC-1271 di jaringan terkait",
+      "Semua wallet selalu memiliki tanda tangan sepanjang 65 byte",
+      "Metode ini otomatis menerbitkan cookie sesi",
+      "Server perlu menandatangani transaksi deposit"
     ],
-    "answer": 1,
-    "explain": "Signature membuktikan kontrol kunci pada saat menandatangani pesan tertentu. Ia tidak otomatis berarti pengguna ingin melakukan transaksi."
+    "answer": 0,
+    "explain": "Aturan validasi akun kontrak dapat bergantung pada state jaringan. Pilih jaringan yang diizinkan. Memeriksa satu pesan belum membuat sesi login."
   },
   {
-    "q": "Mengapa pesan login membutuhkan nonce?",
+    "q": "Mengapa server SIWE (EIP-4361) harus menandai nonce sebagai terpakai secara atomik?",
     "options": [
       "Menambah biaya gas",
       "Mencegah signature yang sama dipakai ulang",
@@ -74,10 +74,10 @@
       "Mempercepat RPC"
     ],
     "answer": 1,
-    "explain": "Nonce sekali pakai membuat signature lama tidak bisa diulang di sesi lain. Server harus menyimpan dan menghapus nonce setelah dipakai."
+    "explain": "Jika dua permintaan membawa pesan valid yang sama, hanya satu boleh membuka sesi. Nonce SIWE berbeda dari penghitung transaksi di jaringan."
   },
   {
-    "q": "Variable environment mana yang terlihat di browser?",
+    "q": "Awalan mana yang dipakai Next.js untuk variabel publik yang dirujuk langsung kode klien?",
     "options": [
       "NEXT_PUBLIC_",
       "SECRET_",
@@ -85,18 +85,18 @@
       "SERVER_ONLY_"
     ],
     "answer": 0,
-    "explain": "Next.js mengekspos variable berprefix NEXT_PUBLIC_ ke bundle klien. Jangan menaruh private key atau API key rahasia di sana."
+    "explain": "Next.js memasukkan nilai publik ke bundle saat build. Isi NEXT_PUBLIC_ANVIL_VAULT dengan alamat hasil deploy lokal dan simpan kunci privat di luar aplikasi."
   },
   {
-    "q": "Membaca balanceOf(address) membutuhkan gas?",
+    "q": "Apakah pengguna membayar gas saat aplikasi membaca balanceOf(address) lewat eth_call?",
     "options": [
       "Ya, selalu",
-      "Tidak, karena fungsi view dibaca tanpa transaksi",
+      "Hanya jika saldo vault nol",
       "Hanya di mainnet",
-      "Hanya jika wallet terhubung"
+      "Tidak, node menjalankan panggilan tanpa mengirim transaksi"
     ],
-    "answer": 1,
-    "explain": "Fungsi view dan pure dieksekusi oleh node untuk mengembalikan data. Tidak ada transaksi, tanda tangan, atau biaya gas."
+    "answer": 3,
+    "explain": "Pembacaan ini gratis dari sisi gas pengguna. Memanggil fungsi view di dalam transaksi tetap memakai gas."
   },
   {
     "q": "Apa hasil parseEther(\"0.01\")?",
@@ -121,58 +121,58 @@
     "explain": "Nilai uint256 bisa melebihi batas aman number. Viem mengembalikannya sebagai bigint agar presisi tidak hilang."
   },
   {
-    "q": "Cara paling tepat mencegah dua transaksi untuk satu klik?",
+    "q": "Nominal berubah setelah simulasi deposit. Kapan tombol kirim boleh aktif lagi?",
     "options": [
-      "Hanya menyembunyikan tombol dengan CSS",
-      "Nonaktifkan tombol selama pending dan confirming, serta cek guard di handler",
-      "Menghapus form setelah klik",
-      "Memakai setTimeout sebelum mengirim"
+      "Segera setelah teks berubah",
+      "Saat ada hasil simulasi apa pun dalam cache",
+      "Setelah wallet ditutup walau transaksi lama masih dipantau",
+      "Jika simulasi terbaru cocok dengan akun, jaringan dan nominal serta tidak ada transaksi yang masih berjalan"
     ],
-    "answer": 1,
-    "explain": "Nonaktifkan tombol dan lindungi handler dari pemanggilan ganda. Jangan mengandalkan tampilan saja."
+    "answer": 3,
+    "explain": "Gunakan request dari simulasi yang sesuai. Kunci tombol dan cek ulang handler untuk mencegah pengiriman ganda."
   },
   {
-    "q": "Berapa chain id Sepolia?",
+    "q": "Wallet mengembalikan id dari useSendCalls untuk batch EIP-5792. Apa yang perlu dilakukan?",
     "options": [
-      "1",
-      "11155111",
-      "31337",
-      "137"
+      "Anggap semua tindakan sukses",
+      "Pakai ID sebagai hash satu transaksi",
+      "Pantau dengan useCallsStatus atau useWaitForCallsStatus dan periksa hasil panggilan",
+      "Kirim tiap tindakan lagi sebagai transaksi biasa"
     ],
-    "answer": 1,
-    "explain": "Sepolia memakai 11155111. Ethereum mainnet 1, Anvil 31337, Polygon 137."
+    "answer": 2,
+    "explain": "Satu batch bisa berisi beberapa tindakan. Cek dukungan wallet dengan useCapabilities. Jika semua harus berhasil bersama, minta forceAtomic: true sebelum mengirim."
   },
   {
-    "q": "injected connector memakai apa?",
+    "q": "Dua ekstensi mengumumkan provider lewat EIP-6963. Bagaimana pengguna memilih di Wagmi 3?",
     "options": [
-      "ABI kontrak",
-      "Provider wallet yang disuntikkan ke window.ethereum",
-      "Private key di localStorage",
-      "Indexer event"
+      "Tampilkan useConnectors(), lalu panggil connect.mutate dengan connector pilihan",
+      "Ambil wallet pertama di window.ethereum secara otomatis",
+      "Gunakan useConnection untuk membuat connector baru",
+      "Baca nama wallet dari ABI MiniVault"
     ],
-    "answer": 1,
-    "explain": "Injected connector berbicara dengan provider yang dipasang wallet di browser, biasanya window.ethereum."
+    "answer": 0,
+    "explain": "useConnectors memberi daftar pilihan. Setelah pengguna mengizinkan akun, useConnection menyediakan alamat dan jaringan aktif."
   },
   {
-    "q": "Parameter event yang diberi indexed akan ...",
+    "q": "Pada Deposited(address indexed akun, uint256 jumlah), apa kegunaan indexed?",
     "options": [
-      "Disimpan di storage kontrak",
-      "Masuk ke topik dan bisa difilter",
-      "Tidak bisa dibaca sama sekali",
-      "Selalu dihapus saat reorg"
+      "Membuat jumlah masuk ke storage",
+      "Memasukkan akun ke topik sehingga RPC bisa memfilter alamat itu",
+      "Menyembunyikan alamat dari explorer",
+      "Mencegah reorg"
     ],
     "answer": 1,
     "explain": "Parameter indexed di-encode ke topik log. Parameter non-indexed berada di data dan tidak bisa difilter langsung."
   },
   {
-    "q": "Apa perbedaan useWatchContractEvent dan getLogs?",
+    "q": "Halaman baru dibuka setelah deposit. Bagaimana mengambil riwayat lalu mengikuti event baru?",
     "options": [
-      "Keduanya hanya membaca event historis",
-      "Watch untuk event baru, getLogs untuk riwayat",
-      "getLogs hanya untuk event baru",
-      "Watch menyimpan event selamanya"
+      "Pakai useBalance untuk daftar semua log",
+      "Tunggu saja sampai wallet mengirim ulang event lama",
+      "Gunakan getLogs pada rentang blok dan useWatchContractEvent untuk pantauan baru",
+      "Baca totalDeposits untuk mendapatkan semua hash"
     ],
-    "answer": 1,
+    "answer": 2,
     "explain": "useWatchContractEvent berlangganan event baru selama komponen aktif. getLogs membaca rentang blok historis."
   },
   {
@@ -184,39 +184,39 @@
       "Kirim ke chain mana pun yang tersedia"
     ],
     "answer": 1,
-    "explain": "Transaksi harus dikirim ke chain yang benar. Tampilkan peringatan dan tombol useSwitchChain, lalu tangani penolakan."
+    "explain": "Bandingkan useConnection().chainId dengan jaringan tujuan, Anvil 31337 atau Sepolia 11155111. Panggil mutation useSwitchChain setelah klik dan periksa hasilnya."
   },
   {
-    "q": "Apakah validasi di frontend cukup untuk menegakkan aturan?",
+    "q": "Pemilik menjeda MiniVault setelah simulasi lolos. Apa yang berlaku saat deposit dieksekusi?",
     "options": [
-      "Ya, jika memakai TypeScript",
-      "Tidak; kontrak harus tetap menolak input yang tidak sah",
-      "Ya, karena wallet memvalidasi",
-      "Ya, jika ada CAPTCHA"
+      "Kontrak menolak deposit selama paused() bernilai true",
+      "Simulasi mengunci state sampai deposit selesai",
+      "Tombol aktif membuat transaksi pasti berhasil",
+      "Pengguna otomatis menjadi owner"
     ],
-    "answer": 1,
-    "explain": "Frontend bisa dilewati. Kontrak adalah penjaga terakhir dan harus menegakkan aturan, misalnya menolak deposit nol."
+    "answer": 0,
+    "explain": "Kontrak memeriksa whenNotPaused saat eksekusi. State bisa berubah setelah simulasi. Frontend membantu pengguna, sedangkan kontrak menegakkan aturan."
   },
   {
     "q": "Di mana signature login harus diverifikasi?",
     "options": [
       "Di browser, lalu kirim boolean true ke server",
-      "Di server dengan verifyMessage dan nonce yang dikelola server",
+      "Di server dengan verifikasi SIWE, domain, URI, alamat, jaringan, waktu dan nonce yang dikelola server",
       "Cukup dengan mengecek address di localStorage",
       "Cukup percaya wallet"
     ],
     "answer": 1,
-    "explain": "Server harus memverifikasi signature, nonce, domain, dan masa berlaku. Boolean dari klien tidak bisa dipercaya."
+    "explain": "Server harus membandingkan pesan dengan tantangan tersimpan, memverifikasi tanda tangan dan menggunakan nonce sekali sebelum membuat sesi."
   },
   {
     "q": "Apa arti log dengan removed: true?",
     "options": [
       "Event baru",
-      "Blok dibatalkan oleh reorg, jadi log tidak lagi final",
+      "Tanda tangan pesan kedaluwarsa",
       "Transaksi sukses",
-      "Signature valid"
+      "Log berasal dari blok yang keluar dari rantai utama saat reorg"
     ],
-    "answer": 1,
+    "answer": 3,
     "explain": "removed menandai log yang hilang karena reorganisasi blok. Indexer dan UI harus menanganinya, bukan menampilkannya sebagai final."
   }
 ]

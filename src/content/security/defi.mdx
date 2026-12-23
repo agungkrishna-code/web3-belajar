@@ -8,61 +8,37 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 15<span class="chapter-type">EKSPLORASI</span></p>
-  <h2>DeFi adalah kontrak yang saling meminjamkan asumsi.</h2>
-  <p class="chapter-lead">Decentralized finance menggabungkan pasar, pinjaman, dan derivatif tanpa perantara. Kekuatannya berasal dari komposabilitas: kontrak bisa memanggil kontrak lain seperti blok bangunan. Kelemahannya berasal dari hal yang sama. Setiap protokol mewarisi risiko protokol yang ia panggil, dan harga yang salah di satu tempat bisa menjadi kerugian di tempat lain.</p>
+  <h2>Baca biaya pertukaran dan batas pinjaman</h2>
+  <p class="chapter-lead">Dalam layanan keuangan terdesentralisasi (DeFi), satu aplikasi dapat memakai kontrak pertukaran, pinjaman, dan harga dari penyedia berbeda. Pengguna perlu mengetahui kontrak mana yang menerima izin dan aturan mana yang menentukan hasil.</p>
   <ul class="goals">
-    <li>Menjelaskan AMM constant product dan dampak slippage.</li>
-    <li>Membaca LTV, likuidasi, dan bad debt pada protokol pinjaman.</li>
-    <li>Mengenali risiko komposabilitas dan ketergantungan oracle.</li>
-    <li>Menyusun pertanyaan keamanan sebelum berinteraksi dengan protokol baru.</li>
+    <li>Bedakan dampak ukuran transaksi dari perubahan harga selama menunggu.</li>
+    <li>Hitung rasio utang terhadap nilai jaminan.</li>
   </ul>
 </header>
 
-### AMM: harga ditentukan oleh cadangan
+### Pertukaran dalam pool
 
-Automated market maker memegang dua aset dan menjaga hasil kali cadangan tetap konstan. Untuk pool ETH dan USD, `x * y = k`. Membeli ETH menambah USD dan mengurangi ETH. Harga bergerak semakin cepat ketika cadangan semakin tipis.
+*Automated market maker* (AMM) menentukan harga dengan aturan matematika dan likuiditas yang tersedia. Pada model sederhana tanpa biaya, hasil kali cadangan dua aset tetap: `x × y = k`. Semakin besar bagian cadangan yang ditukar, semakin jauh harga rata-rata transaksi dari harga awal. Pengaruh ukuran transaksi ini disebut *price impact*.
 
 <div class="code-block">
-  <div class="code-head"><span>Hitung output dengan biaya</span><button class="copy-btn" type="button" data-copy-target="code-15-amm">Salin</button></div>
-  <Snippet id="code-15-amm" lang="solidity" code={`// x = cadangan ETH, y = cadangan USD, fee 0,3 persen.
-  uint256 amountInWithFee = amountIn * 997;
-  uint256 numerator = amountInWithFee * reserveOut;
-  uint256 denominator = reserveIn * 1000 + amountInWithFee;
-  uint256 amountOut = numerator / denominator;`} />
+  <div class="code-head"><span>Simulasi pool tanpa biaya</span><button class="copy-btn" type="button" data-copy-target="code-15-amm">Salin</button></div>
+  <Snippet id="code-15-amm" lang="text" code={`Awal: 100 unit A × 200 unit B = 20.000
+Masuk: 25 unit A
+Cadangan A baru: 125
+Cadangan B baru: 20.000 / 125 = 160
+Perkiraan keluar: 200 - 160 = 40 unit B`} />
 </div>
 
-Penyedia likuiditas menyetor kedua aset dan menerima share pool. Mereka mendapat biaya, tetapi menanggung impermanent loss ketika harga kedua aset bergerak menjauh dari rasio awal. Bagi pengguna, slippage adalah biaya tersembunyi yang harus dibatasi dengan `amountOutMin`.
+Harga awal menyiratkan 2 B per A, tetapi transaksi simulasi rata-rata memberi 1,6 B per A. Perkiraan itu sudah memuat dampak ukuran pertukaran. Selisih berikutnya antara perkiraan dan hasil eksekusi disebut slippage. Periksa juga biaya layanan, gas, dan <a href="#frontrunning">hasil minimum</a>.
 
-### Pinjaman: kolateral, LTV, dan likuidasi
+### Jaminan dan likuidasi
 
-<div class="table-wrap">
-  <table>
-    <caption>Istilah yang menentukan risiko posisi.</caption>
-    <thead>
-      <tr><th scope="col">Istilah</th><th scope="col">Arti</th><th scope="col">Risiko</th></tr>
-    </thead>
-    <tbody>
-      <tr><td>LTV</td><td>Batas pinjaman terhadap nilai kolateral.</td><td>LTV tinggi memberi ruang lebih besar untuk bad debt.</td></tr>
-      <tr><td>Threshold likuidasi</td><td>Rasio saat posisi boleh dilikuidasi.</td><td>Terlalu dekat dengan LTV membuat posisi rapuh.</td></tr>
-      <tr><td>Bonus likuidasi</td><td>Diskon untuk pelikuidasi.</td><td>Bonus besar memicu likuidasi berantai saat pasar turun.</td></tr>
-      <tr><td>Utilization</td><td>Bagian likuiditas yang sudah dipinjam.</td><td>Utilization tinggi menyulitkan penarikan.</td></tr>
-      <tr><td>Bad debt</td><td>Utang yang melebihi nilai kolateral setelah likuidasi.</td><td>Ditanggung protokol atau penyedia likuiditas.</td></tr>
-    </tbody>
-  </table>
-</div>
+Rasio *loan-to-value* (LTV) adalah nilai utang dibagi nilai jaminan. Dengan utang 60 dan jaminan 100, LTV sebesar 60%. Jika nilai jaminan turun ke 80 sementara utang tetap, LTV menjadi 75%. Bunga yang menambah utang juga menaikkan rasio.
 
-Likuidasi bukan hukuman, melainkan mekanisme agar protokol tetap solvent. Ia bergantung pada oracle yang benar, likuiditas pasar, dan insentif yang cukup. Jika harga jatuh terlalu cepat atau oracle terlambat, posisi bisa melewati titik di mana likuidasi masih menutup utang.
+Batas untuk mengambil pinjaman baru dapat berbeda dari ambang likuidasi. Saat aturan likuidasi terpenuhi, sebagian atau seluruh jaminan bisa dipakai untuk melunasi utang sesuai ketentuan protokol. Jika masih ada utang yang tidak tertutup, protokol harus menangani sisa itu (*bad debt*).
 
-### Komposabilitas memperbesar radius kerusakan
-
-<ul>
-  <li>Vault memakai share dari protokol lain sebagai kolateral. Jika harga share itu salah, pinjaman di vault ikut salah.</li>
-  <li>Protokol A memakai oracle yang membaca pool B. Serangan di pool B menjadi serangan di A.</li>
-  <li>Sebuah aset dipakai di beberapa protokol. Likuidasi besar di satu tempat menekan harga di tempat lain.</li>
-  <li>Admin key yang sama menguasai beberapa kontrak. Satu kebocoran membuka semuanya.</li>
-</ul>
-
-<div class="note">
-  <span class="note-label">Pertanyaan sebelum memakai protokol</span>
-  <p>Dari mana harganya? Siapa yang bisa mengubah parameter? Apa yang terjadi jika oracle mati? Apakah ada batas penarikan? Apakah kode bisa di-upgrade? Apakah audit mencakup kontrak yang sedang dipakai? Jika jawabannya tidak jelas, ukuran dana yang kamu taruh harus mencerminkan ketidakjelasan itu.</p>
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Pada contoh di atas, batas pinjaman baru 70% dan likuidasi mulai saat LTV mencapai 80%. Apa status posisi setelah nilai jaminan turun?</p>
+  <details><summary>Periksa perhitungan</summary><p>LTV 75% sudah melewati batas untuk menambah utang. Posisi belum mencapai ambang likuidasi 80%. Angka ini khusus simulasi satu aset. Periksa sumber harga dan aturan tiap protokol.</p></details>
 </div>

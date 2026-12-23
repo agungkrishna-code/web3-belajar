@@ -6,7 +6,7 @@ kind: "home-block"
 tracked: false
 ---
 
-<h2>Yang kamu bangun di tahap ini bukan hanya kontrak. Ini rilis pertama yang bisa diperiksa.</h2>
+<h2>Bukti rilis MiniVault yang bisa kamu periksa.</h2>
 
 <p class="block-lead">Tahap 6 menyatukan tiga pekerjaan yang sering dianggap satu: men-deploy kontrak, memverifikasi sumbernya, dan menayangkan frontend. Ketiganya punya bukti sendiri. Kontrak punya alamat, verifikasi punya halaman source, frontend punya URL. Rilis yang baik menunjukkan ketiganya.</p>
 
@@ -34,18 +34,20 @@ tracked: false
 
 <div class="grid-3">
   <div>
-    <h4>Foundry 1.x</h4>
+    <h4>Foundry 1.7.1</h4>
     <p>Perintah memakai `forge script`, `forge create`, `cast`, dan `forge verify-contract`. Opsi dan perilaku resume bisa berbeda antar rilis. Cek `forge --version` sebelum mengikuti contoh.</p>
   </div>
   <div>
-    <h4>Solidity ^0.8.24 dan OpenZeppelin 5.x</h4>
-    <p>Kontrak MiniVault memakai `Ownable`, `Pausable`, dan `ReentrancyGuard`. Di OpenZeppelin 5, `Ownable` membutuhkan alamat awal pada constructor.</p>
+    <h4>Solidity dan OpenZeppelin Contracts 5.6.1</h4>
+    <p>`pragma solidity ^0.8.39;` mengizinkan beberapa versi. Pilih compiler 0.8.39, EVM `prague`, optimizer aktif 200 runs dan `viaIR` nonaktif agar hasilnya bisa kamu buat ulang.</p>
   </div>
   <div>
     <h4>Sepolia dan Etherscan V2</h4>
-    <p>Chain ID 11155111. Verifikasi memakai Etherscan API V2 dengan satu API key untuk banyak chain, atau Sourcify tanpa API key. Frontend memakai Wagmi 2 dan Viem 2.</p>
+    <p>Gunakan chain ID 11155111. Pilih Etherscan API V2 atau Sourcify. Untuk latihan tambahan di Base Sepolia, siapkan catatan terpisah dengan chain ID 84532.</p>
   </div>
 </div>
+
+Untuk jalur TypeScript, gunakan Node.js 24 LTS dan Hardhat 3.25.0 dengan Ignition. Contoh frontend memakai Next.js 16.5.3, React 19.3.1, TypeScript 6.0.3, wagmi 3.7.12, viem 2.58.15 dan `@tanstack/react-query` 5.108.9. Simpan versi di file pengunci dependensi masing-masing proyek. Situs belajar ini tidak membutuhkan paket tersebut untuk menjalankan lab.
 
 <div class="warn">
   <span class="note-label">Batas simulasi</span>

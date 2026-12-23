@@ -9,8 +9,8 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 06<span class="chapter-type">ASYNC</span></p>
-  <h2>Promise adalah janji. Ia punya tiga keadaan, bukan dua.</h2>
-  <p class="chapter-lead">Promise membungkus pekerjaan yang belum selesai. Ia dimulai sebagai <em>pending</em>, lalu menjadi <em>fulfilled</em> atau <em>rejected</em>. Setelah selesai, nilainya tidak berubah. Memahami tiga keadaan ini membuat kode async jauh lebih mudah dibaca.</p>
+  <h2>Menunggu hasil dan menangani kegagalan dengan Promise</h2>
+  <p class="chapter-lead">Promise mewakili hasil pekerjaan asinkron. Selama menunggu, statusnya <em>pending</em>. Pekerjaan bisa berhasil dengan nilai hasil (<em>fulfilled</em>) atau gagal dengan alasan tertentu (<em>rejected</em>). Setelah itu, statusnya tetap.</p>
   <ul class="goals">
     <li>Menjelaskan pending, fulfilled, dan rejected.</li>
     <li>Memakai `then`, `catch`, dan `finally` tanpa menelan error.</li>
@@ -53,7 +53,7 @@ Callback adalah fungsi yang dipanggil saat pekerjaan selesai. Ia bekerja, tetapi
     });`} />
 </div>
 
-`then` mengembalikan promise baru. Kalau callback mengembalikan nilai biasa, promise berikutnya terpenuhi dengan nilai itu. Kalau callback mengembalikan promise, promise berikutnya menunggu promise tersebut. Itulah dasar chaining. `catch` menangkap rejection dari langkah sebelumnya. `finally` tidak mengubah nilai, tetapi berguna untuk membersihkan state.
+`then` menghasilkan promise baru. `return` meneruskan hasil ke langkah berikutnya, sedangkan `throw` meneruskan kegagalan ke `catch`. Coba ubah `ok` menjadi `false`. Kedua `then` dilewati dan `finally` tetap berjalan. Hindari melempar error dari `finally` karena bisa menutupi kegagalan awal.
 
 ### Empat kombinator
 
@@ -66,7 +66,7 @@ Callback adalah fungsi yang dipanggil saat pekerjaan selesai. Ia bekerja, tetapi
     <tbody>
       <tr><td>`Promise.all`</td><td>Semua terpenuhi</td><td>Reject segera</td><td>Semua data wajib ada, misalnya token dan saldo.</td></tr>
       <tr><td>`Promise.allSettled`</td><td>Semua selesai</td><td>Tetap menunggu, hasil berisi status</td><td>Dashboard yang boleh sebagian gagal.</td></tr>
-      <tr><td>`Promise.race`</td><td>Yang pertama selesai</td><td>Menang atau kalah, apa pun hasilnya</td><td>Timeout dan fallback cepat.</td></tr>
+      <tr><td>`Promise.race`</td><td>Yang pertama selesai</td><td>Gagal jika yang pertama selesai gagal</td><td>Membandingkan waktu dua operasi.</td></tr>
       <tr><td>`Promise.any`</td><td>Yang pertama terpenuhi</td><td>Reject hanya jika semua gagal</td><td>Beberapa mirror API, ambil yang hidup.</td></tr>
     </tbody>
   </table>
@@ -88,7 +88,7 @@ Callback adalah fungsi yang dipanggil saat pekerjaan selesai. Ia bekerja, tetapi
       </div>
       <div class="event-row" data-answer="3">
         <span class="event-idx">02</span>
-        <p>`Promise.then(() => console.log("B"))`</p>
+        <p>`Promise.resolve().then(() => console.log("B"))`</p>
         <select aria-label="Posisi log B"> <option value="">-</option> <option value="1">1</option> <option value="2">2</option> <option value="3">3</option> <option value="4">4</option> </select>
       </div>
       <div class="event-row" data-answer="4">
@@ -118,6 +118,6 @@ Callback adalah fungsi yang dipanggil saat pekerjaan selesai. Ia bekerja, tetapi
   <p>Kamu punya tiga request: token, harga, dan gas. Semua wajib ada untuk menghitung biaya. Kombinator mana yang dipakai, dan bagaimana kamu menangani satu kegagalan?</p>
   <details>
     <summary>Lihat jawaban</summary>
-    <p>`Promise.all([token(), harga(), gas()])` karena semua wajib. Bungkus dengan try/catch. Kalau kamu ingin tetap menampilkan data lain saat satu gagal, pakai `Promise.allSettled` lalu periksa `status === "fulfilled"` untuk setiap hasil.</p>
+    <p>Di dalam fungsi `async`, tulis `await Promise.all([token(), harga(), gas()])` dalam `try` dan tangani kegagalan di `catch`. Tiga pemanggilan fungsi memulai pekerjaan. `Promise.all` menunggu hasil sesuai urutan masukan atau menolak saat satu gagal. Permintaan lain tetap berjalan sampai selesai atau kamu batalkan. Untuk menampilkan hasil sebagian, pakai `Promise.allSettled`.</p>
   </details>
 </div>

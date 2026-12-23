@@ -1,89 +1,53 @@
 ---
 order: 3
-title: "Permukaan serangan"
+title: "Fungsi dan dampaknya"
 group: "Model ancaman"
 labs: 1
 ---
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 01<span class="chapter-type">MODEL ANCAMAN</span></p>
-  <h2>Kontrak tidak punya tombol batal.</h2>
-  <p class="chapter-lead">Kode biasa gagal dengan cara yang membosankan: exception, log, lalu kamu memperbaiki dan mengulang. Kontrak gagal dengan cara yang mahal: dana berpindah, state berubah permanen, dan tidak ada admin yang bisa mengembalikan transaksi. Perbedaan ini bukan soal bahasa pemrograman. Ia soal konsekuensi.</p>
+  <h2>Setoran dan donasi masuk ke alamat yang sama</h2>
+  <p class="chapter-lead">Dalam simulasi, satu akun memanggil `deposit()` dengan 3 wei lalu mengirim 2 wei langsung ke MiniVault tanpa data. Kontrak menerima 5 wei. Akun hanya bisa menarik 3 wei.</p>
   <ul class="goals">
-    <li>Menjelaskan tiga sifat yang membuat smart contract berbeda dari backend biasa.</li>
-    <li>Memetakan permukaan serangan dari entry point sampai dependensi eksternal.</li>
-    <li>Membedakan bug implementasi, bug desain, dan bug ekonomi.</li>
-    <li>Menilai fungsi berdasarkan nilai, hak, dan kemampuan mengubah state.</li>
+    <li>Bedakan saldo ETH kontrak dari jumlah yang menjadi hak pengguna.</li>
+    <li>Tentukan dampak langsung tiap fungsi sebelum menyusun aturan akses.</li>
   </ul>
 </header>
 
-### Tiga sifat yang mengubah segalanya
+### Dua catatan yang harus cocok
 
-<strong>Pertama, ada nilai yang bisa dipindahkan.</strong> Kontrak yang memegang token, ETH, atau posisi utang selalu punya insentif untuk diserang. Bahkan kontrak tanpa dana bisa bernilai jika ia memegang izin, reputasi, atau hak suara.
+`balanceOf(akun)` menunjukkan setoran akun yang belum ditarik. `totalDeposits()` menjumlahkan seluruh kewajiban MiniVault. Angka ini dapat berkurang setiap kali pengguna menarik dana. Satuan yang dipakai kontrak adalah wei, satuan terkecil ETH.
 
-<strong>Kedua, lingkungannya adversarial.</strong> Setiap fungsi publik bisa dipanggil siapa saja, dalam urutan apa pun, dengan nilai apa pun, dan pada waktu yang tidak kamu rencanakan. Tidak ada asumsi "pengguna akan memakai UI kita". Penyerang memanggil kontrak langsung.
+Kiriman langsung dengan data kosong masuk melalui `receive()`. Fungsi itu menerima ETH sebagai donasi tanpa menambah saldo akun atau mencatat `Deposited`. Donasi tetap masuk saat kontrak dijeda. Karena tidak ada fungsi untuk mengambil donasi, aplikasi harus menjelaskan akibatnya sebelum pengguna memilih cara mengirim.
 
-<strong>Ketiga, komposisi tidak bisa dihindari.</strong> Kontrakmu memanggil token, oracle, pool, atau kontrak lain yang perilakunya bisa berubah. Kesepakatan yang terlihat aman hari ini bisa menjadi berbahaya ketika kontrak lain di sekitarnya berubah.
+<div class="definition">Permukaan interaksi mencakup fungsi yang bisa dipanggil dari luar, data yang masuk, serta izin untuk mengubah keadaan kontrak. Dalam dokumen keamanan, kamu juga akan menjumpai istilah <em>attack surface</em>.</div>
 
-<div class="definition"> <strong>Permukaan serangan</strong> adalah semua titik di mana pihak luar bisa memengaruhi state atau aliran dana kontrak: fungsi eksternal, callback, hak admin, dependensi eksternal, parameter konfigurasi, dan data off-chain yang dipercaya. </div>
+### Prioritas berdasarkan dampak langsung
 
-### Lima lapis yang harus diperiksa
-
-<div class="table-wrap">
-  <table>
-    <caption>Permukaan serangan yang sering terlewat.</caption>
-    <thead>
-      <tr><th scope="col">Lapis</th><th scope="col">Pertanyaan</th><th scope="col">Contoh kegagalan</th></tr>
-    </thead>
-    <tbody>
-      <tr><td>Entry point</td><td>Fungsi mana yang bisa dipanggil pihak luar?</td><td>`withdraw` tanpa batas atau tanpa pemeriksaan pemilik.</td></tr>
-      <tr><td>State</td><td>Urutan perubahan state bisa dilihat pihak lain?</td><td>Saldo dikurangi setelah ETH dikirim.</td></tr>
-      <tr><td>Hak istimewa</td><td>Siapa bisa mengubah parameter, oracle, atau implementasi?</td><td>Owner bisa mengganti oracle ke alamat jahat.</td></tr>
-      <tr><td>Dependensi</td><td>Apa yang diasumsikan tentang kontrak lain?</td><td>Token yang memanggil callback saat transfer.</td></tr>
-      <tr><td>Data off-chain</td><td>Siapa yang memasukkan harga, bukti, atau signature?</td><td>Harga spot dari pool tipis dianggap benar.</td></tr>
-    </tbody>
-  </table>
-</div>
-
-### Bug implementasi, desain, dan ekonomi
-
-Bug implementasi adalah kode yang tidak melakukan apa yang tertulis: modifier lupa dipasang, variabel salah, atau urutan operasi keliru. Bug desain adalah kode yang berjalan sesuai rencana, tetapi rencananya salah: tidak ada cara untuk menghentikan protokol, atau harga mengikuti sumber yang bisa dimanipulasi. Bug ekonomi adalah desain yang benar secara logika, tetapi memberi insentif untuk berperilaku merugikan: likuidasi yang terlalu murah, hadiah yang lebih besar dari biaya serangan, atau parameter yang membuat pinjaman tanpa jaminan menguntungkan.
-
-Audit statis sangat baik menemukan kategori pertama. Kategori kedua dan ketiga membutuhkan model ancaman, simulasi, dan pemahaman pasar. Itu sebabnya tahap ini menaruh model ancaman sebelum daftar serangan.
+Untuk lab ini, beri prioritas rendah pada pembacaan, sedang pada setoran yang menambah kewajiban, dan tinggi pada pengeluaran ETH atau perubahan akses untuk semua akun. Ini aturan kerja khusus latihan. Bila aplikasi lain memakai hasil baca untuk menghitung pinjaman, kamu juga perlu menilai dampak keputusan itu.
 
 <div class="lab" id="lab-permukaan">
   <div class="lab-head">
     <p class="lab-kicker">Lab 01</p>
-    <h3>Nilai setiap fungsi berdasarkan dampaknya.</h3>
-    <p>Enam fungsi dari satu kontrak vault. Tentukan tingkat risikonya jika fungsi itu disalahgunakan, bukan seberapa sering ia dipanggil. Fungsi baca bisa berisiko tinggi jika hasilnya dipakai untuk keputusan dana.</p>
+    <h3>Tentukan prioritas pemeriksaan</h3>
+    <p>Gunakan aturan di atas untuk enam fungsi MiniVault. Kamu bisa memberi beberapa fungsi prioritas yang sama.</p>
   </div>
   <div class="lab-body">
-    <div class="stack-task" data-surface="total" data-answer="rendah">
-      <p><strong>`totalAssets()`</strong><small>Fungsi view, tidak menulis state, hanya mengembalikan saldo.</small></p>
-      <select aria-label="Risiko fungsi totalAssets"> <option value="">Pilih tingkat</option> <option value="rendah">Rendah</option> <option value="sedang">Sedang</option> <option value="tinggi">Tinggi</option> </select>
-    </div>
-    <div class="stack-task" data-surface="deposit" data-answer="sedang">
-      <p><strong>`deposit(uint256 assets)`</strong><small>Menerima token dan mencetak share. Tidak punya hak admin, tetapi mengubah state dan menambah kewajiban.</small></p>
-      <select aria-label="Risiko fungsi deposit"> <option value="">Pilih tingkat</option> <option value="rendah">Rendah</option> <option value="sedang">Sedang</option> <option value="tinggi">Tinggi</option> </select>
-    </div>
-    <div class="stack-task" data-surface="withdraw" data-answer="tinggi">
-      <p><strong>`withdraw(uint256 assets)`</strong><small>Mengirim ETH ke pemanggil dan mengurangi saldo. Ada external call serta aliran dana keluar.</small></p>
-      <select aria-label="Risiko fungsi withdraw"> <option value="">Pilih tingkat</option> <option value="rendah">Rendah</option> <option value="sedang">Sedang</option> <option value="tinggi">Tinggi</option> </select>
-    </div>
-    <div class="stack-task" data-surface="oracle" data-answer="tinggi">
-      <p><strong>`setOracle(address feed)`</strong><small>Hanya owner. Mengubah sumber harga yang dipakai seluruh protokol.</small></p>
-      <select aria-label="Risiko fungsi setOracle"> <option value="">Pilih tingkat</option> <option value="rendah">Rendah</option> <option value="sedang">Sedang</option> <option value="tinggi">Tinggi</option> </select>
-    </div>
-    <div class="stack-task" data-surface="pause" data-answer="tinggi">
-      <p><strong>`pause()`</strong><small>Hanya guardian. Menghentikan semua penarikan dan transfer.</small></p>
-      <select aria-label="Risiko fungsi pause"> <option value="">Pilih tingkat</option> <option value="rendah">Rendah</option> <option value="sedang">Sedang</option> <option value="tinggi">Tinggi</option> </select>
-    </div>
-    <div class="stack-task" data-surface="name" data-answer="rendah">
-      <p><strong>`name()`</strong><small>Fungsi pure, tidak membaca state, tidak menyentuh dana.</small></p>
-      <select aria-label="Risiko fungsi name"> <option value="">Pilih tingkat</option> <option value="rendah">Rendah</option> <option value="sedang">Sedang</option> <option value="tinggi">Tinggi</option> </select>
-    </div>
-    <div class="lab-actions"> <button class="btn btn-primary" id="surface-check" type="button">Periksa penilaian</button> <button class="btn btn-quiet" id="surface-reset" type="button">Ulangi</button> </div>
-    <p class="status" id="surface-status" role="status" aria-live="polite">Belum ada penilaian.</p>
-    <p class="lab-note">Fungsi view bisa menjadi titik serangan jika harganya dipakai untuk menghitung pinjaman. Risiko bukan sifat fungsi, melainkan sifat keputusan yang bergantung padanya.</p>
+    {[
+      ["total", "totalDeposits()", "Menampilkan kewajiban vault.", "rendah"],
+      ["deposit", "deposit()", "Mencatat setoran ETH untuk pemanggil.", "sedang"],
+      ["withdraw", "withdraw(jumlah)", "Mengirim ETH ke pemanggil.", "tinggi"],
+      ["unpause", "unpause()", "Membuka kembali setoran dan penarikan.", "tinggi"],
+      ["pause", "pause()", "Menunda setoran dan penarikan semua akun.", "tinggi"],
+      ["balance", "balanceOf(akun)", "Menampilkan hak tarik satu akun.", "rendah"]
+    ].map(([id, name, hint, answer]) => (
+      <div class="stack-task" data-surface={id} data-answer={answer}>
+        <p><label for={`surface-${id}`}><strong>{name}</strong></label><small>{hint}</small></p>
+        <select id={`surface-${id}`}><option value="">Pilih prioritas</option><option value="rendah">Rendah</option><option value="sedang">Sedang</option><option value="tinggi">Tinggi</option></select>
+      </div>
+    ))}
+    <div class="lab-actions"><button class="btn btn-primary" id="surface-check" type="button">Periksa penilaian</button><button class="btn btn-quiet" id="surface-reset" type="button">Ulangi</button></div>
+    <p class="status" id="surface-status" role="status">Belum ada penilaian.</p>
   </div>
 </div>

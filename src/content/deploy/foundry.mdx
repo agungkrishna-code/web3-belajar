@@ -6,6 +6,7 @@ labs: 1
 ---
 
 import Snippet from "../../components/Snippet.astro"
+import miniVaultSource from "../../examples/MiniVault.sol?raw"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 07<span class="chapter-type">PRAKTIK</span></p>
@@ -21,61 +22,11 @@ import Snippet from "../../components/Snippet.astro"
 
 ### Kontrak dan script
 
-Contoh memakai MiniVault yang sama dengan tahap sebelumnya. Kontrak ini punya constructor tanpa argumen, menerima ETH, dan memakai OpenZeppelin untuk ownership, pause, dan reentrancy guard.
+Lanjutkan proyek Foundry 1.7.1 dari [tahap tooling](../tools/#proyek-akhir) dengan test yang sudah lulus di Anvil. Jika dependensi belum ada, pasang `forge install OpenZeppelin/openzeppelin-contracts@v5.6.1` di proyek Foundry. Bandingkan `foundry.toml` dengan Bab 06. Gunakan source berikut tanpa perubahan agar ABI dan test tetap sesuai.
 
 <div class="code-block">
   <div class="code-head"><span>src/MiniVault.sol</span><button class="copy-btn" type="button" data-copy-target="code-07-vault">Salin</button></div>
-  <Snippet id="code-07-vault" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
-
-  import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
-  import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
-  import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
-
-  contract MiniVault is Ownable, Pausable, ReentrancyGuard {
-      mapping(address => uint256) public balanceOf;
-      uint256 public totalDeposits;
-
-      error ZeroAmount();
-      error InsufficientBalance();
-      error TransferFailed();
-
-      event Deposited(address indexed akun, uint256 jumlah);
-      event Withdrawn(address indexed akun, uint256 jumlah);
-
-      constructor() Ownable(msg.sender) {}
-
-      receive() external payable {}
-
-      function deposit() external payable whenNotPaused {
-          if (msg.value == 0) revert ZeroAmount();
-          balanceOf[msg.sender] += msg.value;
-          totalDeposits += msg.value;
-          emit Deposited(msg.sender, msg.value);
-      }
-
-      function withdraw(uint256 jumlah) external nonReentrant whenNotPaused {
-          if (jumlah == 0) revert ZeroAmount();
-          uint256 saldo = balanceOf[msg.sender];
-          if (jumlah > saldo) revert InsufficientBalance();
-
-          balanceOf[msg.sender] = saldo - jumlah;
-          totalDeposits -= jumlah;
-
-          (bool ok,) = msg.sender.call{value: jumlah}("");
-          if (!ok) revert TransferFailed();
-
-          emit Withdrawn(msg.sender, jumlah);
-      }
-
-      function pause() external onlyOwner {
-          _pause();
-      }
-
-      function unpause() external onlyOwner {
-          _unpause();
-      }
-  }`} />
+  <Snippet id="code-07-vault" lang="solidity" code={miniVaultSource} />
 </div>
 
 Script deploy tidak perlu menyimpan private key. Tanda tangan dilakukan oleh akun yang kamu lewatkan lewat `--account`. Script cukup memulai broadcast, men-deploy, lalu mencatat alamat dan chain ID.
@@ -83,13 +34,15 @@ Script deploy tidak perlu menyimpan private key. Tanda tangan dilakukan oleh aku
 <div class="code-block">
   <div class="code-head"><span>script/DeployMiniVault.s.sol</span><button class="copy-btn" type="button" data-copy-target="code-07-script">Salin</button></div>
   <Snippet id="code-07-script" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
-  import {Script, console} from "forge-std/Script.sol";
+  import {Script} from "forge-std/Script.sol";
+  import {console} from "forge-std/console.sol";
   import {MiniVault} from "../src/MiniVault.sol";
 
   contract DeployMiniVault is Script {
       function run() external returns (MiniVault vault) {
+          require(block.chainid == 11155111 || block.chainid == 84532, "Testnet only");
           vm.startBroadcast();
           vault = new MiniVault();
           vm.stopBroadcast();
@@ -133,24 +86,28 @@ Script deploy tidak perlu menyimpan private key. Tanda tangan dilakukan oleh aku
 
 <div class="code-block">
   <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-07-run">Salin</button></div>
-  <Snippet id="code-07-run" lang="bash" code={`# 1. build dan test
-  forge build
-  forge test
-
-  # 2. cek ukuran kontrak
-  forge build --sizes
-
-  # 3. dry run ke Sepolia, tanpa broadcast
+  <Snippet id="code-07-run" lang="bash" code={`forge --version
+  forge build --sizes && forge test -vvv
+  cast chain-id --rpc-url sepolia
+  cast wallet address --account deployer-dev
+  cast balance "$DEV_ADDRESS" --rpc-url sepolia --ether
   forge script script/DeployMiniVault.s.sol:DeployMiniVault \\
-    --rpc-url sepolia -vvv
+    --rpc-url sepolia --sender "$DEV_ADDRESS" -vvv`} />
+</div>
 
-  # 4. broadcast dan verifikasi
+Bandingkan `Owner` pada simulasi dengan `DEV_ADDRESS` dan alamat keystore. `--sender` memastikan simulasi memakai pengirim yang kamu pilih. Script ini khusus dua testnet di panduan ini. Untuk Anvil, gunakan script lokal dari tahap tooling.
+
+<div class="warn">
+  <span class="note-label">Batas simulasi</span>
+  <p>Berhenti di sini untuk latihan tanpa transaksi. Perintah berikut menghabiskan test ETH. Jalankan sekali setelah semua test lulus, saldo cukup dan perkiraan biaya sesuai.</p>
+</div>
+
+<div class="code-block">
+  <div class="code-head"><span>Kirim ke Ethereum Sepolia</span><button class="copy-btn" type="button" data-copy-target="code-07-broadcast">Salin</button></div>
+  <Snippet id="code-07-broadcast" lang="bash" code={`test "$(cast chain-id --rpc-url sepolia)" = 11155111 &&
   forge script script/DeployMiniVault.s.sol:DeployMiniVault \\
-    --rpc-url sepolia \\
-    --account deployer-dev \\
-    --broadcast \\
-    --verify \\
-    --etherscan-api-key "$ETHERSCAN_API_KEY"`} />
+    --rpc-url sepolia --sender "$DEV_ADDRESS" \\
+    --account deployer-dev --broadcast`} />
 </div>
 
 <p>`--rpc-url sepolia` memakai alias dari `foundry.toml`. Kalau alias belum dibuat, ganti dengan URL lengkap dari environment. Jangan mencampur alias yang menunjuk endpoint lain dengan asumsi chain ID.</p>
@@ -161,10 +118,10 @@ Output Foundry bisa panjang. Yang perlu kamu cari: chain ID, alamat kontrak, sta
 
 <div class="term">
   <div class="term-head"><span>Contoh output (ilustrasi)</span><span>forge script</span></div>
-  <pre>{"[â †] Compiling...\nScript ran successfully.\nGas used: 312345\nONCHAIN EXECUTION COMPLETE & SUCCESSFUL.\nTotal Paid: 0.00042 ETH\nTransactions saved to: broadcast/DeployMiniVault.s.sol/11155111/run-latest.json\n\nChain ID: 11155111\nMiniVault: 0x1111111111111111111111111111111111111111\nOwner: 0x2222222222222222222222222222222222222222\nVerification submitted."}</pre>
+  <pre>{"Chain ID: 11155111\nMiniVault: <alamat kontrak>\nOwner: <alamat deployer>\nTransactions saved to: broadcast/DeployMiniVault.s.sol/11155111/run-latest.json"}</pre>
 </div>
 
-Jangan menyalin alamat dari output chat atau tutorial. Baca dari output terminalmu sendiri dan dari file `run-latest.json`. Alamat contoh di atas sengaja dibuat tidak valid untuk dipakai.
+Ambil hash dari `run-latest.json` setelah broadcast. Periksa `cast receipt "$TX_HASH" --rpc-url sepolia` dan cocokkan `contractAddress` dengan hasil script jika status sukses. Simpan alamat itu sebagai `VAULT`. Periksa runtime code dan `owner()` di Bab 10 dan 20. Lanjutkan ke Bab 13 untuk verifikasi terpisah. Jika verifikasi gagal, ulangi verifikasi saja.
 
 ### forge create untuk kontrak sederhana
 
@@ -174,32 +131,25 @@ Kalau kontrak tidak punya constructor rumit dan kamu hanya butuh satu deploy, `f
   <div class="code-head"><span>forge create</span><button class="copy-btn" type="button" data-copy-target="code-07-create">Salin</button></div>
   <Snippet id="code-07-create" lang="bash" code={`forge create src/MiniVault.sol:MiniVault \\
     --rpc-url sepolia \\
-    --account deployer-dev \\
-    --broadcast \\
-    --verify \\
-    --etherscan-api-key "$ETHERSCAN_API_KEY"`} />
+    --account deployer-dev`} />
 </div>
+
+Contoh `forge create` ini hanya simulasi. Jika memilih jalur ini, cek chain ID lalu tambahkan `--broadcast` untuk mengirim. Lewati langkah ini jika script sudah berhasil agar tidak membuat kontrak kedua.
 
 ### Kalau broadcast gagal di tengah jalan
 
-Script bisa mengirim beberapa transaksi. Kalau salah satu gagal, jangan mengulang dari nol tanpa memeriksa state. Foundry menyimpan catatan broadcast. Gunakan `--resume` setelah memperbaiki penyebabnya. Jangan menghapus folder `broadcast/` sebelum yakin tidak ada transaksi yang sudah masuk.
+Jika RPC terputus, simpan folder `broadcast/` dan cari hash di explorer. `--resume` melanjutkan transaksi yang tertunda tanpa simulasi ulang. Pakai hanya jika jaringan, catatan broadcast dan nonce berikutnya masih cocok. Jika transaksi tunggal MiniVault sudah masuk blok, nonce sudah terpakai, termasuk ketika eksekusi gagal.
 
 <div class="code-block">
   <div class="code-head"><span>Resume dan periksa</span><button class="copy-btn" type="button" data-copy-target="code-07-resume">Salin</button></div>
-  <Snippet id="code-07-resume" lang="bash" code={`forge script script/DeployMiniVault.s.sol:DeployMiniVault \\
-    --rpc-url sepolia \\
-    --account deployer-dev \\
-    --broadcast \\
-    --verify \\
-    --resume
-
-  cast nonce 0xAlamatDeployer --rpc-url sepolia
-  cast code 0xAlamatKontrak --rpc-url sepolia`} />
+  <Snippet id="code-07-resume" lang="bash" code={`cast nonce "$DEV_ADDRESS" --rpc-url sepolia
+  cast nonce "$DEV_ADDRESS" --block pending --rpc-url sepolia
+  cast receipt "$TX_HASH" --rpc-url sepolia`} />
 </div>
 
 <div class="warn">
   <span class="note-label">Jangan mengulang karena panik</span>
-  <p>Transaksi yang terlihat macet mungkin sudah masuk. Cek hash di explorer sebelum mengirim ulang dengan nonce yang sama. Mengirim ulang tanpa memahami nonce bisa membuat dua transaksi bersaing atau mengganti transaksi yang sebenarnya sudah berhasil.</p>
+  <p>Jika status belum jelas, jangan kirim lagi. Transaksi baru dengan nonce berikutnya bisa membuat kontrak kedua. Bandingkan hasil dari RPC lain sebelum memutuskan.</p>
 </div>
 
 ### Error yang sering muncul
@@ -240,7 +190,7 @@ Script bisa mengirim beberapa transaksi. Kalau salah satu gagal, jangan mengulan
     <div class="lab-actions"> <button class="btn btn-primary" id="deploy-run" type="button">Jalankan simulasi deploy</button> <button class="btn btn-quiet" id="deploy-reset" type="button">Reset</button> </div>
     <div class="pipeline" id="deploy-pipeline" aria-live="polite">
       <div class="pipe-step is-idle" data-deploy-step="check"><span class="pipe-dot">01</span><span><strong>Preflight</strong><small>chain, saldo, dry run, verifikasi</small></span><span class="pipe-state">menunggu</span></div>
-      <div class="pipe-step is-idle" data-deploy-step="sign"><span class="pipe-dot">02</span><span><strong>Tanda tangan</strong><small>akun deployer dari keystore</small></span><span class="pipe-state">menunggu</span></div>
+      <div class="pipe-step is-idle" data-deploy-step="sign"><span class="pipe-dot">02</span><span><strong>Tanda tangan</strong><small>akun pengirim menjadi owner awal</small></span><span class="pipe-state">menunggu</span></div>
       <div class="pipe-step is-idle" data-deploy-step="send"><span class="pipe-dot">03</span><span><strong>Broadcast</strong><small>transaksi dikirim ke RPC Sepolia</small></span><span class="pipe-state">menunggu</span></div>
       <div class="pipe-step is-idle" data-deploy-step="mine"><span class="pipe-dot">04</span><span><strong>Masuk blok</strong><small>receipt dan alamat kontrak</small></span><span class="pipe-state">menunggu</span></div>
       <div class="pipe-step is-idle" data-deploy-step="verify"><span class="pipe-dot">05</span><span><strong>Verifikasi</strong><small>source cocok dengan bytecode</small></span><span class="pipe-state">menunggu</span></div>

@@ -1,103 +1,73 @@
 ---
 order: 12
-title: "Keamanan tanda tangan"
-group: "Tujuh vektor wajib"
+title: "Izin dompet"
+group: "Perlindungan pengguna"
 labs: 1
 ---
 
 import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
-  <p class="chapter-mark">Bab 10<span class="chapter-type">VEKTOR WAJIB</span></p>
-  <h2>Tanda tangan membuktikan niat. Bukan bukti bahwa niat itu masih berlaku.</h2>
-  <p class="chapter-lead">Tanda tangan digital memungkinkan pengguna menyetujui sesuatu tanpa mengirim transaksi. Kontrak memeriksa tanda tangan dan mengeksekusi aksi. Jika pesan tidak mengikat chain, kontrak, pemakai, jumlah, dan waktu, tanda tangan yang sah bisa dipakai ulang di tempat yang salah atau selamanya.</p>
+  <p class="chapter-mark">Bab 10<span class="chapter-type">PERLINDUNGAN</span></p>
+  <h2>Baca izin sebelum memberi persetujuan</h2>
+  <p class="chapter-lead">Menghubungkan dompet biasanya membagikan alamat yang dipilih ke situs. Izin belanja token memberi hak tambahan kepada alamat tertentu. Memutus koneksi situs tidak mencabut izin yang sudah tercatat di jaringan.</p>
   <ul class="goals">
-    <li>Membedakan tanda tangan pesan, transaksi, dan permit.</li>
-    <li>Menerapkan domain separator EIP-712 dan nonce.</li>
-    <li>Mengenali malleability, alamat nol, dan replay lintas chain.</li>
-    <li>Menguji signature dengan skenario pemakaian ulang.</li>
+    <li>Bedakan koneksi situs, persetujuan token, dan tanda tangan permit.</li>
+    <li>Kenali batas nilai dan waktu yang berlaku untuk tiap permintaan.</li>
   </ul>
 </header>
 
-### Kesalahan yang klasik
+### Siapa boleh menggunakan token?
 
-<ul>
-  <li><strong>Tanpa nonce.</strong> Tanda tangan yang sama bisa dipakai berkali-kali.</li>
-  <li><strong>Tanpa chain ID.</strong> Tanda tangan dari testnet berlaku di mainnet atau sebaliknya.</li>
-  <li><strong>Tanpa alamat kontrak.</strong> Tanda tangan untuk satu protokol berlaku di protokol lain dengan kode yang sama.</li>
-  <li><strong>Tanpa deadline.</strong> Tanda tangan yang dibuat hari ini masih bisa dipakai bertahun-tahun kemudian.</li>
-  <li><strong>Memakai `ecrecover` mentah.</strong> Input yang tidak valid bisa mengembalikan `address(0)`.</li>
-  <li><strong>Tidak memeriksa nilai `s`.</strong> ECDSA memiliki dua tanda tangan valid untuk pesan yang sama di beberapa implementasi.</li>
-</ul>
+Di ERC-20, `approve` menetapkan batas belanja (*allowance*) bagi alamat penerima izin (*spender*). Pilih jumlah yang dibutuhkan. Saat izin tidak diperlukan lagi, gunakan fasilitas pengelolaan izin tepercaya untuk menetapkan batas ke nol di jaringan yang benar. Tunggu konfirmasi, lalu baca kembali `allowance` untuk pemilik dan spender tersebut. Pencabutan tidak membatalkan transfer yang sudah selesai.
+
+Token yang mendukung ERC-2612 bisa menerima `permit` melalui tanda tangan. Orang lain dapat mengirim pesan yang telah disetujui ke jaringan. Walaupun dompet tidak meminta gas saat menandatangani, persetujuan itu bisa mengubah izin belanja.
+
+### Tenggat permit dan sisa izin
+
+`deadline` ERC-2612 membatasi kapan kontrak token dapat menerima permit. Setelah permit berlaku, allowance standar ERC-20 dapat tersisa melewati tenggat itu. `nonce` adalah nomor urut per pemilik pada kontrak token. Permit yang diterima menaikkan nomor tersebut.
+
+EIP-712 menyusun pesan berdasarkan tipe dan domain. Pada contoh ini, domain memuat jaringan dan kontrak token. Cocokkan juga nama aplikasi, akun, spender, jumlah dalam satuan yang dipahami, serta tenggat. Batalkan jika dompet tidak menjelaskan apa yang akan disetujui. MiniVault memakai ETH langsung dan tidak memerlukan izin belanja ERC-20.
 
 <div class="code-block">
-  <div class="code-head"><span>Verifikasi yang mengikat konteks</span><button class="copy-btn" type="button" data-copy-target="code-10-sig">Salin</button></div>
-  <Snippet id="code-10-sig" lang="solidity" code={`using ECDSA for bytes32;
-
-  bytes32 private constant PERMIT_TYPEHASH = keccak256(
-      "Permit(address owner,address spender,uint256 value,uint256 nonce,uint256 deadline)"
-  );
-
-  function permit(
-      address owner,
-      address spender,
-      uint256 value,
-      uint256 deadline,
-      bytes calldata signature
-  ) external {
-      require(block.timestamp <= deadline, "kedaluwarsa");
-
-      bytes32 structHash = keccak256(abi.encode(
-          PERMIT_TYPEHASH, owner, spender, value, nonces[owner]++, deadline
-      ));
-
-      bytes32 digest = _hashTypedDataV4(structHash);
-      address signer = ECDSA.recover(digest, signature);
-
-      require(signer != address(0), "signature tidak valid");
-      require(signer == owner, "bukan owner");
-
-      _approve(owner, spender, value);
-  }`} />
-</div>
-
-`_hashTypedDataV4` memasukkan nama domain, versi, chain ID, dan alamat verifikasi. Inilah yang membuat tanda tangan terikat pada satu kontrak di satu chain. Gunakan `ECDSA.recover` dari OpenZeppelin, bukan `ecrecover` langsung, dan pertimbangkan `SignatureChecker` untuk mendukung smart account.
-
-<div class="note">
-  <span class="note-label">ERC-1271 dan smart account</span>
-  <p>Wallet kontrak tidak punya private key yang bisa menghasilkan ECDSA signature biasa. ERC-1271 menambahkan fungsi `isValidSignature` agar kontrak bisa memverifikasi tanda tangan sesuai aturannya sendiri. Dukungan ini penting untuk account abstraction.</p>
+  <div class="code-head"><span>Rencana izin simulasi, alias lokal</span><button class="copy-btn" type="button" data-copy-target="code-10-sig">Salin</button></div>
+  <Snippet id="code-10-sig" lang="text" code={`Jaringan: Sepolia (11155111)
+Kontrak token: Token A
+Pemilik: Akun A
+Spender: Router A
+Batas: 1 sampai 25 unit
+Nonce saat ini: 0
+Waktu sekarang: 1000 detik Unix
+Tenggat yang disetujui: 1000 sampai 1200 detik Unix`} />
 </div>
 
 <div class="lab" id="lab-signature">
   <div class="lab-head">
     <p class="lab-kicker">Lab 08</p>
-    <h3>Tanda tangani permit, lalu coba pakai ulang.</h3>
-    <p>Lab menyusun hash simulasi dari field EIP-712. Nyalakan pengikatan domain dan nonce, tanda tangani, lalu ubah chain atau pakai nonce yang sama. Hash bukan Keccak sungguhan, tetapi perilaku validasi mengikuti urutan yang sama.</p>
+    <h3>Tinjau permintaan izin simulasi</h3>
+    <p>Bandingkan permintaan dengan rencana di atas. Baca ringkasannya, lalu tandai bagian yang sudah kamu periksa. Tidak ada tanda tangan, koneksi dompet, atau izin sungguhan.</p>
   </div>
   <div class="lab-body">
     <div class="field-row-3">
-      <div class="field"> <label for="sig-owner">Owner</label> <input id="sig-owner" type="text" value="0x1111111111111111111111111111111111111111" spellcheck="false" /> </div>
-      <div class="field"> <label for="sig-spender">Spender</label> <input id="sig-spender" type="text" value="0x2222222222222222222222222222222222222222" spellcheck="false" /> </div>
-      <div class="field"> <label for="sig-value">Nilai</label> <input id="sig-value" type="number" value="1000" min="0" inputmode="numeric" /> </div>
+      <div class="field"><label for="sig-owner">Pemilik</label><select id="sig-owner"><option>Akun A</option><option>Akun B</option></select></div>
+      <div class="field"><label for="sig-spender">Penerima izin</label><select id="sig-spender"><option>Router A</option><option>Router B</option></select></div>
+      <div class="field"><label for="sig-value">Batas (unit)</label><input id="sig-value" type="number" required value="25" min="1" max="1000000" /></div>
     </div>
     <div class="field-row-3">
-      <div class="field"> <label for="sig-nonce">Nonce</label> <input id="sig-nonce" type="number" value="0" min="0" inputmode="numeric" /> </div>
-      <div class="field"> <label for="sig-chain">Chain ID</label> <input id="sig-chain" type="number" value="11155111" min="1" inputmode="numeric" /> </div>
-      <div class="field"> <label for="sig-deadline">Deadline (blok)</label> <input id="sig-deadline" type="number" value="1200" min="0" inputmode="numeric" /> </div>
+      <div class="field"><label for="sig-nonce">Nonce</label><input id="sig-nonce" type="number" required value="0" min="0" max="1000000" /></div>
+      <div class="field"><label for="sig-chain">Jaringan</label><select id="sig-chain"><option value="11155111">Sepolia</option><option value="1">Ethereum Mainnet</option></select></div>
+      <div class="field"><label for="sig-deadline">Tenggat (detik Unix)</label><input id="sig-deadline" type="number" required value="1200" min="0" max="1000000" /></div>
     </div>
+    <div class="sig-output" id="sig-output"><span>Ringkasan izin</span><p id="sig-hash">Ringkasan belum dibuat.</p></div>
     <div class="checklist">
       <ul>
-        <li><label><input type="checkbox" id="sig-domain" checked="" /><span><strong>Ikat domain</strong><small>Masukkan chain ID dan alamat kontrak ke hash.</small></span></label></li>
-        <li><label><input type="checkbox" id="sig-nonce-check" checked="" /><span><strong>Periksa nonce</strong><small>Tolak tanda tangan yang nonce-nya sudah dipakai.</small></span></label></li>
-        <li><label><input type="checkbox" id="sig-deadline-check" checked="" /><span><strong>Periksa deadline</strong><small>Tolak tanda tangan setelah blok 1.200.</small></span></label></li>
+        <li><label><input type="checkbox" id="sig-domain" /><span>Saya sudah membaca jaringan, token, akun, dan penerima izin.</span></label></li>
+        <li><label><input type="checkbox" id="sig-nonce-check" /><span>Saya sudah memeriksa jumlah dan nonce.</span></label></li>
+        <li><label><input type="checkbox" id="sig-deadline-check" /><span>Saya sudah membandingkan tenggat dengan waktu simulasi.</span></label></li>
       </ul>
     </div>
-    <div class="sig-output" id="sig-output">
-      <span>Hash</span>
-      <p id="sig-hash">Belum ditandatangani.</p>
-    </div>
-    <div class="lab-actions"> <button class="btn btn-primary" id="sig-sign" type="button">Tanda tangani</button> <button class="btn btn-quiet" id="sig-use" type="button">Pakai tanda tangan</button> <button class="btn btn-quiet" id="sig-reset" type="button">Reset</button> </div>
-    <p class="status" id="sig-status" role="status" aria-live="polite">Belum ada tanda tangan.</p>
-    <p class="lab-note">Tanda tangani, lalu ubah chain ID dan tekan Pakai. Dengan pengikatan domain, hash berubah dan tanda tangan ditolak. Tanpa nonce, tanda tangan yang sama bisa dipakai dua kali. Deadline mencegah pemakaian di masa depan.</p>
+    <div class="lab-actions"><button class="btn btn-primary" id="sig-sign" type="button">Buat ringkasan</button><button class="btn btn-quiet" id="sig-use" type="button">Cocokkan izin</button><button class="btn btn-quiet" id="sig-reset" type="button">Nilai awal</button></div>
+    <p class="status" id="sig-status" role="status">Buat ringkasan untuk memulai pemeriksaan.</p>
+    <p class="lab-note">Coba jumlah 26 unit atau tenggat 999. Jika permintaan berubah, baca kembali ringkasan dan periksa semua bagian.</p>
   </div>
 </div>

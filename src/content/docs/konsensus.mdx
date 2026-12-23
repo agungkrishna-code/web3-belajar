@@ -1,18 +1,18 @@
 ---
 order: 10
-title: "Consensus mechanism"
+title: "Mekanisme konsensus"
 group: "Fondasi"
 labs: 1
 ---
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 08</p>
-  <h2>Consensus mechanism.</h2>
-  <p class="chapter-lead">Konsensus adalah cara jaringan menyepakati urutan kejadian tanpa satu bos. Yang diperebutkan bukan kebenaran dunia nyata, melainkan blok mana yang sah menurut aturan.</p>
+  <h2>Mekanisme konsensus</h2>
+  <p class="chapter-lead">Dua node bisa menerima blok yang berbeda lebih dulu. Keduanya memeriksa apakah blok itu sah, lalu memakai aturan konsensus untuk memilih riwayat yang diikuti bersama.</p>
   <ul class="goals">
     <li>Menjelaskan masalah Sybil dan kenapa konsensus dibutuhkan.</li>
     <li>Membandingkan proof of work dan proof of stake.</li>
-    <li>Memahami finality dan serangan 51 persen secara proporsional.</li>
+    <li>Membedakan pemilihan blok dan finalitas.</li>
     <li>Melihat bahwa konsensus tidak memperbaiki data masukan yang salah.</li>
   </ul>
 </header>
@@ -27,25 +27,25 @@ Proof of work membuat penulisan mahal lewat energi dan perangkat. Proof of stake
 
 Penambang menyusun blok, lalu mengubah angka <em>nonce</em> sampai hash blok memenuhi target tertentu, misalnya diawali sejumlah nol. Menemukan nonce butuh percobaan berulang, tetapi memverifikasinya sangat cepat. Penambang yang menemukan blok mendapat imbalan dan biaya transaksi.
 
-Kalau ada dua rantai bersaing, jaringan mengikuti rantai dengan total kerja terbesar. Penyerang yang menguasai lebih dari separuh hash rate bisa menambang rantai rahasia dan menyalip rantai publik. Biayanya besar, tetapi bukan tidak mungkin. Bitcoin masih memakai model ini. Ethereum beralih ke proof of stake pada September 2022.
+Kalau ada dua rantai sah yang bersaing, node Bitcoin mengikuti rantai dengan total kerja terbesar. Makin banyak blok yang menyusul, makin kecil peluang transaksi lama tergeser dalam kondisi normal. Ini disebut finalitas probabilistik. Ethereum beralih ke proof of stake saat The Merge pada September 2022.
 
 ### Proof of Stake
 
-Validator mengunci sejumlah ETH sebagai jaminan. Di Ethereum, satu validator butuh 32 ETH untuk aktif. Validator dipilih secara pseudorandom dengan bobot sebanding stake-nya untuk mengusulkan blok dan memberi attestation. Kalau validator melanggar aturan, sebagian stake-nya bisa dipotong melalui <em>slashing</em>.
+Validator Ethereum mengunci ETH sebagai jaminan. Minimum aktivasi tetap 32 ETH. Sejak Pectra, validator dengan pengaturan akumulasi imbalan (compounding) bisa memiliki saldo efektif hingga 2.048 ETH. Untuk pengaturan penarikan lama tipe `0x01`, batas efektif tetap 32 ETH. Saldo efektif menentukan bobot dalam protokol.
 
-Keamanan datang dari modal yang bisa hilang, bukan dari listrik. Finality dicapai lewat checkpoint setelah dua epoch dalam kondisi normal. Proof of stake lebih hemat energi, tetapi membawa risiko lain: konsentrasi stake, layanan staking bersama, dan ketergantungan pada klien mayoritas.
+Setiap **slot** berlangsung 12 detik. Protokol memilih satu pengusul blok dengan peluang yang bergantung pada saldo efektifnya. Sebagian slot bisa kosong. Validator lain yang bertugas memberi suara atau **attestation**. Satu **epoch** berisi 32 slot.
 
-### Finality dan serangan 51 persen
+### Kapan blok mencapai finalitas?
 
-Pada PoW, finality bersifat probabilistik. Semakin banyak blok di atas transaksi, semakin kecil kemungkinan transaksi itu dibatalkan. Pada PoS, ada finality eksplisit untuk checkpoint yang sudah disepakati. Menyerang finality bukan sekadar masalah teknis, tetapi juga masalah sosial dan ekonomi.
+Ethereum memakai titik pemeriksaan atau **checkpoint** di batas epoch. Dalam alur normal, suara yang mewakili sedikitnya dua pertiga total stake aktif menghubungkan checkpoint. Saat checkpoint berikutnya mendapat dukungan yang diperlukan, checkpoint sebelumnya bisa menjadi final. Jika banyak validator tidak berpartisipasi, finalitas bisa tertunda meskipun blok baru terus muncul.
 
-Serangan 51 persen tidak berarti penyerang bisa mencuri dana dari wallet orang lain. Yang bisa dilakukan biasanya adalah menulis ulang blok terbaru, melakukan double spend, atau menyensor transaksi. Penyerang tidak bisa memalsukan tanda tangan pemilik kunci lain.
+Istilah serangan 51 persen sering muncul dalam pembahasan mayoritas daya komputasi di PoW. Ethereum memakai bobot stake untuk suara dan aturan tersendiri untuk finalitas. Pelanggaran tertentu seperti mengusulkan dua blok berbeda untuk slot yang sama bisa menyebabkan **slashing**, yaitu pemotongan jaminan. Sekadar terlambat atau offline bisa terkena penalti biasa.
 
 <div class="lab" id="lab-konsensus">
   <div class="lab-head">
     <p class="lab-kicker">Lab 07</p>
-    <h3>Rasakan biaya menulis blok</h3>
-    <p>Bagian pertama menambang blok dengan hash sungguhan. Bagian kedua memilih validator berdasarkan stake. Keduanya simulasi kecil, bukan model keamanan jaringan nyata.</p>
+    <h3>Bandingkan kerja penambang dan bobot validator</h3>
+    <p>Bagian pertama memakai blok contoh yang sama setiap kali dijalankan. Di bagian kedua, validator B punya setengah dari total bobot awal. Ulangi pilihan 20 slot dan bandingkan hasilnya.</p>
   </div>
   <div class="lab-body">
     <h4>Proof of work: cari nonce</h4>
@@ -61,7 +61,7 @@ Serangan 51 persen tidak berarti penyerang bisa mencuri dana dari wallet orang l
     <div class="lab-actions"> <button class="btn btn-primary btn-small" id="pos-run" type="button">Pilih 20 slot</button> </div>
     <ul class="meter-list" id="pos-meters" aria-label="Peluang terpilih"></ul>
     <p class="status" id="pos-status" role="status" aria-live="polite"></p>
-    <p class="inst-note">Lab memakai SHA-256 dan angka stake contoh, bukan model keamanan mainnet. PoW Ethereum sudah digantikan proof of stake sejak The Merge pada 2022.</p>
+    <p class="inst-note">Lab menerima bobot bulat mulai dari nol untuk memperlihatkan pengaruh proporsi. Nol berarti tidak ikut dipilih. Lab tidak menerapkan syarat aktivasi, batas saldo efektif, atau pemungutan suara untuk finalitas.</p>
   </div>
 </div>
 
@@ -78,9 +78,9 @@ Karena itu, keamanan aplikasi Web3 terdiri dari beberapa lapisan: konsensus untu
 
 <div class="practice">
   <span class="note-label">Latihan</span>
-  <p>Kenapa penyerang yang menguasai 51 persen hash rate tidak otomatis bisa memindahkan ETH dari wallet orang lain?</p>
+  <p>Validator B punya bobot 64 dari total 128 ETH dalam simulasi. Jika B terpilih 12 kali dari 20 slot, apakah B bisa menentukan finalitas sendirian?</p>
   <details>
     <summary>Lihat jawaban</summary>
-    <p>Karena memindahkan ETH membutuhkan tanda tangan private key pemiliknya. Hash rate mengendalikan produksi blok dan urutan transaksi, bukan kunci. Penyerang bisa mencoba double spend atau menyensor transaksi, tetapi tidak bisa memalsukan tanda tangan yang valid untuk akun orang lain.</p>
+    <p>Tidak. Lab menghitung berapa kali B terpilih sebagai pengusul. Bobot suaranya tetap setengah total stake, di bawah ambang dua pertiga untuk menyepakati checkpoint.</p>
   </details>
 </div>

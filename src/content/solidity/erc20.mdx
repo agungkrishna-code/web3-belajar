@@ -10,12 +10,13 @@ import Snippet from "../../components/Snippet.astro"
 <header class="chapter-head">
   <p class="chapter-mark">Bab 16<span class="chapter-type">STANDAR</span></p>
   <h2>ERC-20: fungible token.</h2>
-  <p class="chapter-lead">ERC-20 bukan kontrak. Ia janji antarmuka: enam fungsi dan dua event yang membuat token bisa dipakai wallet, DEX, dan kontrak lain tanpa saling mengenal.</p>
+  <p class="chapter-lead">ERC-20 menetapkan enam fungsi dan dua event untuk token yang unitnya bisa saling menggantikan. Wallet memakai antarmuka itu untuk membaca saldo, memindahkan token, dan memeriksa izin.</p>
   <ul class="goals">
     <li>Membaca interface ERC-20 dan arti setiap fungsi.</li>
     <li>Menjelaskan alur approve dan transferFrom.</li>
     <li>Mengenali race condition allowance.</li>
     <li>Memilih ekstensi OpenZeppelin yang tepat.</li>
+    <li>Membedakan aset yang disetor dan share yang diterima di vault ERC-4626.</li>
   </ul>
 </header>
 
@@ -33,12 +34,12 @@ import Snippet from "../../components/Snippet.astro"
       <tr><td>`transfer(address,uint256)`</td><td>Kirim dari pemanggil</td><td>Mengembalikan `bool`</td></tr>
       <tr><td>`allowance(address,address)`</td><td>Batas yang diberikan pemilik ke spender</td><td>Bukan saldo, hanya izin</td></tr>
       <tr><td>`approve(address,uint256)`</td><td>Set izin untuk spender</td><td>Menimpa nilai sebelumnya</td></tr>
-      <tr><td>`transferFrom(address,address,uint256)`</td><td>Kirim atas nama pemilik</td><td>Mengurangi allowance kecuali max</td></tr>
+      <tr><td>`transferFrom(address,address,uint256)`</td><td>Kirim atas nama pemilik</td><td>Periksa sisa izin dengan `allowance`</td></tr>
     </tbody>
   </table>
 </div>
 
-Dua event wajib: `Transfer(from, to, value)` dan `Approval(owner, spender, value)`. Indexer, wallet, dan explorer mengandalkan event ini. Kontrak yang mengubah saldo tanpa memancarkan `Transfer` akan tampak rusak di UI meskipun state-nya benar.
+Dua event wajib: `Transfer(from, to, value)` untuk perpindahan, termasuk nilai nol, dan `Approval(owner, spender, value)` ketika `approve` berhasil. `name`, `symbol` dan `decimals` adalah metadata opsional. Periksa hasil `bool` saat mengintegrasikan token karena standar mengizinkan hasil `false`.
 
 ### Alur approve dan transferFrom
 
@@ -53,7 +54,7 @@ Dua event wajib: `Transfer(from, to, value)` dan `Approval(owner, spender, value
   </li>
   <li>
     <strong>Allowance tersisa</strong>
-    <p>Jika bukan `max`, allowance menjadi 60. Jika `max`, nilai tidak berkurang dan izin tetap terbuka sampai dicabut.</p>
+    <p>Izin tersisa 60. OpenZeppelin Contracts 5.6.1 memperlakukan `type(uint256).max` sebagai izin tak terbatas. Perilaku khusus ini bergantung pada implementasi token.</p>
   </li>
 </ol>
 
@@ -62,18 +63,18 @@ Dua event wajib: `Transfer(from, to, value)` dan `Approval(owner, spender, value
   <p class="diagram-caption">Allowance adalah izin, bukan escrow. Token tetap di wallet Alice sampai spender memanggil `transferFrom`.</p>
 </div>
 
-### Masalah klasik: approve race
+### Mengubah dan mencabut izin
 
-Bayangkan Alice sudah memberi DEX izin 100, lalu ingin mengubahnya menjadi 50. Ia mengirim `approve(dex, 50)`. Spender yang melihat transaksi ini di mempool bisa lebih dulu menarik 100 dengan allowance lama, lalu setelah approve dieksekusi masih punya izin 50. Total yang bisa diambil 150, bukan 50.
+`approve` mengganti batas yang tersisa. Saat dua transaksi masih menunggu konfirmasi, urutan eksekusinya bisa berbeda dari urutan yang kamu lihat di aplikasi. Ini disebut <em>race condition</em>. Untuk mengubah izin lama, kirim `approve(spender, 0)`, tunggu konfirmasi, periksa saldo dan pemakaian izin, lalu tentukan jumlah baru. Pencabutan tidak membatalkan penggunaan izin yang sudah terjadi.
 
-Solusi umum: set allowance ke 0 dulu, lalu set nilai baru. Cara lain adalah `increaseAllowance`/`decreaseAllowance`, tetapi OpenZeppelin v5 menghapus helper itu dari `ERC20` karena tidak sepenuhnya menyelesaikan masalah. Untuk pengalaman pengguna modern, gunakan `permit` (EIP-2612) yang menandatangani izin secara off-chain, atau minta pengguna mencabut izin lama lewat UI.
+ERC-2612 menambahkan `permit`. Pemilik menandatangani izin dan seseorang tetap perlu mengirimnya ke jaringan. Periksa jaringan, alamat kontrak, spender, jumlah, nonce dan `deadline`. Tenggat membatasi kapan tanda tangan bisa diajukan. Izin yang sudah dicatat tetap berlaku sampai terpakai atau diubah. `permit` tidak menghilangkan risiko urutan transaksi.
 
 ### Implementasi OpenZeppelin
 
 <div class="code-block">
   <div class="code-head"><span>src/TokenBelajar.sol</span><button class="copy-btn" type="button" data-copy-target="code-16a">Salin</button></div>
   <Snippet id="code-16a" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
   import {ERC20Burnable} from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol";
@@ -112,9 +113,11 @@ Solusi umum: set allowance ke 0 dulu, lalu set nilai baru. Cara lain adalah `inc
   }`} />
 </div>
 
-Urutan pewarisan penting untuk hook. Di OpenZeppelin v5, `ERC20Capped` memeriksa batas pada `_update` saat mint, dan `ERC20Pausable` memblokir transfer saat pause. Kamu harus meng-override `_update` dan menyebut semua induk yang mengimplementasikannya. Kalau lupa salah satu, fitur itu tidak berjalan.
+Pada OpenZeppelin Contracts 5.6.1, `_update` menangani transfer, mint dan burn. `super._update` meneruskan pemeriksaan sesuai urutan pewarisan. Compiler menolak daftar `override` yang tidak lengkap. Saat dijeda, ketiga operasi berhenti, tetapi `approve` masih bisa berjalan. Uji juga apakah admin tetap bisa mengakhiri jeda sebelum mengubah kepemilikan.
 
-Perhatikan `Ownable(msg.sender)`. Di OpenZeppelin v5, constructor `Ownable` membutuhkan alamat awal. Ini perubahan dari v4 yang tidak memerlukan argumen. Selalu baca versi library yang kamu pakai, jangan mencampur contoh dari tutorial lama.
+`Ownable(msg.sender)` menetapkan pembuat kontrak sebagai pemilik awal. Jika kontrak lain yang membuat token, kontrak itulah pemiliknya. Periksa `owner()` setelah deploy dan pastikan pemilik bisa menjalankan fungsi admin.
+
+OpenZeppelin memakai custom error **ERC-6093**. Contohnya `ERC20InsufficientBalance(sender, balance, needed)` untuk saldo kurang dan `ERC20InsufficientAllowance(spender, allowance, needed)` untuk izin kurang. Lab menampilkan nama akun dan jumlah BLJ utuh agar mudah dibaca. Kontrak sebenarnya memakai alamat dan nilai dalam unit terkecil. `BasicToken` di Bab 15 memakai error sederhana dengan nama berbeda.
 
 ### Ekstensi yang sering dipakai
 
@@ -122,8 +125,7 @@ Perhatikan `Ownable(msg.sender)`. Di OpenZeppelin v5, constructor `Ownable` memb
   <li>`ERC20Burnable`: pemilik token bisa membakar miliknya, dan siapa pun dengan allowance bisa membakar atas nama orang lain.</li>
   <li>`ERC20Capped`: batas maksimum supply. Mint di atas cap akan revert.</li>
   <li>`ERC20Pausable`: menghentikan transfer saat darurat. Keputusan trust: pengguna harus percaya pada pauser.</li>
-  <li>`ERC20Permit`: izin lewat signature EIP-2612, menghemat satu transaksi approve.</li>
-  <li>`ERC20Snapshot` (di paket terpisah atau implementasi sendiri): menyimpan saldo pada blok tertentu untuk voting.</li>
+  <li>`ERC20Permit`: izin lewat tanda tangan ERC-2612.</li>
   <li>`ERC20Votes`: bobot suara dengan delegation dan checkpoint.</li>
 </ul>
 
@@ -133,9 +135,50 @@ Perhatikan `Ownable(msg.sender)`. Di OpenZeppelin v5, constructor `Ownable` memb
   <li><strong>Fee-on-transfer.</strong> Token yang memotong biaya saat transfer membuat jumlah yang diterima lebih kecil dari `value`. Kontrak yang menghitung berdasarkan `value` bisa salah accounting.</li>
   <li><strong>Rebasing.</strong> Saldo berubah tanpa transfer. Integrasi yang menyimpan saldo sebagai cache akan usang.</li>
   <li><strong>Token dengan dua address.</strong> Beberapa proyek punya dua kontrak untuk simbol yang sama. Verifikasi alamat resmi.</li>
-  <li><strong>Decimals berbeda.</strong> Jangan hardcode 18 untuk semua token. Baca `decimals()` dan normalisasi.</li>
+  <li><strong>Desimal berbeda.</strong> Baca `decimals()` bila tersedia. Jika gagal, gunakan konfigurasi token yang sudah diverifikasi atau hentikan input jumlah.</li>
   <li><strong>Return value aneh.</strong> Sebagian token lama tidak mengembalikan `bool`. Gunakan `SafeERC20`.</li>
 </ul>
+
+### ERC-4626: aset dan share di dalam vault
+
+Vault ERC-4626 menerima satu jenis aset ERC-20 dan menerbitkan token ERC-20 lain yang disebut **share**, bukti bagian pemilik atas aset kelolaan. `asset()` memberi alamat aset, `totalAssets()` menunjukkan jumlah aset kelolaan, sedangkan `totalSupply()` dan `balanceOf` menghitung share. Vault ETH di Bab 09 hanya mencatat saldo per akun.
+
+Misalnya, dalam model sederhana tanpa biaya atau penyesuaian pembulatan, 100 share mewakili 150 aset. Setoran 30 aset mendapat 20 share. Kalau nilai aset kelolaan berubah, 20 share bisa ditebus dengan jumlah lain. Vault tidak menjamin keuntungan.
+
+<div class="table-wrap">
+  <table>
+    <caption>Pilih fungsi berdasarkan satuan yang ingin kamu tetapkan.</caption>
+    <thead><tr><th scope="col">Operasi</th><th scope="col">Jumlah tetap</th><th scope="col">Perkiraan hasil</th></tr></thead>
+    <tbody>
+      <tr><td>`deposit`</td><td>Aset masuk</td><td>`previewDeposit` memberi share yang diterima</td></tr>
+      <tr><td>`mint`</td><td>Share yang diinginkan</td><td>`previewMint` memberi aset yang dibayar</td></tr>
+      <tr><td>`withdraw`</td><td>Aset keluar</td><td>`previewWithdraw` memberi share yang dipakai</td></tr>
+      <tr><td>`redeem`</td><td>Share yang ditebus</td><td>`previewRedeem` memberi aset yang diterima</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="code-block">
+  <div class="code-head"><span>src/BacaVault.sol</span><button class="copy-btn" type="button" data-copy-target="code-16b">Salin</button></div>
+  <Snippet id="code-16b" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.39;
+
+  import {IERC4626} from "@openzeppelin/contracts/interfaces/IERC4626.sol";
+
+  contract BacaVault {
+      function simulasi(IERC4626 vault, address penerima, uint256 aset)
+          external view returns (address token, uint256 batas, uint256 share)
+      {
+          token = vault.asset();
+          batas = vault.maxDeposit(penerima);
+          share = vault.previewDeposit(aset);
+      }
+  }`} />
+</div>
+
+`convertToShares` dan `convertToAssets` memberi konversi ideal tanpa biaya dan membulatkan ke bawah. Fungsi `preview` memperhitungkan biaya operasi tetapi tidak memeriksa batas seperti `maxDeposit`. Pada implementasi OpenZeppelin, hasil `deposit` dan `redeem` dibulatkan ke bawah, kebutuhan `mint` dan `withdraw` ke atas. OpenZeppelin juga memakai aset dan share virtual sehingga rasio sederhana di atas tidak selalu persis.
+
+Periksa alamat aset, satuan masing-masing token dan batas operasi. Tolak setoran yang menghasilkan nol share. Hasil simulasi bisa berubah sebelum transaksi masuk blok. Untuk membatasi selisih hasil (slippage), gunakan integrasi yang memeriksa minimum keluaran atau maksimum masukan di transaksi yang sama. Uji setoran pertama, nilai kecil, pembulatan dan penebusan dengan aset latihan.
 
 <div class="lab" id="lab-erc20">
   <div class="lab-head">
@@ -170,8 +213,8 @@ Perhatikan `Ownable(msg.sender)`. Di OpenZeppelin v5, constructor `Ownable` memb
     <div class="inline-form">
       <div class="field"> <label for="token-action">Aksi</label> <select id="token-action"> <option value="transfer">transfer(to, amount)</option> <option value="approve">approve(spender, amount)</option> <option value="transferFrom">transferFrom(from, to, amount)</option> </select> </div>
       <div class="field" id="token-from-wrap" hidden=""> <label for="token-from">Dari pemilik</label> <select id="token-from"> <option value="alice">Alice</option> <option value="bob">Bob</option> <option value="carol">Carol</option> </select> </div>
-      <div class="field"> <label for="token-to" id="token-to-label">Penerima atau spender</label> <select id="token-to"> <option value="alice">Alice</option> <option value="bob">Bob</option> <option value="carol">Carol</option> </select> </div>
-      <div class="field"> <label for="token-amount">Jumlah</label> <input id="token-amount" type="number" min="1" step="1" value="100" /> </div>
+      <div class="field"> <label for="token-to" id="token-to-label">Penerima atau spender</label> <select id="token-to"> <option value="alice">Alice</option> <option value="bob" selected="">Bob</option> <option value="carol">Carol</option> </select> </div>
+      <div class="field"> <label for="token-amount">Jumlah BLJ utuh</label> <input id="token-amount" type="number" min="0" step="1" value="100" /> </div>
       <button class="btn btn-primary" id="token-run" type="button">Kirim</button>
     </div>
     <dl class="kv" id="token-allowances">
@@ -184,7 +227,7 @@ Perhatikan `Ownable(msg.sender)`. Di OpenZeppelin v5, constructor `Ownable` memb
     </dl>
     <p class="status" id="token-status" role="status" aria-live="polite">Siap. Pilih akun lalu jalankan aksi.</p>
     <ul class="event-log" id="token-log" aria-label="Log event token"></ul>
-    <p class="lab-note">Pada `transferFrom`, akun terpilih adalah spender. Allowance yang dipakai berasal dari akun asal ke spender. Jika allowance bukan maksimum, nilainya berkurang.</p>
+    <p class="lab-note">Sebagai Alice, beri Bob izin 100 BLJ. Pilih Bob untuk `transferFrom` dari Alice ke Carol sebesar 40. Kembali ke Alice, lihat sisa 60 lalu cabut izin dengan `approve` bernilai 0. Lab memakai BLJ utuh dan izin terbatas.</p>
   </div>
 </div>
 
@@ -198,6 +241,6 @@ Perhatikan `Ownable(msg.sender)`. Di OpenZeppelin v5, constructor `Ownable` memb
   <p>Kenapa DEX biasanya meminta allowance dalam jumlah besar atau tidak terbatas, dan apa risikonya bagi pengguna?</p>
   <details>
     <summary>Lihat jawaban</summary>
-    <p>Agar pengguna tidak perlu approve setiap kali bertransaksi, yang menambah biaya dan langkah. Risikonya, jika kontrak DEX memiliki bug atau disusupi, spender bisa menarik token sampai batas izin. Untuk keamanan, beri izin sesuai kebutuhan, cabut izin lama, dan gunakan `permit` dengan batas waktu bila tersedia.</p>
+    <p>Izin besar mengurangi frekuensi persetujuan. Namun spender tetap punya hak atas saldo sampai batas tersebut, termasuk token yang baru masuk. Batasi izin sesuai kebutuhan dan cabut sisa izin setelah selesai.</p>
   </details>
 </div>

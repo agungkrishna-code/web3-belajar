@@ -9,7 +9,7 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 06<span class="chapter-type">LIBRARY</span></p>
-  <h2>Jangan menulis ulang standar dari nol.</h2>
+  <h2>Pasang OpenZeppelin Contracts 5.6.1</h2>
   <p class="chapter-lead">OpenZeppelin menyediakan kontrak yang sudah diperiksa banyak orang untuk token, akses, pausable, dan pengaman reentrancy. Nilainya bukan pada salin tempel, tetapi pada komposisi yang bisa kamu baca dan pertanggungjawabkan.</p>
   <ul class="goals">
     <li>Memasang OpenZeppelin sebagai dependency bertag.</li>
@@ -19,26 +19,21 @@ import Snippet from "../../components/Snippet.astro"
   </ul>
 </header>
 
-### Dependency, bukan file salinan
+### Tetapkan versi dan jalur impor
 
 Menyalin satu file dari GitHub ke proyek membuatmu kehilangan riwayat versi, pembaruan keamanan, dan kemampuan memeriksa integritas. Foundry memasang OpenZeppelin sebagai git submodule. Pin tag rilis, bukan branch `master` yang bergerak.
 
 <div class="code-block">
   <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-06-install">Salin</button></div>
-  <Snippet id="code-06-install" lang="bash" code={`# pin versi rilis (contoh: 5.7.0, cek rilis terbaru)
-  forge install OpenZeppelin/openzeppelin-contracts@v5.7.0
-
-  # cek remapping yang dihasilkan
+  <Snippet id="code-06-install" lang="bash" code={`forge install OpenZeppelin/openzeppelin-contracts@v5.6.1
+  git submodule status
+  printf '%s\\n' 'forge-std/=lib/forge-std/src/' \\
+    '@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/' >> remappings.txt
   forge remappings
-
-  # kalau perlu, tulis eksplisit ke remappings.txt
-  forge remappings > remappings.txt
-
-  # lihat dependency tree
   forge tree`} />
 </div>
 
-Remapping standar yang dipakai docs ini adalah `@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/`. Kalau import gagal, jangan langsung mengubah path di semua file. Cek dulu nama folder di `lib/` dan hasil `forge remappings`.
+Jalankan sekali dari folder proyek Bab 02. Jika `remappings.txt` sudah ada, tambahkan hanya baris yang belum ada. Awalan `@openzeppelin/contracts/` harus menunjuk ke `lib/openzeppelin-contracts/contracts/` dan `forge-std/` ke `lib/forge-std/src/`. Pastikan tag keduanya `v5.6.1` dan `v1.18.0`.
 
 ### ERC-20 dengan komposisi
 
@@ -47,7 +42,7 @@ Contoh berikut memakai ERC-20, burnable, dan Ownable. Perhatikan constructor Ope
 <div class="code-block">
   <div class="code-head"><span>src/TokenKelas.sol</span><button class="copy-btn" type="button" data-copy-target="code-06-token">Salin</button></div>
   <Snippet id="code-06-token" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
   import {ERC20Burnable} from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol";
@@ -67,9 +62,9 @@ Contoh berikut memakai ERC-20, burnable, dan Ownable. Perhatikan constructor Ope
   }`} />
 </div>
 
-Kontrak ini mewarisi fungsi standar `transfer`, `approve`, `transferFrom`, `burn`, dan `burnFrom`. Kamu tidak perlu menulis ulang. Yang kamu tambahkan hanyalah kebijakan: siapa yang boleh mint dan berapa pasokan awal.
+Simpan sebagai `src/TokenKelas.sol` dan jalankan `forge build`. Pemilik awal menerima satu juta token dan bisa menambah pasokan tanpa batas melalui `mint`. `burnFrom` juga memerlukan izin pemilik token. Di Bab 07 kita menguji event transfer dan saldo yang tidak cukup.
 
-### Perubahan yang sering menggigit di 5.x
+### Membaca contoh lama OpenZeppelin 4.x
 
 <div class="table-wrap">
   <table>
@@ -80,7 +75,7 @@ Kontrak ini mewarisi fungsi standar `transfer`, `approve`, `transferFrom`, `burn
     <tbody>
       <tr><td>`Ownable()`</td><td>`Ownable(initialOwner)`</td><td>Constructor harus diberi alamat eksplisit.</td></tr>
       <tr><td>`_beforeTokenTransfer`</td><td>`_update`</td><td>Override hook lama tidak dipanggil.</td></tr>
-      <tr><td>`increaseAllowance`</td><td>Tidak ada di ERC20</td><td>Gunakan `approve` atau `forceApprove` di SafeERC20.</td></tr>
+      <tr><td>`increaseAllowance`</td><td>Tidak ada di ERC20</td><td>`approve` menetapkan nilai baru. Kontrak pemanggil bisa memakai `SafeERC20.safeIncreaseAllowance` untuk menambah izin.</td></tr>
       <tr><td>`Counters`</td><td>Tidak dipakai lagi</td><td>Kelola `uint256` biasa untuk id token.</td></tr>
       <tr><td>`ReentrancyGuard` di security</td><td>`utils/ReentrancyGuard.sol`</td><td>Path import berubah.</td></tr>
     </tbody>

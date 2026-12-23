@@ -10,7 +10,7 @@ import Snippet from "../../components/Snippet.astro"
 <header class="chapter-head">
   <p class="chapter-mark">Referensi<span class="chapter-type">RUJUKAN</span></p>
   <h2>Glosarium dan cheatsheet.</h2>
-  <p class="chapter-lead">Tempat kembali ketika istilah atau sintaks lupa. Bukan untuk dibaca sekali duduk.</p>
+  <p class="chapter-lead">Gunakan daftar ini saat membaca kode. Konfigurasi <a href="#setup">Bab 02</a> memakai solc 0.8.39, EVM Prague, Foundry 1.7.1 dan OpenZeppelin Contracts 5.6.1.</p>
 </header>
 
 <h3>Glosarium</h3>
@@ -30,7 +30,7 @@ import Snippet from "../../components/Snippet.astro"
   </div>
   <div>
     <dt>ABI encoding</dt>
-    <dd>Cara menyerialisasikan argumen fungsi menjadi data biner 32 byte per nilai sebelum dikirim ke EVM.</dd>
+    <dd>Aturan penyusunan data panggilan dalam kelipatan 32 byte. Tipe dinamis seperti string memerlukan informasi posisi dan panjang.</dd>
   </div>
   <div>
     <dt>Bytecode</dt>
@@ -38,7 +38,7 @@ import Snippet from "../../components/Snippet.astro"
   </div>
   <div>
     <dt>Calldata</dt>
-    <dd>Data panggilan eksternal yang read-only dan paling murah untuk parameter fungsi `external`.</dd>
+    <dd>Data panggilan yang hanya bisa dibaca. Parameter `calldata` dapat menghindari salinan awal ke memory.</dd>
   </div>
   <div>
     <dt>CEI</dt>
@@ -46,7 +46,7 @@ import Snippet from "../../components/Snippet.astro"
   </div>
   <div>
     <dt>Custom error</dt>
-    <dd>Error yang dideklarasikan dengan `error Nama(...)`. Lebih murah dan lebih terstruktur daripada string.</dd>
+    <dd>Alasan kegagalan dengan nama dan parameter bertipe. Contoh `SaldoKurang(120, 100)` di <a href="#error">Bab 05</a> berisi jumlah yang diminta dan tersedia.</dd>
   </div>
   <div>
     <dt>Delegatecall</dt>
@@ -58,7 +58,15 @@ import Snippet from "../../components/Snippet.astro"
   </div>
   <div>
     <dt>EOA</dt>
-    <dd>Externally owned account. Akun dengan private key yang bisa memulai transaksi.</dd>
+    <dd>Akun yang bisa menandatangani transaksi. EIP-7702 memungkinkan delegasi kode sehingga EOA juga bisa menjalankan logika saat dipanggil.</dd>
+  </div>
+  <div>
+    <dt>ERC-4626</dt>
+    <dd>Standar vault yang menerima satu aset ERC-20 dan menerbitkan share ERC-20. <a href="#erc20">Bab 16</a> membahas `deposit`, `mint`, `withdraw` dan `redeem`.</dd>
+  </div>
+  <div>
+    <dt>EVM dan Prague</dt>
+    <dd>EVM menjalankan bytecode. Prague adalah versi aturan EVM yang dipilih lewat `evm_version` untuk latihan ini.</dd>
   </div>
   <div>
     <dt>Event</dt>
@@ -74,11 +82,15 @@ import Snippet from "../../components/Snippet.astro"
   </div>
   <div>
     <dt>Immutable</dt>
-    <dd>Variabel yang diisi sekali saat konstruksi dan disimpan di code, bukan storage.</dd>
+    <dd>Nilai yang ditetapkan sebelum konstruksi selesai dan tertanam di runtime code. Setelah deploy, nilainya tidak bisa diubah.</dd>
   </div>
   <div>
     <dt>Interface</dt>
     <dd>Kontrak tanpa state dan implementasi, berisi deklarasi fungsi `external` untuk berkomunikasi.</dd>
+  </div>
+  <div>
+    <dt>Invariant</dt>
+    <dd>Aturan yang harus tetap benar setelah setiap operasi. Contoh: seluruh saldo BasicToken berjumlah sama dengan `totalSupply()`.</dd>
   </div>
   <div>
     <dt>Mapping</dt>
@@ -86,7 +98,7 @@ import Snippet from "../../components/Snippet.astro"
   </div>
   <div>
     <dt>Memory</dt>
-    <dd>Area data sementara selama panggilan fungsi. Perubahan hilang setelah fungsi selesai.</dd>
+    <dd>Area kerja sementara untuk satu panggilan eksternal. Fungsi internal bisa berbagi referensi yang sama di memory.</dd>
   </div>
   <div>
     <dt>Modifier</dt>
@@ -109,16 +121,24 @@ import Snippet from "../../components/Snippet.astro"
     <dd>Menandai fungsi atau alamat yang boleh menerima ETH.</dd>
   </div>
   <div>
+    <dt>Pragma dan solc</dt>
+    <dd>`pragma solidity ^0.8.39;` membatasi versi compiler yang diterima. `solc = "0.8.39"` memilih compiler proyek. Lihat <a href="#testing">migrasi ke 0.9.0</a>.</dd>
+  </div>
+  <div>
     <dt>Proxy</dt>
     <dd>Kontrak yang meneruskan panggilan ke implementasi lewat delegatecall. Memungkinkan upgrade dengan storage tetap.</dd>
   </div>
   <div>
     <dt>Reentrancy</dt>
-    <dd>Serangan yang memanggil balik fungsi sebelum state selesai diperbarui, sering lewat penerimaan ETH.</dd>
+    <dd>Panggilan baru yang masuk saat panggilan sebelumnya belum selesai. Jaga konsistensi saldo sebelum interaksi eksternal.</dd>
   </div>
   <div>
     <dt>Selector</dt>
     <dd>Empat byte pertama hash signature fungsi, dipakai di calldata untuk menentukan fungsi yang dipanggil.</dd>
+  </div>
+  <div>
+    <dt>Share</dt>
+    <dd>Unit kepemilikan vault. `previewRedeem` memperkirakan aset yang diterima ketika sejumlah share ditebus. Hasil bisa berubah sebelum transaksi diproses.</dd>
   </div>
   <div>
     <dt>Storage</dt>
@@ -133,12 +153,18 @@ import Snippet from "../../components/Snippet.astro"
     <dd>Jumlah seluruh token yang beredar. Untuk token yang bisa mint atau burn, nilainya berubah dan harus dijaga konsisten.</dd>
   </div>
   <div>
+    <dt>Transient storage</dt>
+    <dd>Data sementara per kontrak yang bertahan lintas panggilan dalam satu transaksi. Contoh: pengunci pada <a href="#wallet">Simple Wallet</a>.</dd>
+  </div>
+  <div>
     <dt>tx.origin</dt>
-    <dd>Alamat EOA yang memulai rantai transaksi. Tidak aman untuk otorisasi karena bisa dieksploitasi lewat phishing.</dd>
+    <dd>Alamat asal transaksi. Pemanggil langsung bisa berbeda, jadi jangan gunakan `tx.origin` untuk memeriksa izin.</dd>
   </div>
 </dl>
 
 ### Cheatsheet sintaks
+
+Kerangka pertama adalah file lengkap. Potongan berikutnya menunjukkan deklarasi atau fungsi yang kamu letakkan di dalam kontrak masing-masing.
 
 <div class="cheat-grid">
   <div>
@@ -146,11 +172,11 @@ import Snippet from "../../components/Snippet.astro"
     <div class="code-block">
       <div class="code-head"><span>Solidity</span><button class="copy-btn" type="button" data-copy-target="cheat-1">Salin</button></div>
       <Snippet id="cheat-1" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   contract Nama {
       uint256 public nilai;
-      mapping(address => uint256) public saldo;
+      address public immutable pemilik = msg.sender;
 
       event Diubah(uint256 baru);
       error TidakBoleh();
@@ -160,6 +186,7 @@ import Snippet from "../../components/Snippet.astro"
       }
 
       function ubah(uint256 baru) external {
+          if (msg.sender != pemilik) revert TidakBoleh();
           nilai = baru;
           emit Diubah(baru);
       }
@@ -179,67 +206,68 @@ import Snippet from "../../components/Snippet.astro"
   uint256[] daftar;
   mapping(address => bool) izin;
 
-  // satuan
-  1 wei;
-  1 gwei = 1e9 wei;
-  1 ether = 1e18 wei;
-  1 days = 86400;
-  1 weeks = 604800;`} />
+  uint256 constant GWEI = 1 gwei;   // 10**9 wei
+  uint256 constant ETH = 1 ether;   // 10**18 wei
+  uint256 constant HARI = 1 days;   // 86400 detik
+  uint256 constant PEKAN = 1 weeks; // 604800 detik`} />
     </div>
   </div>
   <div>
     <h3>Visibility dan mutability</h3>
     <div class="code-block">
       <div class="code-head"><span>Solidity</span><button class="copy-btn" type="button" data-copy-target="cheat-3">Salin</button></div>
-      <Snippet id="cheat-3" lang="solidity" code={`function baca() public view returns (uint256) {}
-  function hitung(uint x) external pure returns (uint) {}
-  function bayar() external payable {}
-  function internalSaja() internal {}
-  function rahasia() private {}
-  function publik() public {}
+      <Snippet id="cheat-3" lang="solidity" code={`uint256 public nilai;
 
-  // external hanya bisa dipanggil dari dalam lewat this.publik()
-  // view: baca state; pure: tidak baca/tulis state
-  // payable: boleh menerima ETH`} />
+  function baca() public view returns (uint256) {
+      return nilai;
+  }
+
+  function hitung(uint256 x) external pure returns (uint256) {
+      return _duaKali(x);
+  }
+
+  function _duaKali(uint256 x) internal pure returns (uint256) {
+      return x * 2;
+  }
+
+  function _reset() private {
+      nilai = 0;
+  }`} />
     </div>
   </div>
   <div>
     <h3>Data location</h3>
     <div class="code-block">
       <div class="code-head"><span>Solidity</span><button class="copy-btn" type="button" data-copy-target="cheat-4">Salin</button></div>
-      <Snippet id="cheat-4" lang="solidity" code={`// parameter external: calldata paling murah
-  function simpan(string calldata teks) external {}
+      <Snippet id="cheat-4" lang="solidity" code={`struct Profil { string nama; }
+  mapping(address => Profil) private profil;
 
-  // salinan kerja di memori
-  function olah(string memory teks) internal {}
-
-  // referensi langsung ke storage
-  function tambah(address akun) external {
-      Profil storage p = profil[akun];
-      p.poin += 1;
+  function simpan(string calldata teks) external {
+      Profil storage p = profil[msg.sender];
+      p.nama = teks;
   }
 
-  // salinan, perubahan tidak bertahan
-  Profil memory salinan = profil[akun];`} />
+  function baca() external view returns (Profil memory) {
+      Profil memory salinan = profil[msg.sender];
+      return salinan;
+  }`} />
     </div>
   </div>
   <div>
     <h3>Error handling</h3>
     <div class="code-block">
       <div class="code-head"><span>Solidity</span><button class="copy-btn" type="button" data-copy-target="cheat-5">Salin</button></div>
-      <Snippet id="cheat-5" lang="solidity" code={`error TidakBerhak(address who);
+      <Snippet id="cheat-5" lang="solidity" code={`error JumlahNol();
   error SaldoKurang(uint256 diminta, uint256 ada);
 
-  if (msg.sender != owner) revert TidakBerhak(msg.sender);
-  require(jumlah > 0, "jumlah nol");
-  assert(invariant);
-
-  try kontrak.fungsi() returns (uint256 x) {
-      // sukses
-  } catch Error(string memory alasan) {
-      // revert dengan pesan
-  } catch (bytes memory) {
-      // panic atau custom error
+  function sisa(uint256 ada, uint256 jumlah)
+      external pure returns (uint256)
+  {
+      require(jumlah > 0, JumlahNol());
+      if (jumlah > ada) revert SaldoKurang(jumlah, ada);
+      uint256 hasil = ada - jumlah;
+      assert(hasil < ada);
+      return hasil;
   }`} />
     </div>
   </div>
@@ -247,19 +275,18 @@ import Snippet from "../../components/Snippet.astro"
     <h3>Modifier dan event</h3>
     <div class="code-block">
       <div class="code-head"><span>Solidity</span><button class="copy-btn" type="button" data-copy-target="cheat-6">Salin</button></div>
-      <Snippet id="cheat-6" lang="solidity" code={`modifier onlyOwner() {
-      require(msg.sender == owner, "bukan owner");
+      <Snippet id="cheat-6" lang="solidity" code={`address public immutable owner = msg.sender;
+  error BukanOwner();
+  event Umum(string pesan);
+
+  modifier onlyOwner() {
+      if (msg.sender != owner) revert BukanOwner();
       _;
   }
 
-  event Transfer(
-      address indexed from,
-      address indexed to,
-      uint256 value
-  );
-
-  event Umum(string pesan);
-  emit Transfer(a, b, 100);`} />
+  function umumkan(string calldata pesan) external onlyOwner {
+      emit Umum(pesan);
+  }`} />
     </div>
   </div>
 </div>
@@ -271,38 +298,34 @@ import Snippet from "../../components/Snippet.astro"
     <h3>Foundry</h3>
     <div class="code-block">
       <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="cheat-7">Salin</button></div>
-      <Snippet id="cheat-7" lang="bash" code={`forge init
+      <Snippet id="cheat-7" lang="bash" code={`forge --version
+  forge config
+  forge remappings
   forge build
   forge test -vvv
-  forge test --match-test testNama
-  forge coverage
-  forge snapshot
-  forge fmt
-  forge script script/Deploy.s.sol \\
-    --rpc-url $RPC --broadcast --verify
-  cast call ALAMAT "count()(uint256)" \\
-    --rpc-url $RPC
-  cast send ALAMAT "increment()" \\
-    --private-key $KEY --rpc-url $RPC`} />
+  forge test --match-contract CounterTest
+  forge test --gas-report
+  forge inspect Counter abi
+  forge inspect Counter storageLayout
+  forge fmt --check
+  # Setelah menambahkan script Bab 20:
+  forge script script/Deploy.s.sol:Deploy --chain-id 31337`} />
     </div>
   </div>
   <div>
     <h3>Gas perkiraan</h3>
     <div class="table-wrap">
       <table>
-        <caption>Angka berubah mengikuti EIP dan kondisi jaringan. Gunakan untuk intuisi, bukan estimasi biaya final.</caption>
+        <caption>Contoh komponen gas Ethereum pada Prague. Ukur transaksi lengkap dengan alat uji. Biaya ETH juga bergantung pada harga gas.</caption>
         <thead>
           <tr><th scope="col">Operasi</th><th scope="col">Perkiraan</th></tr>
         </thead>
         <tbody>
-          <tr><td>Transfer ETH</td><td>21.000</td></tr>
-          <tr><td>SSTORE slot baru</td><td>20.000</td></tr>
-          <tr><td>SSTORE ubah nilai</td><td>2.900 sampai 5.000</td></tr>
+          <tr><td>Transaksi transfer ETH sederhana tanpa data atau eksekusi kode</td><td>21.000</td></tr>
+          <tr><td>SSTORE nol ke nonnol, slot hangat dan belum diubah</td><td>20.000</td></tr>
           <tr><td>SLOAD dingin</td><td>2.100</td></tr>
           <tr><td>SLOAD hangat</td><td>100</td></tr>
-          <tr><td>Calldata byte nol</td><td>4</td></tr>
-          <tr><td>Calldata byte bukan nol</td><td>16</td></tr>
-          <tr><td>Log event</td><td>375 + data</td></tr>
+          <tr><td>Calldata nol / nonnol sebelum batas minimum EIP-7623</td><td>4 / 16 per byte</td></tr>
         </tbody>
       </table>
     </div>
@@ -315,6 +338,9 @@ import Snippet from "../../components/Snippet.astro"
   <li><strong>EIP-20:</strong> interface token fungible (ERC-20).</li>
   <li><strong>EIP-721:</strong> token non-fungible (ERC-721).</li>
   <li><strong>EIP-1155:</strong> multi-token (ERC-1155).</li>
+  <li><strong>ERC-4626:</strong> vault dengan share ERC-20.</li>
+  <li><strong>ERC-6093:</strong> custom error untuk ERC-20, ERC-721 dan ERC-1155.</li>
+  <li><strong>EIP-7702:</strong> delegasi kode pada EOA.</li>
   <li><strong>EIP-165:</strong> deteksi interface melalui `supportsInterface`.</li>
   <li><strong>EIP-2981:</strong> info royalti NFT.</li>
   <li><strong>EIP-2612:</strong> permit untuk ERC-20 lewat signature.</li>

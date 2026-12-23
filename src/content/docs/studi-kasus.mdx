@@ -8,95 +8,87 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 12</p>
-  <h2>Studi kasus: wallet kecil di folder ini.</h2>
-  <p class="chapter-lead">Teori baru berguna kalau bisa dibaca di kode. Proyek wallet sederhana di folder induk memakai MetaMask, ethers, dan empat state UI yang sudah kamu pelajari.</p>
+  <h2>Studi kasus wallet dan bukti pembayaran</h2>
+  <p class="chapter-lead">Kamu membuat halaman untuk memeriksa pembayaran tiket. Kapan halaman boleh menampilkan status lunas? Gunakan dua contoh lokal berikut untuk memutuskan.</p>
   <ul class="goals">
-    <li>Menghubungkan konsep wallet, RPC, signature, dan gas ke kode nyata.</li>
-    <li>Membaca alur connect dan kirim ETH.</li>
-    <li>Menemukan celah keamanan yang umum di dApp pemula.</li>
-    <li>Mempraktikkan perbaikan kecil tanpa menyentuh mainnet.</li>
+    <li>Mencocokkan akun dan jaringan sebelum membaca saldo.</li>
+    <li>Membedakan transaksi tertunda, gagal, dan berhasil.</li>
+    <li>Memeriksa jumlah, penerima, dan kontrak token pada bukti pembayaran.</li>
   </ul>
 </header>
 
-### Proyek yang dimaksud
+### Kasus 1: saldo berubah setelah pindah jaringan
 
-Dalam studi kasus ini, aplikasi <strong>Web3 Ku</strong> menghubungkan MetaMask, menampilkan alamat dan saldo, lalu mengirim ETH di jaringan yang dipilih wallet.
+Halaman demo hanya menerima ETH uji di Sepolia. Pengguna memilih satu alamat, lalu berpindah jaringan sebelum jawaban saldo tiba. Jika halaman langsung menampilkan hasil lama, saldo Sepolia bisa terlihat sebagai saldo mainnet.
 
-<a href="../nextjs/">Pelajari cara menghubungkan wallet ke aplikasi</a>. Jangan pernah memakai seed phrase asli untuk latihan.
+Saat membuat aplikasi, biarkan pengguna memilih wallet. Jika ada beberapa ekstensi, aplikasi dapat menemukan penyedia lewat EIP-6963. Penyedia pilihan menyediakan antarmuka EIP-1193. Minta akses akun hanya setelah pengguna memilih untuk terhubung.
 
-### Alur connect
-
-<ol>
-  <li>Tombol memanggil `eth_requestAccounts`. MetaMask membuka popup persetujuan.</li>
-  <li>Kalau pengguna setuju, wallet mengembalikan daftar alamat. Alamat ini aman ditampilkan.</li>
-  <li>Kode membuat `Web3Provider` dari `window.ethereum`, lalu meminta network dan saldo.</li>
-  <li>Saldo dari RPC masih dalam wei. `formatEther` mengubahnya menjadi ETH untuk ditampilkan.</li>
-</ol>
+Cuplikan berikut menjalankan urutan baca dengan penyedia contoh lokal. Kamu bisa menyalinnya ke berkas JavaScript dan menjalankannya tanpa wallet. Ubah hasil `eth_chainId` menjadi `"0x1"` untuk menguji jaringan yang tidak sesuai.
 
 <div class="code-block">
-  <div class="code-head"><span>app.js / connect</span><button class="copy-btn" type="button" data-copy-target="code-connect">Salin</button></div>
-  <Snippet id="code-connect" lang="js" code={`// Meminta izin membagikan alamat, bukan memindahkan dana
-  await window.ethereum.request({ method: "eth_requestAccounts" });
-  const provider = new ethers.providers.Web3Provider(window.ethereum);
-  const network = await provider.getNetwork();
-  const balance = await provider.getBalance(address);`} />
+  <div class="code-head"><span>Simulasi lokal: baca saldo Sepolia</span><button class="copy-btn" type="button" data-copy-target="code-connect">Salin</button></div>
+  <Snippet id="code-connect" lang="js" code={`const demo = {
+  async request({ method }) {
+    if (method === "eth_requestAccounts") return ["0x" + "1".repeat(40)];
+    if (method === "eth_chainId") return "0xaa36a7";
+    if (method === "eth_getBalance") return "0x1bc16d674ec80000";
+    throw new Error("Metode di luar simulasi");
+  }
+};
+
+async function bacaSaldo(provider) {
+  const [address] = await provider.request({ method: "eth_requestAccounts" });
+  if (!address) throw new Error("Belum ada akun yang dipilih.");
+  const chainId = await provider.request({ method: "eth_chainId" });
+  if (BigInt(chainId) !== 11155111n) throw new Error("Pilih Sepolia.");
+  const saldo = await provider.request({
+    method: "eth_getBalance", params: [address, "latest"]
+  });
+  return { address, chainId, wei: BigInt(saldo) };
+}
+
+bacaSaldo(demo).then(console.log).catch(error => console.log(error.message));`} />
 </div>
 
-### Alur kirim ETH
+Hasil awalnya `2000000000000000000` wei, yaitu 2 ETH uji. Bandingkan dengan `eth_getBalance` di [Lab 08](#lab-rpc). Pilih `finalized` untuk membaca keadaan yang lebih lama pada contoh tersebut.
 
-<ol>
-  <li>Form memeriksa format alamat tujuan dengan `isAddress`.</li>
-  <li>Jumlah ETH diubah menjadi wei dengan `parseEther`, lalu dikirim sebagai nilai transaksi.</li>
-  <li>`eth_sendTransaction` meminta MetaMask menandatangani dan menyiarkan transaksi. Halaman tidak pernah melihat private key.</li>
-  <li>MetaMask mengembalikan hash transaksi. Hash itu belum berarti transaksi berhasil; status akhir perlu dicek lewat receipt.</li>
-</ol>
+Pada aplikasi nyata, dengarkan `accountsChanged` dan `chainChanged`. Setiap ada perubahan, kosongkan saldo, abaikan jawaban lama yang masih dalam perjalanan, lalu baca ulang untuk pasangan akun dan jaringan yang baru. Jika daftar akun kosong, kembalikan tampilan ke kondisi belum terhubung. Lepaskan pemantau saat halaman ditutup. Cuplikan di atas hanya membaca satu kali.
 
-### Yang sudah benar dan yang perlu diperbaiki
+### Kasus 2: tagihan 5 token
+
+Panitia menerima 5 unit stablecoin simulasi di satu rollup. Token contoh memakai 6 desimal. Panitia menyimpan ID jaringan, alamat kontrak token, alamat penerima, dan jumlah `5000000` dalam unit terkecil. Nama dan logo token hanya membantu tampilan.
 
 <div class="table-wrap">
   <table>
-    <caption>Bacaan kode proyek wallet. Beberapa poin sengaja disederhanakan untuk latihan.</caption>
+    <caption>Empat hasil pemeriksaan untuk tagihan contoh</caption>
     <thead>
-      <tr><th scope="col">Bagian</th><th scope="col">Status</th><th scope="col">Catatan</th></tr>
+      <tr><th scope="col">Bukti yang tersedia</th><th scope="col">Status di halaman</th><th scope="col">Tindakan</th></tr>
     </thead>
     <tbody>
-      <tr><td>Empat state UI</td><td>Baik</td><td>Ada state belum connect, loading, terhubung, dan error.</td></tr>
-      <tr><td>Penolakan pengguna</td><td>Baik</td><td>Kode 4001 diperlakukan sebagai pembatalan, bukan error sistem.</td></tr>
-      <tr><td>Perubahan akun dan chain</td><td>Baik</td><td>Event `accountsChanged` dan `chainChanged` ditangani.</td></tr>
-      <tr><td>Validasi alamat</td><td>Baik</td><td>Alamat tujuan diperiksa sebelum transaksi.</td></tr>
-      <tr><td>Pemeriksaan chain sebelum kirim</td><td>Perlu diperbaiki</td><td>Pastikan chainId sesuai testnet yang diinginkan sebelum mengirim.</td></tr>
-      <tr><td>Menunggu receipt</td><td>Perlu diperbaiki</td><td>Hash transaksi belum tentu berhasil. Tunggu `wait()` atau receipt.</td></tr>
-      <tr><td>Estimasi gas</td><td>Perlu diperbaiki</td><td>Tambahkan estimasi dan tampilkan perkiraan biaya ke pengguna.</td></tr>
-      <tr><td>Tautan explorer</td><td>Perlu diperbaiki</td><td>Hash sebaiknya bisa diklik ke explorer jaringan yang sesuai.</td></tr>
+      <tr><td>Hash tersedia, receipt masih `null`</td><td>Belum terkonfirmasi</td><td>Periksa jaringan dan tunggu. Hindari meminta pembayaran kedua.</td></tr>
+      <tr><td>Receipt berstatus `0x0`</td><td>Eksekusi gagal</td><td>Jelaskan biaya yang terpakai dan periksa penyebabnya.</td></tr>
+      <tr><td>Status `0x1`, tetapi hanya ada log `Approval`</td><td>Izin tercatat</td><td>Cari bukti transfer. Pemberian izin belum melunasi tagihan.</td></tr>
+      <tr><td>Status `0x1` dan log `Transfer` sesuai</td><td>Transfer ditemukan</td><td>Cocokkan dengan pesanan dan tunggu tahap penyelesaian yang disyaratkan panitia.</td></tr>
     </tbody>
   </table>
 </div>
 
-### Latihan pengembangan
+Periksa bukti dari node pada jaringan tujuan. Untuk transfer langsung ERC-20, cocokkan alamat penerbit log dengan kontrak token yang diterima, lalu baca pengirim, penerima, dan jumlah dari log. Jika ada beberapa pembayaran dengan jumlah sama, gunakan referensi pesanan yang unik. Catat ID jaringan, hash transaksi, dan indeks log agar satu transfer tidak dihitung dua kali.
 
-<ol>
-  <li>Tambahkan pemeriksaan `chainId` sebelum mengirim. Kalau bukan Sepolia, tampilkan pesan dan jangan lanjutkan.</li>
-  <li>Tampilkan alamat lengkap dengan tombol salin, bukan hanya bentuk pendek.</li>
-  <li>Setelah transaksi terkirim, tunggu receipt dan tampilkan status berhasil atau gagal.</li>
-  <li>Tambahkan estimasi gas dan perkiraan biaya dalam ETH sebelum tombol kirim ditekan.</li>
-  <li>Tangani error `-32002` dengan pesan "Selesaikan popup MetaMask yang sudah terbuka".</li>
-</ol>
+Jika pembeli memakai ERC-4337, minta hasil `UserOperation` yang tepat. Pengirim transaksi luar adalah bundler. Periksa juga apakah paymaster menanggung biaya penuh atau mengenakan biaya token. Pada rollup, pisahkan konfirmasi sequencer dari penyelesaian di L1.
 
-<details>
-  <summary>Petunjuk pemeriksaan chain</summary>
-  <p>Gunakan `provider.getNetwork()` atau `eth_chainId`. Bandingkan dengan `11155111` untuk Sepolia. Jangan mengandalkan nama jaringan dari wallet, karena nama bisa berubah. Simpan chain yang diizinkan dalam satu konstanta dan tampilkan pesan yang jelas kalau tidak cocok.</p>
-</details>
-
-<aside class="warn">
-  <span class="note-label">Sebelum ke mainnet</span>
-  <p>Proyek ini adalah alat belajar, bukan dompet produksi. Sebelum menyentuh mainnet, tambahkan audit kode, pengujian di beberapa wallet, penanganan jaringan yang lebih ketat, dan kebijakan privasi. Jangan pernah meminta seed phrase di aplikasi apa pun.</p>
+<aside class="note">
+  <span class="note-label">Coba ulang dengan angka berbeda</span>
+  <p>Di <a href="#lab-gas">Lab 06</a>, pilih contoh Approve token. Catat biaya izin, lalu bandingkan dengan biaya transfer ETH. Biaya itu hanya untuk eksekusi L1 pada contoh. Di rollup, lihat juga biaya publikasi data.</p>
 </aside>
 
 <div class="practice">
   <span class="note-label">Latihan</span>
-  <p>Kenapa menampilkan hash transaksi saja belum cukup untuk memberi tahu pengguna bahwa pembayaran berhasil?</p>
+  <p>Receipt menunjukkan sukses. Penerima dan jumlahnya cocok, tetapi alamat kontrak penerbit log berbeda dari kontrak yang diterima panitia. Apakah tiket boleh terbit?</p>
   <details>
     <summary>Lihat jawaban</summary>
-    <p>Hash hanya identitas transaksi yang disiarkan. Transaksi bisa gagal, kehabisan gas, atau belum dimasukkan ke blok. Status berhasil diketahui dari receipt: field status, gas terpakai, dan log. Untuk nilai besar, tunggu cukup banyak konfirmasi atau finality sebelum menganggap pembayaran selesai.</p>
+    <p>Belum. Simbol dan jumlah yang sama bisa merujuk token lain, termasuk versi hasil bridge. Tahan penerbitan tiket, periksa jaringan dan kontrak bersama pembeli, lalu cocokkan dengan ketentuan panitia sebelum menentukan langkah berikutnya.</p>
   </details>
 </div>
+
+Lanjutkan ke [uji kompetensi](#uji). Untuk mengembangkan tampilan wallet, baca [seri Frontend Web3](../nextjs/).

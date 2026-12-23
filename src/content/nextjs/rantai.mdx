@@ -21,24 +21,24 @@ import Snippet from "../../components/Snippet.astro"
 
 ### Chain adalah konfigurasi, bukan tebakan
 
-Setiap chain punya chain id. Sepolia 11155111, Ethereum mainnet 1, Anvil 31337. Jika chain tidak ada di array `chains`, Wagmi tidak bisa membuat transport dan hook akan menolak. Daftarkan hanya chain yang benar-benar kamu dukung; setiap tambahan membawa RPC, eksplorer, dan risiko salah jaringan.
+Anvil memakai chain ID 31337 secara default, Sepolia 11155111, dan Ethereum mainnet 1. Proyek hanya mendaftarkan dua jaringan latihan. Wallet bisa berada di luar daftar itu. Baca `useConnection().chainId` untuk jaringan wallet, lalu bandingkan dengan `targetChain.id` dari Bab 14. `useChainId()` dapat tetap menunjukkan jaringan terakhir yang terdaftar di config.
+
+Contoh berikut adalah alternatif transport untuk `lib/wagmi.ts`. Pertahankan deklarasi `Register` Bab 04 jika mengganti config.
 
 <div class="code-block">
   <div class="code-head"><span>Chain dan transport dengan env</span><button class="copy-btn" type="button" data-copy-target="code-05-chains">Salin</button></div>
   <Snippet id="code-05-chains" lang="ts" code={`import { createConfig, http, fallback } from "wagmi";
-  import { sepolia, mainnet, anvil } from "wagmi/chains";
-  import { injected } from "wagmi/connectors";
+  import { sepolia, anvil } from "wagmi/chains";
 
   const sepoliaRpc = process.env.NEXT_PUBLIC_SEPOLIA_RPC;
 
   export const config = createConfig({
-    chains: [sepolia, mainnet, anvil],
-    connectors: [injected()],
+    chains: [anvil, sepolia],
+    multiInjectedProviderDiscovery: true,
     transports: {
       [sepolia.id]: sepoliaRpc
         ? fallback([http(sepoliaRpc), http()])
         : http(),
-      [mainnet.id]: http(),
       [anvil.id]: http("http://127.0.0.1:8545"),
     },
     ssr: true,
@@ -66,11 +66,11 @@ Setiap chain punya chain id. Sepolia 11155111, Ethereum mainnet 1, Anvil 31337. 
   </table>
 </div>
 
-### Connector: siapa yang memegang kunci
+### Menemukan wallet lewat EIP-6963
 
-`injected()` memakai provider yang disuntikkan wallet ke `window.ethereum`. `metaMask()` dari paket connector memakai MetaMask SDK dan mendukung tautan mobile. `walletConnect()` memungkinkan wallet di ponsel terhubung lewat QR, tetapi membutuhkan project id dan paket tambahan.
+EIP-1193 mendefinisikan cara aplikasi meminta tindakan dari provider wallet. EIP-6963 memungkinkan beberapa ekstensi mengumumkan provider masing-masing di browser. Wagmi menemukannya dan `useConnectors()` memberi pilihan untuk pengguna. MetaMask yang mengumumkan diri lewat EIP-6963 sudah bisa dipilih tanpa SDK terpisah.
 
-Jika pengguna punya beberapa wallet extension, `window.ethereum` bisa berasal dari wallet yang tidak mereka maksud. Wagmi mendukung penemuan multi-provider EIP-6963; tampilkan pilihan wallet jika kamu mendukung lebih dari satu. Untuk latihan, satu connector injected sudah cukup.
+`injected()` generik bisa membantu untuk browser lama yang hanya menyediakan `window.ethereum`. Jangan memberi label MetaMask pada provider generik. Untuk `metaMask()` atau `walletConnect()` khusus, Wagmi 3 meminta dependensi tambahan. Lihat petunjuk instalasi connector sebelum menggunakannya. Proyek ini memakai penemuan otomatis.
 
 <div class="lab" id="lab-config">
   <div class="lab-head">
@@ -82,7 +82,7 @@ Jika pengguna punya beberapa wallet extension, `window.ethereum` bisa berasal da
     <div class="field-row field-row-3">
       <div class="field"> <label for="cfg-chain">Chain</label> <select id="cfg-chain"> <option value="sepolia">Sepolia (11155111)</option> <option value="anvil">Anvil (31337)</option> <option value="mainnet">Ethereum (1)</option> </select> </div>
       <div class="field"> <label for="cfg-transport">Transport</label> <select id="cfg-transport"> <option value="default">http() default</option> <option value="custom">http(env RPC)</option> <option value="fallback">fallback(&#91;env, default&#93;)</option> </select> </div>
-      <div class="field"> <label for="cfg-connector">Connector</label> <select id="cfg-connector"> <option value="injected">injected()</option> <option value="metamask">metaMask()</option> <option value="walletconnect">walletConnect()</option> </select> </div>
+      <div class="field"> <label for="cfg-connector">Connector</label> <select id="cfg-connector"> <option value="discovery">EIP-6963</option> <option value="injected">injected() saja</option> <option value="metamask">metaMask()</option> <option value="walletconnect">walletConnect()</option> </select> </div>
     </div>
     <label class="check-row" for="cfg-ssr"> <input id="cfg-ssr" type="checkbox" checked="" /> <span><strong>Aktifkan ssr: true</strong><small>Menyiapkan state untuk hidrasi Next.js.</small></span> </label>
     <div class="code-block">
@@ -96,32 +96,32 @@ Jika pengguna punya beberapa wallet extension, `window.ethereum` bisa berasal da
 
 ### Chain aktif dan chain yang diminta
 
-Pengguna bisa berada di chain berbeda dari yang aplikasimu dukung. Jangan menganggap `useAccount().chainId` selalu sama dengan chain target. Bandingkan, tampilkan peringatan, dan tawarkan tombol pindah. Jika transaksi dikirim ke chain yang salah, dana bisa tidak terlihat di aplikasi atau masuk ke kontrak yang tidak kamu maksud.
+Lab menghasilkan config satu jaringan sebagai latihan. Untuk proyek MiniVault, tetap gunakan config dua jaringan Bab 04. `NetworkGuard` membantu pengguna pindah. Form di Bab 09 tetap wajib memeriksa jaringan sebelum memanggil wallet.
 
 <div class="code-block">
-  <div class="code-head"><span>Meminta pindah chain</span><button class="copy-btn" type="button" data-copy-target="code-05-switch">Salin</button></div>
+  <div class="code-head"><span>components/network-guard.tsx</span><button class="copy-btn" type="button" data-copy-target="code-05-switch">Salin</button></div>
   <Snippet id="code-05-switch" lang="tsx" code={`"use client";
 
-  import { useAccount, useSwitchChain } from "wagmi";
-  import { sepolia } from "wagmi/chains";
+  import { useConnection, useSwitchChain } from "wagmi";
+  import { targetChain } from "@/lib/env";
 
   export function NetworkGuard() {
-    const { chainId } = useAccount();
-    const { switchChain, isPending, error } = useSwitchChain();
+    const { chainId, isConnected } = useConnection();
+    const change = useSwitchChain();
 
-    if (chainId === sepolia.id) return null;
+    if (!isConnected || chainId === targetChain.id) return null;
 
     return (
       <div role="alert">
-        <p>Wallet kamu berada di chain lain. Pindah ke Sepolia untuk melanjutkan.</p>
+        <p>Wallet di jaringan {chainId}. Deposit memerlukan {targetChain.name}.</p>
         <button
           type="button"
-          onClick={() => switchChain({ chainId: sepolia.id })}
-          disabled={isPending}
+          onClick={() => change.mutate({ chainId: targetChain.id })}
+          disabled={change.isPending}
         >
-          {isPending ? "Menunggu wallet..." : "Pindah ke Sepolia"}
+          {change.isPending ? "Menunggu wallet..." : "Pindah ke " + targetChain.name}
         </button>
-        {error ? <p>{error.message}</p> : null}
+        {change.error && <p>Jaringan belum berubah. Pilih manual di wallet.</p>}
       </div>
     );
   }`} />

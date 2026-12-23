@@ -8,13 +8,13 @@ labs: 1
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 02</p>
-  <h2>Distributed ledger dan decentralized network.</h2>
-  <p class="chapter-lead">Satu server bisa mati atau dimatikan. Jaringan yang menyimpan salinan yang sama di banyak tempat tidak punya satu titik gagal, tetapi harus membayar ongkos koordinasi.</p>
+  <h2>Buku besar terdistribusi dan kendali jaringan</h2>
+  <p class="chapter-lead">Lima komputer bisa menyimpan catatan yang sama. Kalau satu perusahaan mengendalikan kelimanya, keputusan tetap berada di satu tempat.</p>
   <ul class="goals">
     <li>Membedakan ledger terdistribusi dan blockchain.</li>
     <li>Memahami desentralisasi sebagai spektrum, bukan tombol on/off.</li>
     <li>Mengikuti perjalanan transaksi antar node.</li>
-    <li>Menyebut trade-off desentralisasi dengan jujur.</li>
+    <li>Menjelaskan biaya koordinasi dan risiko ketergantungan pada satu operator.</li>
   </ul>
 </header>
 
@@ -22,7 +22,7 @@ labs: 1
 
 <em>Ledger</em> adalah catatan transaksi. <em>Distributed ledger</em> berarti catatan itu disimpan dan dipelihara oleh beberapa pihak, bukan satu server pusat. Blockchain adalah salah satu jenis ledger terdistribusi: catatan disusun dalam blok, dan blok-blok itu diikat oleh hash.
 
-Setiap <strong>full node</strong> menyimpan salinan dan memeriksa aturan yang sama. Saat ada transaksi baru, node memvalidasi lalu meneruskannya ke tetangga. Proses menyebarkan informasi dari mulut ke mulut ini disebut <strong>gossip</strong>. Tidak semua node menerima pada milidetik yang sama, tetapi protokol konsensus memastikan mereka akhirnya sepakat pada urutan yang sama.
+Setiap <strong>full node</strong> memeriksa blok dan menyimpan state yang diperlukan untuk memeriksa blok berikutnya. Node bisa membuang sebagian riwayat lama. Saat menerima transaksi publik, node memeriksa apakah transaksi itu layak diteruskan ke tetangganya. Cara penyebaran ini disebut <strong>gossip</strong>. Dua node bisa melihat transaksi yang menunggu dalam urutan berbeda.
 
 ### Desentralisasi bukan saklar
 
@@ -30,24 +30,24 @@ Desentralisasi sering diukur dari tiga sisi yang berbeda:
 
 <ul>
   <li><strong>Arsitektural:</strong> berapa banyak komputer yang menjalankan salinan, dan siapa yang bisa menjalankannya.</li>
-  <li><strong>Logis:</strong> berapa banyak tim atau organisasi independen yang mengendalikan perangkat lunak dan aturannya.</li>
+  <li><strong>Perangkat lunak:</strong> apakah semua operator bergantung pada program yang sama sehingga satu kesalahan bisa mengganggu banyak node?</li>
   <li><strong>Politik:</strong> siapa yang boleh mengusulkan perubahan aturan, dan seberapa sulit perubahan itu dilakukan.</li>
 </ul>
 
 Sebuah jaringan bisa punya lima node yang semuanya dijalankan satu perusahaan. Secara arsitektur ia terdistribusi, tetapi secara politik ia tetap satu kendali. Sebaliknya, jaringan dengan banyak operator independen bisa tetap memakai klien dan aturan yang sama. Jangan menilai desentralisasi hanya dari jumlah node di dashboard.
 
-### Perjalanan satu transaksi
+### Perjalanan transfer ETH lewat jaringan publik
 
 <ol>
   <li>Wallet membuat transaksi dan meminta tanda tanganmu.</li>
-  <li>Transaksi yang sudah ditandatangani dikirim ke node lewat RPC.</li>
+  <li>Wallet mengirim transaksi ke node lewat RPC, antarmuka untuk meminta layanan dari node.</li>
   <li>Node memeriksa tanda tangan, saldo, nonce, dan aturan biaya.</li>
   <li>Transaksi valid masuk ke <strong>mempool</strong>, ruang tunggu lokal node.</li>
-  <li>Validator atau penambang memilih transaksi, menyusun blok, dan menyebarkannya.</li>
-  <li>Node lain memeriksa blok. Kalau sah, blok ditambahkan ke salinan mereka.</li>
+  <li>Di Ethereum, validator yang bertugas mengusulkan blok bisa menyusunnya sendiri atau memakai jasa penyusun blok (builder).</li>
+  <li>Node lain memeriksa isi blok dan mengikuti aturan konsensus untuk memilih rantai.</li>
 </ol>
 
-Transaksi yang sudah masuk blok belum tentu final. Ia bisa berada di blok yang kemudian ditinggalkan dalam <em>reorg</em> kecil. Semakin banyak blok menumpuk di atasnya, semakin mahal membatalkannya.
+Jalur privat bisa melewati antrean publik. Operasi smart account di [Bab 04](#wallet) juga bisa masuk antrean tersendiri. Sesudah masuk blok, transaksi masih bisa berpindah atau hilang dari riwayat yang dipilih jaringan saat terjadi <em>reorg</em>. [Bab 08](#konsensus) menjelaskan kapan blok mencapai finalitas.
 
 ### Ongkos desentralisasi
 
@@ -78,7 +78,7 @@ Sistem terpusat bisa jauh lebih cepat dan murah, tetapi kamu harus percaya pada 
 
 <aside class="note">
   <span class="note-label">Batas lab</span>
-  <p>Lab ini hanya lima node. Kalau kelimanya mati, salinan di lab hilang. Jaringan publik seperti Ethereum punya ribuan node independen. Selama masih ada satu salinan yang dapat diakses, data bisa diverifikasi. Kalau benar-benar semua salinan hilang, data juga hilang.</p>
+  <p>Mematikan semua node membuat salinan tidak bisa diakses. Nyalakan satu lagi dan minta salinan. Satu node bisa menjawab permintaan baca, tetapi lab ini tidak mengukur apakah jaringan bisa menyepakati blok baru.</p>
 </aside>
 
 <div class="practice">
@@ -86,6 +86,6 @@ Sistem terpusat bisa jauh lebih cepat dan murah, tetapi kamu harus percaya pada 
   <p>Sebuah startup bilang produknya "100 persen desentralisasi" karena memakai teknologi blockchain. Pertanyaan apa yang perlu kamu ajukan sebelum percaya?</p>
   <details>
     <summary>Lihat jawaban</summary>
-    <p>Tanyakan siapa yang menjalankan node, siapa yang bisa mengubah kontrak atau aturan, apakah ada admin key, bagaimana upgrade diputuskan, dan apakah pengguna bisa memindahkan aset tanpa izin tim. Blockchain di belakang satu perusahaan bisa tetap terpusat secara logis dan politik.</p>
+    <p>Tanyakan siapa yang menjalankan node, siapa yang bisa mengubah kontrak atau aturan, dan apakah pengguna bisa memindahkan aset tanpa izin tim. Jika satu perusahaan menguasai seluruh infrastruktur dan kunci pengelola, perusahaan itu tetap memegang kendali.</p>
   </details>
 </div>

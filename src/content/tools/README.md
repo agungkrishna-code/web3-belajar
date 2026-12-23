@@ -1,6 +1,6 @@
 # Perkakas: docs belajar tooling smart contract
 
-Docs web statis untuk tahap 4: Foundry, Remix, OpenZeppelin, unit test, fuzz test, invariant test, Anvil, forge script, Cast, fork test, dan debugging transaksi. Materi berbahasa Indonesia, berjalan lokal, dan tidak mengirim data ke mana pun.
+Materi tahap 4 membahas pengujian smart contract. Lab dan kuis berbahasa Indonesia berjalan di browser tanpa RPC atau dompet. Instalasi awal, Remix web, GitHub Actions, fork dan Sepolia memerlukan internet.
 
 Ini lanjutan dari [docs fondasi Web3](../docs/) dan [docs Solidity](../solidity/).
 
@@ -48,15 +48,15 @@ Jalankan `npm ci` dan `npm run dev` dari akar repo. Buka jalur `/tools/` pada al
 ## Struktur file
 
 - Materi ada di [src/content/tools/](./).
-- [Logika lab](../../labs/tools.js) dan [bank soal](../../quizzes/tools.json) dimuat per seri.
+- [Logika lab](../../labs/tools/index.js) dan [bank soal](../../quizzes/tools.json) dimuat per seri.
 - Lihat [panduan proyek](../../../README.md) untuk menambah bab atau menjalankan pengujian.
 
 
 ## Asumsi versi
 
-- Foundry 1.x. Perintah mengikuti dokumentasi resmi per 2026. Fitur seperti table test, mutation test, dan resume state bisa berbeda antar versi.
-- Solidity `^0.8.24` untuk contoh kontrak dan test.
-- OpenZeppelin Contracts 5.x. Contoh instalasi memakai tag `v5.7.0`. Periksa rilis terbaru sebelum memakai versi lain.
+- Foundry `v1.7.1` dan forge-std `v1.18.0`. Cocokkan versi Forge di terminal dan CI.
+- `pragma solidity ^0.8.39`, `solc = "0.8.39"`, `evm_version = "prague"`, optimizer aktif dengan 200 runs.
+- OpenZeppelin Contracts `v5.6.1`. Bab 20 mengambil kode [MiniVault](../../examples/MiniVault.sol) langsung dari sumber lokal.
 - Remix IDE versi web saat docs ini ditulis. Nama menu dan environment bisa berubah.
 - Etherscan API v2 untuk verifikasi, dengan opsi Sourcify tanpa API key.
 
@@ -68,8 +68,7 @@ Kalau kamu memakai versi lain, baca dokumentasi versi tersebut. Perbedaan constr
 - Angka blok, hash, gas, dan alamat di lab adalah ilustrasi, bukan output jaringan nyata.
 - Perintah di docs ini dijalankan pada terminal. Di Windows, Foundryup membutuhkan Git Bash atau WSL.
 - Progres dan skor tersimpan di `localStorage` perangkat. Menghapus data situs akan menghapus progres.
-- Kunci penyimpanan: `alat.progress.v1`, `alat.quiz.v1`, dan `alat.theme`.
-- Font dimuat dari Google Fonts. Tanpa internet, font fallback tetap terbaca.
+- Proyek latihan memakai Git dan Bash. Bab 07 mengganti kontrak dan test Counter bawaan secara berpasangan. Bab 11 menyimpan handler untuk Bab 20 di `test/handlers/VaultHandler.sol`.
 - Batas lulus ujian adalah 16 dari 20.
 
 ## Batas cakupan

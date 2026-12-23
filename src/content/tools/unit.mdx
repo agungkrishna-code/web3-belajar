@@ -9,7 +9,7 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 07<span class="chapter-type">TESTING</span></p>
-  <h2>Test pertama menguji satu perilaku, bukan seluruh kontrak.</h2>
+  <h2>Uji siapa yang boleh mengubah Counter</h2>
   <p class="chapter-lead">Test yang baik bisa dibaca seperti kalimat: dalam keadaan ini, ketika aku melakukan itu, hasilnya harus begini. Foundry memberi semua alat untuk menulis kalimat itu dalam Solidity.</p>
   <ul class="goals">
     <li>Membuat test contract dengan setUp dan assert.</li>
@@ -21,19 +21,18 @@ import Snippet from "../../components/Snippet.astro"
 
 ### Kerangka test Foundry
 
-File test berakhiran `.t.sol`, contract test mewarisi `Test` dari forge-std, dan fungsi test diawali `test`. `setUp()` berjalan sebelum setiap test, sehingga setiap test mendapat state awal yang bersih.
+Ganti isi `src/Counter.sol` dengan [Counter dari Bab 05](#remix) dan ganti seluruh isi `test/Counter.t.sol` dengan contoh berikut. Lakukan keduanya sebelum menjalankan Forge. Test bawaan memakai `number()` dan `setNumber()`, sedangkan versi ini memakai `count()` dan `reset()`. `setUp()` menyiapkan kondisi awal yang sama untuk tiap test.
 
 <div class="code-block">
   <div class="code-head"><span>test/Counter.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-07-test">Salin</button></div>
   <Snippet id="code-07-test" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   import {Test} from "forge-std/Test.sol";
   import {Counter} from "../src/Counter.sol";
 
   contract CounterTest is Test {
       Counter internal counter;
-      address internal alice = makeAddr("alice");
       address internal bob = makeAddr("bob");
 
       function setUp() public {
@@ -64,7 +63,7 @@ File test berakhiran `.t.sol`, contract test mewarisi `Test` dari forge-std, dan
   }`} />
 </div>
 
-Contoh di atas mengasumsikan `Counter` memberi owner kepada deployer, yaitu contract test. Karena itu `alice` bukan owner. Ini detail penting: test contract adalah alamat yang men-deploy kontrak di dalam `setUp`. Kalau kamu ingin alice menjadi owner, deploy dengan `vm.prank(alice)` atau ubah constructor agar menerima owner.
+Jalankan `forge test --match-contract CounterTest -vvvv`. `CounterTest` membuat Counter di `setUp()`, sehingga kontrak test menjadi pemilik. Ketika `vm.prank(bob)` mengganti pemanggil, Counter harus menolak `increment()` dengan `BukanOwner()`.
 
 ### Assertion yang akan sering kamu pakai
 
@@ -88,11 +87,28 @@ Contoh di atas mengasumsikan `Counter` memberi owner kepada deployer, yaitu cont
 
 ### Menguji revert dan event
 
-`vm.expectRevert` harus dipanggil tepat sebelum panggilan yang diharapkan gagal. Untuk custom error, gunakan selector. Untuk revert string, berikan string-nya. Jangan memakai `try/catch` di test hanya untuk menangkap revert; hasilnya lebih sulit dibaca.
+Pasang `vm.expectRevert` tepat sebelum panggilan eksternal yang harus gagal. Untuk error tanpa argumen, cukup berikan selector. Untuk error berargumen, cocokkan data lengkap dengan `abi.encodeWithSelector`. Jika ingin memeriksa selector saja, gunakan `vm.expectPartialRevert`. Simpan `TokenKelas` dari Bab 06 sebelum menjalankan contoh ini.
 
 <div class="code-block">
   <div class="code-head"><span>test/Token.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-07-revert">Salin</button></div>
-  <Snippet id="code-07-revert" lang="solidity" code={`function test_RevertWhen_TransferMelebihiSaldo() public {
+  <Snippet id="code-07-revert" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.39;
+
+  import {Test} from "forge-std/Test.sol";
+  import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+  import {IERC20Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
+  import {TokenKelas} from "../src/TokenKelas.sol";
+
+  contract TokenTest is Test {
+    TokenKelas internal token;
+    address internal alice = makeAddr("alice");
+    address internal bob = makeAddr("bob");
+
+    function setUp() public {
+        token = new TokenKelas(address(this));
+    }
+
+    function test_RevertWhen_TransferMelebihiSaldo() public {
       vm.prank(alice);
       vm.expectRevert(
           abi.encodeWithSelector(
@@ -103,30 +119,38 @@ Contoh di atas mengasumsikan `Counter` memberi owner kepada deployer, yaitu cont
           )
       );
       token.transfer(bob, 1 ether);
-  }
+      assertEq(token.balanceOf(bob), 0);
+    }
 
-  function test_TransferMemancarkanEvent() public {
+    function test_TransferMemancarkanEvent() public {
+      token.mint(alice, 10 ether);
       vm.expectEmit(true, true, false, true, address(token));
       emit IERC20.Transfer(alice, bob, 10 ether);
 
       vm.prank(alice);
-      token.transfer(bob, 10 ether);
+      assertTrue(token.transfer(bob, 10 ether));
+      assertEq(token.balanceOf(alice), 0);
+      assertEq(token.balanceOf(bob), 10 ether);
+    }
   }`} />
 </div>
 
-Argumen `expectEmit` menentukan topik dan data mana yang harus cocok. Contoh di atas memeriksa topik pertama (from), topik kedua (to), tidak memeriksa topik ketiga, dan memeriksa data (amount). Alamat emitter opsional membantu memastikan event berasal dari kontrak yang benar.
+`vm.expectEmit` memeriksa topik `from`, topik `to`, data jumlah token, dan alamat kontrak yang menerbitkan event. `Transfer` tidak punya topik ketiga, jadi kita memakai `false` untuk posisi itu. `10 ether` di sini hanya cara menulis 10 × 10¹⁸ unit token dengan 18 desimal. Tidak ada ETH yang ikut terkirim.
 
 <div class="lab" id="lab-unit">
   <div class="lab-head">
     <p class="lab-kicker">Lab 06</p>
     <h3>Baca test runner, temukan satu bug.</h3>
-    <p>Kontrak di lab ini punya bug pada `increment()`. Jalankan test, baca mana yang gagal, lalu perbaiki dan jalankan lagi.</p>
+    <p>Lab memakai varian Counter terpisah dengan `setCount()`. Biarkan file proyekmu tetap seperti di atas. Jalankan simulasi, perbaiki `increment()`, lalu ulangi test.</p>
   </div>
   <div class="lab-body">
     <div class="split-2">
       <div class="code-block">
         <div class="code-head"><span>Counter.sol</span><span>versi lab</span></div>
-        <Snippet lang="solidity" code={`contract Counter {
+        <Snippet lang="solidity" code={`// SPDX-License-Identifier: MIT
+        pragma solidity ^0.8.39;
+
+        contract Counter {
           uint256 public count;
           address public owner;
 

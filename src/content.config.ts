@@ -12,6 +12,7 @@ const chapters = defineCollection({
     kind: z.enum(['hero', 'home-block', 'chapter']).default('chapter'),
     tracked: z.boolean().default(true),
     labs: z.number().int().nonnegative().default(0),
+    reviewed: z.iso.date().optional(),
   }),
 });
 

@@ -21,7 +21,7 @@ import Snippet from "../../components/Snippet.astro"
 
 ### Fungsi view tidak mengubah state
 
-Fungsi `view` dan `pure` bisa dipanggil tanpa transaksi. Tidak ada gas, tidak ada tanda tangan, dan tidak ada perubahan state. Hasilnya dibaca dari node yang mungkin sedikit tertinggal. Ini cocok untuk saldo, total supply, pemilik, dan konfigurasi.
+Saat kamu membaca `view` atau `pure` lewat `eth_call`, node menjalankan kode tanpa transaksi. Kamu tidak membayar gas untuk panggilan ini. Jika transaksi lain memanggil fungsi yang sama di dalam kontrak, komputasinya tetap memakai gas.
 
 Fungsi yang mengubah state, seperti `deposit` atau `withdraw`, membutuhkan transaksi bertanda tangan dan biaya gas. Keduanya memakai ABI yang sama, tetapi jalur pemanggilannya berbeda.
 
@@ -29,47 +29,27 @@ Fungsi yang mengubah state, seperti `deposit` atau `withdraw`, membutuhkan trans
 
 <div class="code-block">
   <div class="code-head"><span>contracts/mini-vault.abi.ts</span><button class="copy-btn" type="button" data-copy-target="code-08-abi">Salin</button></div>
-  <Snippet id="code-08-abi" lang="ts" code={`export const miniVaultAbi = [
-    {
-      type: "function",
-      name: "balanceOf",
-      stateMutability: "view",
-      inputs: [{ name: "user", type: "address" }],
-      outputs: [{ name: "", type: "uint256" }],
-    },
-    {
-      type: "function",
-      name: "totalDeposits",
-      stateMutability: "view",
-      inputs: [],
-      outputs: [{ name: "", type: "uint256" }],
-    },
-    {
-      type: "function",
-      name: "deposit",
-      stateMutability: "payable",
-      inputs: [],
-      outputs: [],
-    },
-    {
-      type: "function",
-      name: "withdraw",
-      stateMutability: "nonpayable",
-      inputs: [{ name: "amount", type: "uint256" }],
-      outputs: [],
-    },
-    {
-      type: "event",
-      name: "Deposited",
-      inputs: [
-        { name: "user", type: "address", indexed: true },
-        { name: "amount", type: "uint256", indexed: false },
-      ],
-    },
-  ] as const;`} />
+  <Snippet id="code-08-abi" lang="ts" code={`import { parseAbi } from "viem";
+
+  export const miniVaultAbi = parseAbi([
+    "function balanceOf(address) view returns (uint256)",
+    "function totalDeposits() view returns (uint256)",
+    "function owner() view returns (address)",
+    "function paused() view returns (bool)",
+    "function deposit() payable",
+    "function withdraw(uint256 jumlah)",
+    "function pause()",
+    "function unpause()",
+    "event Deposited(address indexed akun, uint256 jumlah)",
+    "event Withdrawn(address indexed akun, uint256 jumlah)",
+    "error ZeroAmount()",
+    "error InsufficientBalance()",
+    "error TransferFailed()",
+    "error EnforcedPause()",
+  ]);`} />
 </div>
 
-`as const` penting. Tanpa itu, TypeScript memperlakukan nama fungsi sebagai string biasa dan kamu kehilangan autocomplete serta pemeriksaan argumen. Dengan `as const`, Viem bisa menyimpulkan bahwa `balanceOf` menerima satu address dan mengembalikan uint256.
+`parseAbi` mengubah daftar deklarasi menjadi ABI bertipe. TypeScript bisa mengecek bahwa `balanceOf` menerima satu alamat. Kalau menulis array objek ABI sendiri, akhiri dengan `as const` untuk mempertahankan tipe literal. Cocokkan nama argumen event dengan `akun` dan `jumlah` di kontrak Bab 17.
 
 ### Membaca satu nilai
 
@@ -77,31 +57,33 @@ Fungsi yang mengubah state, seperti `deposit` atau `withdraw`, membutuhkan trans
   <div class="code-head"><span>components/vault-balance.tsx</span><button class="copy-btn" type="button" data-copy-target="code-08-read">Salin</button></div>
   <Snippet id="code-08-read" lang="tsx" code={`"use client";
 
-  import { useAccount, useReadContract } from "wagmi";
+  import { useConnection, useReadContract } from "wagmi";
+  import { targetChain } from "@/lib/env";
   import { formatEther } from "viem";
   import { miniVaultAbi } from "@/contracts/mini-vault.abi";
   import { vaultAddress } from "@/contracts/addresses";
 
   export function VaultBalance() {
-    const { address } = useAccount();
+    const { address } = useConnection();
 
-    const { data, isLoading, isError, error, refetch } = useReadContract({
+    const { data, isLoading, isError, refetch } = useReadContract({
+      chainId: targetChain.id,
       address: vaultAddress,
       abi: miniVaultAbi,
       functionName: "balanceOf",
       args: address ? [address] : undefined,
       query: {
-        enabled: Boolean(address),
-        refetchInterval: 4_000,
+        enabled: Boolean(address && vaultAddress),
       },
     });
 
-    if (!address) return <p>Hubungkan wallet dulu.</p>
+    if (!vaultAddress) return <p>Isi alamat MiniVault untuk {targetChain.name}.</p>;
+    if (!address) return <p>Hubungkan wallet dulu.</p>;
     if (isLoading) return <p>Membaca vault...</p>;
     if (isError) {
       return (
         <div role="alert">
-          <p>Gagal membaca kontrak: {error.message}</p>
+          <p>Periksa alamat MiniVault dan RPC {targetChain.name}.</p>
           <button type="button" onClick={() => refetch()}>Coba lagi</button>
         </div>
       );
@@ -109,7 +91,7 @@ Fungsi yang mengubah state, seperti `deposit` atau `withdraw`, membutuhkan trans
 
     return (
       <p>
-        Saldo vault: <strong>{data === undefined ? "--" : formatEther(data)} ETH</strong>
+        Saldo vault di {targetChain.name}: <strong>{data === undefined ? "--" : formatEther(data)} ETH</strong>
       </p>
     );
   }`} />
@@ -124,53 +106,67 @@ Argumen `args` harus sesuai urutan dan tipe ABI. Jika ABI mengatakan address tet
 
 ### Beberapa pembacaan sekaligus
 
-Jika kamu perlu saldo vault dan total deposit, dua `useReadContract` sudah cukup. Untuk banyak panggilan, `useReadContracts` menggabungkannya dan memberi hasil bertipe. Ini mengurangi jumlah render dan memudahkan menampilkan satu state loading.
+Komponen berikut membaca total kewajiban, pemilik dan status jeda tanpa koneksi wallet. `useReadContracts` mengelompokkan pembacaan dan bisa memakai Multicall3 jika tersedia. Dengan `allowFailure: false`, satu kegagalan membuat seluruh query gagal. `totalDeposits()` menghitung saldo yang masih menjadi hak pengguna. ETH yang dikirim langsung ke `receive()` adalah donasi.
 
 <div class="code-block">
-  <div class="code-head"><span>useReadContracts</span><button class="copy-btn" type="button" data-copy-target="code-08-multi">Salin</button></div>
-  <Snippet id="code-08-multi" lang="tsx" code={`const { data, isLoading } = useReadContracts({
-    contracts: address
-      ? [
-          {
-            address: vaultAddress,
-            abi: miniVaultAbi,
-            functionName: "balanceOf",
-            args: [address],
-          },
-          {
-            address: vaultAddress,
-            abi: miniVaultAbi,
-            functionName: "totalDeposits",
-          },
-        ]
-      : [],
-    query: { enabled: Boolean(address) },
-  });
+  <div class="code-head"><span>components/vault-panel.tsx</span><button class="copy-btn" type="button" data-copy-target="code-08-multi">Salin</button></div>
+  <Snippet id="code-08-multi" lang="tsx" code={`"use client";
 
-  const vaultBalance = data?.[0]?.result;
-  const totalDeposits = data?.[1]?.result;`} />
+  import { useReadContracts } from "wagmi";
+  import { formatEther, type Address } from "viem";
+  import { targetChain } from "@/lib/env";
+  import { miniVaultAbi } from "@/contracts/mini-vault.abi";
+  import { vaultAddress } from "@/contracts/addresses";
+
+  export function VaultPanel() {
+    if (!vaultAddress) return <p>Periksa alamat vault di .env.local.</p>;
+    return <VaultInfo address={vaultAddress} />;
+  }
+
+  function VaultInfo({ address }: { address: Address }) {
+    const vault = { address, chainId: targetChain.id, abi: miniVaultAbi };
+    const info = useReadContracts({
+      contracts: [
+        { ...vault, functionName: "totalDeposits" },
+        { ...vault, functionName: "owner" },
+        { ...vault, functionName: "paused" },
+      ],
+      allowFailure: false,
+      query: { refetchInterval: 15_000 },
+    });
+    if (info.isError) return <p role="alert">Gagal membaca MiniVault. Periksa RPC dan alamat.</p>;
+    if (!info.data) return <p>Membaca MiniVault...</p>;
+    const [total, owner, paused] = info.data;
+    return (
+      <div>
+        <p>Total deposit di {targetChain.name}: {formatEther(total)} ETH</p>
+        <p>Pemilik: <code>{owner}</code></p>
+        <p>{paused ? "Deposit dan penarikan dijeda." : "Vault aktif."}</p>
+      </div>
+    );
+  }`} />
 </div>
 
 <div class="lab" id="lab-read">
   <div class="lab-head">
     <p class="lab-kicker">Lab 06</p>
     <h3>Panggil fungsi view dan bandingkan hasil mentah dengan format.</h3>
-    <p>Pilih fungsi, lalu baca. Untuk `balanceOf`, lab memakai akun yang terhubung. Perhatikan bahwa hasil kontrak adalah uint256 dalam wei, bukan string "0.25 ETH".</p>
+    <p>Baca `owner()` dan `paused()` tanpa wallet. Hubungkan akun lalu bandingkan `balanceOf` dengan `totalDeposits`. Hanya nilai dalam wei yang perlu diubah ke ETH.</p>
   </div>
   <div class="lab-body">
     <div class="field-row">
-      <div class="field"> <label for="read-function">Fungsi kontrak</label> <select id="read-function"> <option value="balanceOf">balanceOf(address)</option> <option value="totalDeposits">totalDeposits()</option> </select> </div>
+      <div class="field"> <label for="read-function">Fungsi kontrak</label> <select id="read-function"> <option value="balanceOf">balanceOf(address)</option> <option value="totalDeposits">totalDeposits()</option> <option value="owner">owner()</option> <option value="paused">paused()</option> </select> </div>
       <div class="field"> <label for="read-arg">Argumen</label> <input id="read-arg" type="text" readonly="" value="0x7a9f...4c21" /> </div>
     </div>
     <div class="lab-actions"> <button class="btn btn-primary" id="read-call" type="button">Baca kontrak</button> </div>
     <p class="status" id="read-status" role="status" aria-live="polite">Belum ada panggilan.</p>
     <dl class="readout-grid">
       <div>
-        <dt>Hasil mentah (uint256)</dt>
+        <dt>Hasil mentah</dt>
         <dd id="read-raw">--</dd>
       </div>
       <div>
-        <dt>Setelah formatEther</dt>
+        <dt>Tampilan</dt>
         <dd id="read-formatted">--</dd>
       </div>
       <div>
@@ -178,6 +174,6 @@ Jika kamu perlu saldo vault dan total deposit, dua `useReadContract` sudah cukup
         <dd id="read-block">--</dd>
       </div>
     </dl>
-    <p class="lab-note">Jika kamu mengganti argumen menjadi address lain, hasilnya akan berbeda. Kontrak menghitung berdasarkan address yang dikirim, bukan berdasarkan wallet yang sedang terhubung.</p>
+    <p class="lab-note">Ganti akun di Lab 04 lalu baca lagi. `balanceOf` memakai alamat sebagai argumen, sedangkan `totalDeposits` menjumlahkan simpanan seluruh akun di jaringan tersebut.</p>
   </div>
 </div>

@@ -21,29 +21,32 @@ import Snippet from "../../components/Snippet.astro"
 
 ### Membaca kontrak
 
-Fungsi `view` dan `pure` tidak mengubah state. Panggilan dilakukan lewat `eth_call`, tidak membutuhkan wallet, dan tidak memakai gas. Hasilnya dikembalikan sebagai data yang di-decode sesuai ABI.
+Salin modul alamat dan ABI dari Bab 10. `eth_call` menjalankan kode di node tanpa transaksi atau biaya gas bagi pengguna. Kamu bisa membaca `totalDeposits()` sebelum wallet terhubung. Untuk `balanceOf(address)` kamu perlu alamat akun. Kedua contoh menetapkan jaringan baca ke Sepolia.
 
 <div class="code-block">
   <div class="code-head"><span>Membaca MiniVault</span><button class="copy-btn" type="button" data-copy-target="code-16-read">Salin</button></div>
   <Snippet id="code-16-read" lang="tsx" code={`"use client";
 
-  import { useAccount, useReadContract } from "wagmi";
+  import { useConnection, useReadContract } from "wagmi";
+  import { sepolia } from "wagmi/chains";
   import { formatEther } from "viem";
   import { miniVaultAbi } from "@/contracts/mini-vault.abi";
   import { getMiniVault } from "@/contracts/addresses";
 
   export function VaultSummary() {
-    const { address, chainId } = useAccount();
-    const vault = chainId ? getMiniVault(chainId) : undefined;
+    const { address } = useConnection();
+    const vault = getMiniVault(sepolia.id);
 
-    const { data: total, refetch } = useReadContract({
+    const total = useReadContract({
+      chainId: sepolia.id,
       address: vault,
       abi: miniVaultAbi,
       functionName: "totalDeposits",
       query: { enabled: Boolean(vault) }
     });
 
-    const { data: saldo } = useReadContract({
+    const saldo = useReadContract({
+      chainId: sepolia.id,
       address: vault,
       abi: miniVaultAbi,
       functionName: "balanceOf",
@@ -51,30 +54,42 @@ Fungsi `view` dan `pure` tidak mengubah state. Panggilan dilakukan lewat `eth_ca
       query: { enabled: Boolean(vault && address) }
     });
 
-    if (!vault) return <p>Chain belum didukung.</p>;
+    if (!vault) return <p>Periksa alamat MiniVault Sepolia di konfigurasi.</p>;
+    function tampil(data: bigint | undefined, gagal: boolean) {
+      if (gagal) return "Bacaan gagal. Periksa RPC lalu muat ulang.";
+      return data === undefined ? "Memuat..." : formatEther(data) + " ETH";
+    }
     return (
       <div>
-        <p>Total deposit: {total ? formatEther(total) : "..."} ETH</p>
-        <p>Saldo kamu: {saldo ? formatEther(saldo) : "..."} ETH</p>
-        <button type="button" onClick={() => refetch()}>Muat ulang</button>
+        <p>Total di Sepolia: {tampil(total.data, total.isError)}</p>
+        <p>Saldo kamu: {address ? tampil(saldo.data, saldo.isError) : "Hubungkan wallet."}</p>
+        <button type="button" disabled={total.isFetching || saldo.isFetching}
+          onClick={() => {
+            void total.refetch();
+            if (address) void saldo.refetch();
+          }}>Muat ulang saldo</button>
       </div>
     );
   }`} />
 </div>
 
-`query.enabled` mencegah panggilan saat alamat atau wallet belum siap. Tanpa itu, hook bisa mengirim request dengan argumen undefined dan menghasilkan error yang membingungkan.
+`query.enabled` menunda pembacaan jika argumen belum siap. Uji dengan akun yang belum menyetor. Nilai `0n` berarti saldo nol, sedangkan `undefined` berarti hasil belum tersedia.
 
 ### Menulis kontrak
 
-Fungsi yang mengubah state membutuhkan transaksi. Alurnya: simulasikan untuk menangkap revert lebih awal, minta wallet menandatangani, kirim, lalu tunggu receipt. Jangan menganggap hash berarti sukses.
+Contoh `DepositForm` menerima teks `amount`, misalnya `"0.001"`. Buat juga hook `useRefreshVault` di bawah. Aktifkan tombol hanya saat akun, chain, alamat dan simulasi sesuai. Sebelum menyetujui, periksa nominal, alamat dan jaringan di wallet.
 
 <div class="code-block">
   <div class="code-head"><span>Deposit ke MiniVault</span><button class="copy-btn" type="button" data-copy-target="code-16-write">Salin</button></div>
   <Snippet id="code-16-write" lang="tsx" code={`"use client";
 
-  import { parseEther } from "viem";
+  import { useRef } from "react";
+  import { formatEther, parseEther } from "viem";
+  import { sepolia } from "wagmi/chains";
+  import { useRefreshVault } from "@/hooks/use-refresh-vault";
   import {
-    useAccount,
+    useConnection,
+    useReadContract,
     useSimulateContract,
     useWriteContract,
     useWaitForTransactionReceipt
@@ -83,40 +98,77 @@ Fungsi yang mengubah state membutuhkan transaksi. Alurnya: simulasikan untuk men
   import { getMiniVault } from "@/contracts/addresses";
 
   export function DepositForm({ amount }: { amount: string }) {
-    const { chainId } = useAccount();
-    const vault = chainId ? getMiniVault(chainId) : undefined;
-    const value = parseEther(amount || "0");
-
-    const { data: simulation, error: simError } = useSimulateContract({
-      address: vault,
-      abi: miniVaultAbi,
+    const { address, chainId, status } = useConnection();
+    const vault = getMiniVault(chainId);
+    const text = amount.trim().replace(",", ".");
+    const value = /^\\d{1,50}(\\.\\d{1,18})?$/.test(text) ? parseEther(text) : 0n;
+    const contract = { address: vault, abi: miniVaultAbi, chainId: sepolia.id };
+    const pause = useReadContract({
+      ...contract, functionName: "paused", query: { enabled: !!vault }
+    });
+    const ready = status === "connected" && !!address && !!vault
+      && value > 0n && pause.data === false && !pause.isError;
+    const simulation = useSimulateContract({
+      ...contract,
+      account: address,
       functionName: "deposit",
       value,
-      query: { enabled: Boolean(vault && value > 0n) }
+      query: { enabled: ready, retry: false }
     });
 
-    const { writeContract, data: hash, isPending, error } = useWriteContract();
-    const { data: receipt, isLoading: confirming } =
-      useWaitForTransactionReceipt({ hash });
+    const locked = useRef(false);
+    const write = useWriteContract({ mutation: { retry: false } });
+    const hash = write.data;
+    const receipt = useWaitForTransactionReceipt({
+      chainId: sepolia.id, hash, confirmations: 1, timeout: 120_000
+    });
+    const ok = receipt.data?.status === "success" && receipt.data.transactionHash === hash;
+    useRefreshVault(ok ? hash : undefined);
 
+    if (hash) {
+      const finalHash = receipt.data?.transactionHash ?? hash;
+      return <div>
+        <a href={"https://sepolia.etherscan.io/tx/" + finalHash}>Periksa transaksi Sepolia</a>
+        <p role="status">{receipt.isError ? "Cek receipt di explorer sebelum mengulang."
+          : !receipt.data ? "Menunggu blok..."
+          : ok ? "Eksekusi sukses. Periksa saldo dan event."
+          : "Periksa transaksi pengganti atau kegagalan di explorer."}</p>
+        {ok && <button type="button" onClick={() => write.reset()}>Setor lagi</button>}
+      </div>;
+    }
+    if (!vault || !address) return <p>Cek konfigurasi dan hubungkan wallet ke Sepolia.</p>;
+    if (!value) return <p>Masukkan jumlah positif dengan maksimal 18 digit pecahan.</p>;
+    if (pause.isError) return <p>Gagal membaca status vault. Periksa RPC.</p>;
+    if (pause.data === undefined) return <p>Memeriksa status vault...</p>;
+    if (pause.data) return <p>Owner sedang menghentikan setoran.</p>;
+    const canSend = ready && simulation.isSuccess && !simulation.isFetching && !write.isPending;
     return (
       <div>
+        <p>MiniVault Sepolia: <code>{vault}</code></p>
         <button
           type="button"
-          disabled={!simulation || isPending || confirming}
-          onClick={() => simulation && writeContract(simulation.request)}
+          disabled={!canSend}
+          onClick={() => {
+            if (!canSend || locked.current || !simulation.data) return;
+            locked.current = true;
+            write.mutate(simulation.data.request, {
+              onSettled: () => { locked.current = false; }
+            });
+          }}
         >
-          {isPending ? "Konfirmasi di wallet..." : confirming ? "Menunggu blok..." : "Deposit"}
+          {write.isPending ? "Periksa wallet..." : "Setor " + formatEther(value) + " ETH uji"}
         </button>
-        {simError && <p role="alert">Simulasi gagal: {simError.message}</p>}
-        {error && <p role="alert">Transaksi gagal dikirim: {error.message}</p>}
-        {receipt && <p>Status: {receipt.status}</p>}
+        {simulation.isFetching && <p role="status">Simulasi berjalan...</p>}
+        {simulation.isError && <p role="alert">Simulasi gagal. Periksa saldo dan status pause.</p>}
+        {write.isError && <p role="alert">Periksa riwayat wallet sebelum mencoba lagi.</p>}
       </div>
     );
   }`} />
 </div>
 
-Simulasi memakai state terbaru. Kalau state berubah setelah simulasi, transaksi tetap bisa revert. Karena itu, tetap tangani receipt status `reverted` dan tampilkan pesan yang bisa dipahami.
+Simulasi bisa lulus lalu transaksi gagal jika owner menekan `pause()` sebelum transaksi masuk blok. Wagmi bisa melaporkan revert lewat `receipt.isError`. Gangguan RPC juga bisa memicu jalur ini. Periksa hash di explorer sebelum mencoba lagi. Jika hash berubah, periksa transaksi pengganti dan event yang dihasilkan. Pembatalan yang sukses tidak menyetor ETH.
+
+Untuk penarikan, gunakan pola yang sama dengan `functionName: "withdraw"` dan `args: [jumlahWei]` tanpa `value`. Bandingkan `jumlahWei` dengan `balanceOf(address)` terlebih dahulu. Jika simulasi menghasilkan `InsufficientBalance()`, kurangi jumlahnya sebelum meminta tanda tangan.
 
 ### Calldata dan selector
 
@@ -141,17 +193,22 @@ Kalau calldata di explorer tidak cocok dengan fungsi yang kamu harapkan, periksa
 Setelah receipt sukses, data lama masih ada di cache. Panggil `refetch` pada query yang relevan, atau invalidasi query key. Kalau memakai event, jangan mengandalkan event sebagai satu-satunya pembaruan; event bisa terlambat atau terlewat saat koneksi putus.
 
 <div class="code-block">
-  <div class="code-head"><span>Invalidasi setelah sukses</span><button class="copy-btn" type="button" data-copy-target="code-16-invalidate">Salin</button></div>
+  <div class="code-head"><span>hooks/use-refresh-vault.ts</span><button class="copy-btn" type="button" data-copy-target="code-16-invalidate">Salin</button></div>
   <Snippet id="code-16-invalidate" lang="ts" code={`import { useQueryClient } from "@tanstack/react-query";
   import { useEffect } from "react";
+  import { readContractQueryKey } from "wagmi/query";
+  import { sepolia } from "wagmi/chains";
+  import { vaultAddress } from "@/contracts/addresses";
 
-  const queryClient = useQueryClient();
-
-  useEffect(() => {
-    if (receipt?.status === "success") {
-      queryClient.invalidateQueries();
-    }
-  }, [receipt?.status, queryClient]);`} />
+  export function useRefreshVault(successHash?: string) {
+    const client = useQueryClient();
+    useEffect(() => {
+      if (!successHash || !vaultAddress) return;
+      void client.invalidateQueries({
+        queryKey: readContractQueryKey({ chainId: sepolia.id, address: vaultAddress })
+      });
+    }, [successHash, client]);
+  }`} />
 </div>
 
 <div class="note">
@@ -178,7 +235,7 @@ Setelah receipt sukses, data lama masih ada di cache. Panggil `refetch` pada que
       <div class="field">
         <label for="call-value">Value (ETH)</label>
         <input id="call-value" type="text" inputmode="decimal" value="0" />
-        <p class="hint">Hanya untuk fungsi payable. Contoh: deposit.</p>
+        <p class="hint">Untuk deposit, coba 0,001 ETH. Fungsi lain memakai 0 ETH.</p>
       </div>
       <div class="field">
         <span class="field-label">Jenis panggilan</span>

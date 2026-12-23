@@ -8,8 +8,8 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 09<span class="chapter-type">PRAKTIK</span></p>
-  <h2>Tool lain, bukti yang sama.</h2>
-  <p class="chapter-lead">Foundry bukan satu-satunya jalan. Hardhat 3 menawarkan Ignition untuk deploy deklaratif, keystore terenkripsi, dan verifikasi otomatis. Yang penting bukan nama tool, tetapi apakah kamu bisa mengulang deploy, mencatat alamat, dan memverifikasi source.</p>
+  <h2>Deploy MiniVault dengan Hardhat Ignition.</h2>
+  <p class="chapter-lead">Pilih jalur ini jika kamu memakai TypeScript. Tulis modul yang menentukan kontrak yang ingin dibuat. Ignition menyusun transaksi dan mencatat hasilnya agar proses yang terputus bisa dilanjutkan.</p>
   <ul class="goals">
     <li>Mengenali bentuk proyek Hardhat 3 dan Ignition.</li>
     <li>Menyimpan RPC URL dan private key di keystore Hardhat.</li>
@@ -20,34 +20,44 @@ import Snippet from "../../components/Snippet.astro"
 
 ### Hardhat 3 dan Ignition
 
-Hardhat 3 memakai Node.js 22.13 atau lebih baru dan menyediakan template dengan Viem atau Ethers. Ignition adalah sistem deploy deklaratif: kamu mendefinisikan kontrak dan panggilan dalam module, lalu Ignition menyusun urutan transaksi, menangani nonce, dan menyimpan hasil deploy.
+Gunakan Node.js 24 LTS dalam folder proyek kosong. Pilih template TypeScript dengan Viem dan izinkan pemasangan dependensi template. Pertahankan konfigurasi ESM dan file pengunci versi. Jika kamu sudah punya proyek, periksa versi dan plugin sebelum mengganti konfigurasi.
 
 <div class="code-block">
   <div class="code-head"><span>Memulai proyek Hardhat 3</span><button class="copy-btn" type="button" data-copy-target="code-09-init">Salin</button></div>
-  <Snippet id="code-09-init" lang="bash" code={`npx hardhat --init
-  # pilih template Viem atau Ethers
-  # Hardhat 3 membutuhkan Node.js 22.13+
-
-  npx hardhat test
-  npx hardhat ignition deploy ignition/modules/MiniVault.ts`} />
+  <Snippet id="code-09-init" lang="bash" code={`node --version
+  npx hardhat@3.25.0 --init
+  npm install -D --save-exact hardhat@3.25.0
+  npm install --save-exact @openzeppelin/contracts@5.6.1
+  npx hardhat --version`} />
 </div>
 
 ### Konfigurasi jaringan Sepolia
 
-Hardhat 3 memakai `configVariable` untuk membaca secret dari keystore. Bentuk config-nya berbeda dari Hardhat 2. Jangan menyalin config lama tanpa memeriksa dokumentasi versi yang kamu pasang.
+Salin MiniVault dari Bab 07 ke `contracts/MiniVault.sol`. Gunakan plugin toolbox Viem dari template. `configVariable` membaca nilai saat diperlukan. Keystore Hardhat terpisah dari keystore Foundry. Profil `default` dan `production` di bawah memakai pengaturan compiler yang sama untuk test dan deploy.
 
 <div class="code-block">
   <div class="code-head"><span>hardhat.config.ts (bagian jaringan)</span><button class="copy-btn" type="button" data-copy-target="code-09-config">Salin</button></div>
   <Snippet id="code-09-config" lang="ts" code={`import { defineConfig, configVariable } from "hardhat/config";
   import hardhatToolboxViem from "@nomicfoundation/hardhat-toolbox-viem";
 
+  const compiler = {
+    version: "0.8.39",
+    settings: {
+      evmVersion: "prague",
+      viaIR: false,
+      optimizer: { enabled: true, runs: 200 }
+    }
+  };
+
   export default defineConfig({
     plugins: [hardhatToolboxViem],
-    solidity: "0.8.24",
+    solidity: { profiles: { default: compiler, production: compiler } },
+    verify: { etherscan: { apiKey: configVariable("ETHERSCAN_API_KEY") } },
     networks: {
       sepolia: {
         type: "http",
         chainType: "l1",
+        chainId: 11155111,
         url: configVariable("SEPOLIA_RPC_URL"),
         accounts: [configVariable("SEPOLIA_PRIVATE_KEY")]
       }
@@ -59,12 +69,10 @@ Hardhat 3 memakai `configVariable` untuk membaca secret dari keystore. Bentuk co
   <div class="code-head"><span>Menyimpan secret di keystore Hardhat</span><button class="copy-btn" type="button" data-copy-target="code-09-keystore">Salin</button></div>
   <Snippet id="code-09-keystore" lang="bash" code={`npx hardhat keystore set SEPOLIA_RPC_URL
   npx hardhat keystore set SEPOLIA_PRIVATE_KEY
-
-  # deploy ke Sepolia
-  npx hardhat ignition deploy ignition/modules/MiniVault.ts --network sepolia`} />
+  npx hardhat keystore set ETHERSCAN_API_KEY`} />
 </div>
 
-Ignition menyimpan hasil di `ignition/deployments/chain-11155111`. Commit folder deployment jika kamu ingin riwayat yang bisa direproduksi, tetapi periksa dulu apakah ada data sensitif. Private key tetap di keystore, bukan di folder itu.
+Isi hanya prompt lokal dengan nilai milik akun khusus latihan. Jangan tulis nilai rahasia dalam perintah. Jika hanya menguji jaringan lokal, lewati langkah keystore.
 
 ### Ignition module
 
@@ -78,7 +86,23 @@ Ignition menyimpan hasil di `ignition/deployments/chain-11155111`. Commit folder
   });`} />
 </div>
 
-Module tidak mengirim transaksi saat ditulis. Ia mendeklarasikan rencana. Ignition menganalisis ketergantungan, mengirim transaksi yang independen, dan bisa melanjutkan deployment yang terputus. Untuk kontrak tunggal, Foundry script lebih pendek. Untuk sistem banyak kontrak, Ignition berguna.
+`m.contract("MiniVault")` tidak perlu argumen constructor. Tambahkan test MiniVault untuk deposit, penarikan melebihi saldo dan akses `pause()`. Pastikan hasil test mencantumkan kasus tersebut. Test kontrak bawaan template saja belum menguji vault.
+
+<div class="code-block">
+  <div class="code-head"><span>Uji lokal di jaringan simulasi bawaan</span><button class="copy-btn" type="button" data-copy-target="code-09-local">Salin</button></div>
+  <Snippet id="code-09-local" lang="bash" code={`npx hardhat build --build-profile production
+  npx hardhat test
+  npx hardhat ignition deploy ignition/modules/MiniVault.ts`} />
+</div>
+
+Ketika test lulus, periksa chain ID RPC, saldo dan akun yang akan menjadi owner. Perintah berikut mengirim transaksi testnet setelah kamu menyetujui konfirmasi. Lewati jika sudah memakai Foundry atau Remix.
+
+<div class="code-block">
+  <div class="code-head"><span>Kirim dan verifikasi di Sepolia</span><button class="copy-btn" type="button" data-copy-target="code-09-send">Salin</button></div>
+  <Snippet id="code-09-send" lang="bash" code={`npx hardhat ignition deploy ignition/modules/MiniVault.ts --network sepolia --verify`} />
+</div>
+
+Buka `ignition/deployments/chain-11155111/deployed_addresses.json`. Cocokkan `MiniVaultModule#MiniVault` dengan receipt dan baca `owner()`. Simpan jurnal deployment. Jika hanya verifikasi yang gagal, gunakan `npx hardhat ignition verify chain-11155111`. Jangan hapus jurnal untuk memaksa deploy ulang.
 
 ### Kapan memilih apa
 

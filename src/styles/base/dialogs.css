@@ -1,0 +1,10 @@
+dialog:is(#study,#library) {
+  width:min(520px,94vw); max-height:88dvh; margin:auto; padding:clamp(16px,4vw,28px);
+  border:1px solid var(--line); border-radius:16px; color:var(--ink); background:var(--surface);
+  overscroll-behavior:contain; overflow-wrap:anywhere;
+}
+dialog:is(#study,#library)::backdrop { background:rgba(8,19,46,.52); }
+dialog:is(#study,#library) form { display:flex; justify-content:space-between; gap:10px; align-items:start; margin-bottom:16px; }
+dialog:is(#study,#library) h2 { font:740 1.4rem/1.25 var(--font-body); margin:6px 0; }
+dialog:is(#study,#library) .icon-btn { flex:none; width:44px; height:44px; padding:0; line-height:1; font-size:26px; }
+body:has(dialog[open]) { overflow:hidden; }

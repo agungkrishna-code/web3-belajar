@@ -7,7 +7,7 @@ labs: 1
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 14<span class="chapter-type">PRAKTIK</span></p>
-  <h2>Explorer adalah alat baca, bukan dasbor ajaib.</h2>
+  <h2>Telusuri transaksi MiniVault di explorer.</h2>
   <p class="chapter-lead">Sepolia Etherscan menampilkan transaksi, alamat, kontrak, event, dan internal call. Ia adalah tempat pertama yang harus kamu buka saat ada yang tidak cocok antara frontend dan chain. Tapi explorer juga menampilkan data yang bisa membingungkan, dan label yang belum tentu benar.</p>
   <ul class="goals">
     <li>Membaca halaman transaksi deploy dari atas ke bawah.</li>
@@ -83,7 +83,9 @@ Tab Read Contract memanggil fungsi `view` atau `pure` lewat `eth_call`. Tidak ad
 
 Event berisi `address`, `topics`, dan `data`. Parameter `indexed` masuk ke topics dan bisa difilter. Parameter non-indexed ada di data. Explorer memakai ABI terverifikasi untuk menampilkan nama event dan argumen. Kalau kontrak belum terverifikasi, kamu hanya melihat topik heksadesimal.
 
-Event bukan state. Ia catatan yang dipancarkan saat eksekusi. Membaca event berguna untuk riwayat dan indexer, tetapi jangan memakai event sebagai satu-satunya sumber kebenaran untuk saldo saat ini. Baca state kontrak untuk nilai terkini.
+Cari hash deposit di `https://sepolia.etherscan.io/tx/<hash>`. Pada Logs, cocokkan alamat penerbit dengan `VAULT`. Untuk `Deposited(address indexed akun, uint256 jumlah)`, `topics[0]` memuat hash signature `Deposited(address,uint256)`, `topics[1]` memuat alamat `akun` dan `data` berisi `jumlah` dalam wei. Setoran 0,001 ETH menghasilkan `1000000000000000` wei. Bandingkan dengan `balanceOf(akun)` setelah transaksi.
+
+Penarikan sukses menghasilkan `Withdrawn(akun, jumlah)`. Jika pengguna mengirim ETH langsung ke `receive()`, tidak ada event `Deposited`. Saldo ETH di halaman Address bisa melebihi `totalDeposits()`. Gunakan fungsi baca untuk memeriksa saldo terkini.
 
 ### Internal transaction
 

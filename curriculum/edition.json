@@ -1,0 +1,17 @@
+{
+  "edition": "2026.2",
+  "referenceDate": "2026-12-23",
+  "targetEvm": "prague",
+  "external": {
+    "hardhat": "3.25.0"
+  },
+  "series": {
+    "fundamentals": ["next", "react", "typescript"],
+    "docs": [],
+    "solidity": ["solc", "@openzeppelin/contracts"],
+    "tools": ["@foundry-rs/forge", "solc", "@openzeppelin/contracts"],
+    "nextjs": ["next", "react", "typescript", "wagmi", "viem", "@tanstack/react-query"],
+    "deploy": ["@foundry-rs/forge", "hardhat", "solc", "wagmi", "viem"],
+    "security": ["solc", "@openzeppelin/contracts"]
+  }
+}

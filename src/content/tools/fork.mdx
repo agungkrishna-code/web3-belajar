@@ -8,12 +8,12 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 18<span class="chapter-type">JARINGAN</span></p>
-  <h2>Fork test menguji kontrakmu di dunia yang sudah berisi orang lain.</h2>
+  <h2>Uji integrasi pada satu blok Ethereum</h2>
   <p class="chapter-lead">Di jaringan lokal kosong, semua kontrak kamu mulai dari nol. Di fork, kamu mewarisi state jaringan nyata: token, pool, oracle, dan akun besar. Ini cara menguji integrasi tanpa menyalin seluruh dunia.</p>
   <ul class="goals">
     <li>Menjalankan test terhadap state jaringan nyata.</li>
     <li>Memilih blok tetap agar hasil bisa direproduksi.</li>
-    <li>Memakai impersonate dan deal untuk akun besar.</li>
+    <li>Membuat akun uji sendiri dan memberinya ETH lokal.</li>
     <li>Mengenali batas RPC, arsip, dan state yang berubah.</li>
   </ul>
 </header>
@@ -24,56 +24,50 @@ import Snippet from "../../components/Snippet.astro"
   <li>Kontrakmu berinteraksi dengan Uniswap, Aave, Chainlink, atau token yang sudah ada.</li>
   <li>Kamu ingin mereproduksi bug yang terjadi pada blok tertentu.</li>
   <li>Kamu menguji migrasi atau upgrade terhadap state produksi.</li>
-  <li>Kamu ingin memakai saldo akun besar tanpa benar-benar memilikinya.</li>
+  <li>Kamu ingin memeriksa perubahan saldo akun uji setelah menyetor ETH ke WETH di fork lokal.</li>
 </ul>
 
 <div class="code-block">
   <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-18-fork">Salin</button></div>
-  <Snippet id="code-18-fork" lang="bash" code={`# fork pada blok terbaru
-  forge test --fork-url "$MAINNET_RPC_URL"
-
-  # pin blok agar hasil tidak berubah
-  forge test --fork-url "$MAINNET_RPC_URL" \\
-    --fork-block-number 21000000
-
-  # hanya test tertentu
-  forge test --match-test testFork --fork-url "$MAINNET_RPC_URL"`} />
+  <Snippet id="code-18-fork" lang="bash" code={`# alternatif CLI untuk menjalankan CounterTest pada fork
+  forge test --match-contract CounterTest --fork-url "$MAINNET_RPC_URL" \\
+    --fork-block-number 23000000`} />
 </div>
 
-Selalu pin blok untuk test yang masuk CI. Tanpa pin, state berubah setiap hari dan test bisa gagal atau lulus karena alasan yang tidak kamu ubah. Catat nomor blok di komentar test atau konfigurasi.
+Siapkan `MAINNET_RPC_URL` di environment sebelum memakai fork. Contoh memilih blok Ethereum 23.000.000 yang sudah mendukung Prague. Tanpa nomor blok, kondisi awal berubah setiap kali jaringan maju. Untuk contoh WETH berikut, buat fork di Solidity saja, tanpa menambahkan flag CLI lagi.
 
 ### Konfigurasi fork
 
 <div class="code-block">
   <div class="code-head"><span>foundry.toml</span><button class="copy-btn" type="button" data-copy-target="code-18-config">Salin</button></div>
-  <Snippet id="code-18-config" lang="toml" code={`[profile.default]
-  eth_rpc_url = "\${MAINNET_RPC_URL}"
-  fork_block_number = 21000000
-
-  [rpc_endpoints]
-  mainnet = "\${MAINNET_RPC_URL}"
-  sepolia = "\${SEPOLIA_RPC_URL}"`} />
+  <Snippet id="code-18-config" lang="toml" code={`[profile.fork]
+  test = "fork-test"`} />
 </div>
 
-Jangan meng-commit URL RPC yang mengandung API key. Gunakan environment. Kalau RPC tidak mendukung akses arsip, fork pada blok lama akan gagal. Pilih provider yang mendukung archive atau gunakan blok yang masih tersedia di cache.
+Tambahkan profil itu di akhir `foundry.toml`. Buat folder `fork-test` sejajar dengan `test`. Profil default dan CI tetap memakai `test/`, sehingga latihan biasa bisa berjalan tanpa RPC. Penyedia RPC perlu menyediakan state historis pada blok pilihanmu.
 
 ### Membuat fork di dalam test
 
 <div class="code-block">
-  <div class="code-head"><span>test/Fork.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-18-vm">Salin</button></div>
-  <Snippet id="code-18-vm" lang="solidity" code={`import {Test} from "forge-std/Test.sol";
+  <div class="code-head"><span>fork-test/Fork.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-18-vm">Salin</button></div>
+  <Snippet id="code-18-vm" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.39;
+
+  import {Test} from "forge-std/Test.sol";
   import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+
+  interface IWETH is IERC20 {
+      function deposit() external payable;
+  }
 
   contract ForkTest is Test {
       address internal constant WETH =
           0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2;
 
       function setUp() public {
-          uint256 forkId = vm.createFork(
-              vm.envString("MAINNET_RPC_URL"),
-              21000000
-          );
-          vm.selectFork(forkId);
+          vm.createSelectFork(vm.envString("MAINNET_RPC_URL"), 23_000_000);
+          assertEq(block.chainid, 1);
+          assertGt(WETH.code.length, 0);
       }
 
       function testFork_BacaStateNyata() public view {
@@ -81,21 +75,18 @@ Jangan meng-commit URL RPC yang mengandung API key. Gunakan environment. Kalau R
           assertGt(total, 0);
       }
 
-      function testFork_ImpersonateHolder() public {
+      function testFork_DepositWETH() public {
           address holder = makeAddr("holder");
-
-          // beri saldo WETH di fork, bukan di mainnet
-          deal(WETH, holder, 1 ether);
-
+          uint256 awal = IWETH(WETH).balanceOf(holder);
+          vm.deal(holder, 1 ether);
           vm.prank(holder);
-          IERC20(WETH).transfer(address(this), 1 ether);
-
-          assertEq(IERC20(WETH).balanceOf(address(this)), 1 ether);
+          IWETH(WETH).deposit{value: 1 ether}();
+          assertEq(IWETH(WETH).balanceOf(holder), awal + 1 ether);
       }
   }`} />
 </div>
 
-Untuk akun yang tidak punya private key, `vm.prank` cukup jika kamu hanya butuh msg.sender. Untuk memberi saldo ETH, gunakan `vm.deal`. Untuk memberi saldo token, forge-std menyediakan helper `deal(address(token), recipient, amount)`. Ini mengubah state fork, bukan state jaringan asal.
+Jalankan `FOUNDRY_PROFILE=fork forge test --match-contract ForkTest -vvv`. `vm.deal` menyediakan ETH untuk akun buatan. `vm.prank` menetapkan pemanggil deposit. Fungsi WETH di fork memperbarui saldo token. Tidak ada transaksi yang dikirim ke mainnet.
 
 ### Batas dan jebakan
 
@@ -109,7 +100,7 @@ Untuk akun yang tidak punya private key, `vm.prank` cukup jika kamu hanya butuh 
 
 <aside class="note">
   <span class="note-label">Inti bab</span>
-  <p>Fork test memakai state nyata pada blok tertentu. Pin blok, jaga RPC tetap rahasia, dan gunakan impersonate atau deal untuk akun yang tidak kamu miliki. Fork adalah snapshot, bukan jaminan tentang masa depan.</p>
+  <p>Catat jaringan, blok dan versi kontrak untuk setiap test integrasi. Jika RPC gagal menyediakan state lama, periksa akses arsip sebelum mengubah assertion.</p>
 </aside>
 
 <div class="practice">

@@ -1,0 +1,307 @@
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1240px) {
+  .shell {
+    grid-template-columns: 244px minmax(0, 1fr);
+    gap: 36px;
+  }
+
+  .toc {
+    display: none;
+  }
+
+  .search {
+    width: 210px;
+  }
+}
+
+@media (max-width: 980px) {
+  .header-inner {
+    padding: 12px 20px;
+  }
+
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 24px;
+  }
+
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 70;
+    width: 300px;
+    height: 100vh;
+    padding: 64px 20px 40px;
+    background: var(--paper);
+    border-right: 1px solid var(--line-strong);
+    transform: translateX(-102%);
+    transition: transform 180ms ease;
+  }
+
+  body[data-nav-open="true"] {
+    overflow: hidden;
+  }
+
+  body[data-nav-open="true"] .sidebar {
+    transform: translateX(0);
+  }
+
+  .sidebar-close {
+    display: inline-flex;
+  }
+
+  .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 65;
+    background: rgba(16, 21, 18, 0.55);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms ease;
+  }
+
+  body[data-nav-open="true"] .scrim {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .menu-btn {
+    display: inline-flex;
+  }
+
+  .nav-link {
+    min-height: 44px;
+  }
+
+  .content {
+    padding-top: 30px;
+  }
+
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 30px;
+    padding-bottom: 40px;
+  }
+
+  .hero h1 {
+    max-width: 20ch;
+  }
+}
+
+@media (max-width: 720px) {
+  body {
+    font-size: 16px;
+  }
+
+  html {
+    scroll-padding-top: 128px;
+  }
+
+  .header-inner {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 16px;
+  }
+
+  .brand-text span {
+    display: none;
+  }
+
+  .header-tools {
+    gap: 6px;
+  }
+
+  .search {
+    order: 3;
+    width: 100%;
+  }
+
+  .search input {
+    min-height: 44px;
+  }
+
+  .icon-btn {
+    padding: 8px 10px;
+  }
+
+  .icon-btn .btn-label {
+    display: none;
+  }
+
+  .btn-small {
+    min-height: 44px;
+  }
+
+  .shell {
+    padding: 0 18px;
+  }
+
+  .content {
+    padding: 24px 0 72px;
+  }
+
+  .hero h1 {
+    font-size: clamp(2.2rem, 10vw, 3.1rem);
+  }
+
+  .hero-lead {
+    font-size: 16.5px;
+  }
+
+  .chapter {
+    padding-top: 40px;
+  }
+
+  .chapter-lead {
+    font-size: 17px;
+  }
+
+  .curriculum {
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 0;
+  }
+
+  .usage-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .usage-list li + li {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .outcomes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .field-row,
+  .field-row-3,
+  .cheat-grid,
+  .chapter-links {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .chapter-links .next {
+    text-align: left;
+  }
+
+  .glossary div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .table-wrap {
+    margin-right: -18px;
+    margin-left: -18px;
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .diagram {
+    margin-right: -18px;
+    margin-left: -18px;
+    border-right: 0;
+    border-left: 0;
+    border-radius: 0;
+  }
+
+  .lab {
+    margin-right: -18px;
+    margin-left: -18px;
+    border-right: 0;
+    border-left: 0;
+    border-radius: 0;
+  }
+
+  .lab-body,
+  .lab-head {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+
+  .site-footer {
+    padding-bottom: 24px;
+  }
+}
+
+@media (max-width: 420px) {
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+  }
+
+  .brand-text strong {
+    font-size: 19px;
+  }
+
+  .hero-actions .btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .site-header,
+  .sidebar,
+  .toc,
+  .scrim,
+  .hero-actions,
+  .lab-actions,
+  .copy-btn,
+  .complete-btn,
+  .chapter-links,
+  .toast,
+  .search {
+    display: none !important;
+  }
+
+  .shell {
+    display: block;
+    max-width: none;
+    padding: 0;
+  }
+
+  .content {
+    padding: 0;
+  }
+
+  body {
+    background: #fff;
+    color: #000;
+    font-size: 11pt;
+  }
+
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+
+  .lab,
+  .note,
+  .warn,
+  .practice,
+  table,
+  .diagram {
+    break-inside: avoid;
+  }
+
+  a {
+    color: #000;
+  }
+}

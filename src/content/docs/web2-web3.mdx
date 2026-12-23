@@ -8,12 +8,12 @@ labs: 1
 <header class="chapter-head">
   <p class="chapter-mark">Bab 11</p>
   <h2>Web2 dan Web3.</h2>
-  <p class="chapter-lead">Web3 bukan pengganti semua Web2. Ini cara lain untuk bagian yang membutuhkan kepercayaan bersama, bukan cara memindahkan seluruh aplikasi ke blockchain.</p>
+  <p class="chapter-lead">Sebuah aplikasi tiket bisa mencatat pemilik tiket di blockchain dan menyimpan alamat surel di database. Pengelola acara perlu memeriksa kepemilikan tiket tanpa mengumumkan data pribadi pengunjung.</p>
   <ul class="goals">
-    <li>Membandingkan komponen Web2 dan Web3 tanpa slogan.</li>
+    <li>Menentukan pihak yang mengendalikan tiap bagian aplikasi.</li>
     <li>Mengenali arsitektur hybrid yang dipakai aplikasi nyata.</li>
     <li>Memilih kapan data layak on-chain dan kapan tetap off-chain.</li>
-    <li>Memahami login wallet dan batasnya.</li>
+    <li>Memeriksa apa yang dijanjikan penerbit stablecoin atau token aset.</li>
   </ul>
 </header>
 
@@ -33,14 +33,14 @@ labs: 1
       <tr><td>Kendali data</td><td>Server mengontrol data</td><td>State dikelola jaringan blockchain</td></tr>
       <tr><td>Antarmuka program</td><td>API</td><td>RPC dan interface smart contract</td></tr>
       <tr><td>Biaya operasi</td><td>Server dan database</td><td>Gas, RPC, indexer, dan infrastruktur lain</td></tr>
-      <tr><td>Kecepatan</td><td>Milidetik, bisa di-cache</td><td>Beberapa detik sampai menit, tergantung finality</td></tr>
-      <tr><td>Hapus data</td><td>Mudah</td><td>Sulit dan mahal, sering tidak mungkin</td></tr>
+      <tr><td>Konfirmasi</td><td>Server bisa merespons setelah menyimpan perubahan</td><td>Periksa hasil eksekusi dan finalitas jaringan</td></tr>
+      <tr><td>Hapus data</td><td>Pengelola mengatur penghapusan dan cadangan</td><td>Riwayat publik bisa tetap tersalin setelah state berubah</td></tr>
       <tr><td>Kepercayaan</td><td>Percaya operator</td><td>Verifikasi aturan dan bukti, tetapi tetap ada titik kepercayaan lain</td></tr>
     </tbody>
   </table>
 </div>
 
-### Aplikasi hybrid adalah norma
+### Aplikasi yang memakai keduanya
 
 Aplikasi Web3 modern biasanya tetap memakai server dan database biasa. Frontend bisa berupa React atau Next.js. Gambar disimpan di CDN atau IPFS. Pencarian dan feed memakai database. Indexer membaca event dari blockchain dan menyusun data agar cepat dicari. Wallet menandatangani transaksi. RPC meneruskan transaksi ke node.
 
@@ -50,6 +50,28 @@ Contoh marketplace NFT: kepemilikan NFT ada on-chain, tetapi gambar, metadata, d
   <svg viewBox="0 0 720 250" role="img" aria-labelledby="hybrid-title hybrid-desc"> <title id="hybrid-title">Arsitektur aplikasi Web3 hybrid</title> <desc id="hybrid-desc">Browser terhubung ke wallet, API dan database, serta RPC. RPC terhubung ke blockchain. Indexer membaca blockchain dan menulis ke database.</desc> <rect class="svg-box" x="18" y="88" width="150" height="70" rx="2"></rect> <text class="svg-label" x="93" y="118" text-anchor="middle">Browser</text> <text class="svg-small" x="93" y="138" text-anchor="middle">UI dan state lokal</text> <rect class="svg-box-accent svg-box" x="216" y="20" width="150" height="62" rx="2"></rect> <text class="svg-label" x="291" y="48" text-anchor="middle">Wallet</text> <text class="svg-small" x="291" y="66" text-anchor="middle">kunci dan signature</text> <rect class="svg-box" x="216" y="104" width="150" height="62" rx="2"></rect> <text class="svg-label" x="291" y="132" text-anchor="middle">API dan database</text> <text class="svg-small" x="291" y="150" text-anchor="middle">konten, pencarian, sesi</text> <rect class="svg-box" x="216" y="188" width="150" height="52" rx="2"></rect> <text class="svg-label" x="291" y="212" text-anchor="middle">RPC</text> <text class="svg-small" x="291" y="229" text-anchor="middle">baca dan kirim</text> <rect class="svg-box" x="444" y="88" width="150" height="76" rx="2"></rect> <text class="svg-label" x="519" y="118" text-anchor="middle">Blockchain</text> <text class="svg-small" x="519" y="138" text-anchor="middle">kontrak dan state</text> <rect class="svg-box" x="444" y="190" width="150" height="50" rx="2"></rect> <text class="svg-label" x="519" y="212" text-anchor="middle">Indexer</text> <text class="svg-small" x="519" y="229" text-anchor="middle">event ke database</text> <line class="svg-line" x1="168" y1="112" x2="210" y2="57"></line> <line class="svg-line" x1="168" y1="123" x2="210" y2="123"></line> <line class="svg-line" x1="168" y1="136" x2="210" y2="207"></line> <line class="svg-arrow" x1="366" y1="207" x2="438" y2="207"></line> <path class="svg-arrow-head" d="M438 207l-7 -4v8z"></path> <line class="svg-arrow" x1="438" y1="126" x2="372" y2="126"></line> <path class="svg-arrow-head" d="M372 126l7 -4v8z"></path> <line class="svg-line" x1="594" y1="214" x2="640" y2="214" stroke-dasharray="3 3"></line> <text class="svg-small" x="646" y="218" text-anchor="end" opacity="0">.</text> </svg>
   <p class="diagram-caption">Browser berbicara dengan wallet untuk tanda tangan, dengan API dan database untuk data cepat, dan dengan RPC untuk blockchain. Indexer menjembatani event on-chain ke database yang mudah dicari.</p>
 </div>
+
+### Stablecoin dan nilai yang dijanjikan
+
+**Stablecoin** adalah token yang dirancang untuk mengikuti nilai acuan, misalnya satu dolar AS. Harga pasar bisa menyimpang dari acuan ini (depeg). Sebagian penerbit menyimpan cadangan uang atau surat berharga. Sistem lain memakai jaminan aset kripto yang bisa dilikuidasi ketika nilainya turun.
+
+Contoh: sebuah layanan menerima USDC yang diterbitkan langsung oleh Circle di jaringan tertentu. Token yang berasal dari jembatan pihak ketiga bisa memakai simbol serupa dan kontrak berbeda. Cocokkan jaringan serta alamat kontrak dengan daftar penerbit dan layanan penerima. Jangan memilih aset hanya dari logo di wallet.
+
+Untuk menilai risiko, cari jawaban atas pertanyaan berikut:
+
+<ul>
+  <li>Siapa penerbitnya, apa isi cadangannya, dan kapan pihak independen terakhir memeriksanya?</li>
+  <li>Siapa yang bisa menebus token langsung ke penerbit? Periksa syarat akun, wilayah, biaya, dan waktu pemrosesan.</li>
+  <li>Apakah pengelola berwenang membatasi transfer atau membekukan alamat? Apa pilihan pemegang jika harga pasar turun?</li>
+</ul>
+
+### Tokenisasi aset di luar blockchain
+
+**Tokenisasi** mencatat aset atau hak tertentu sebagai token. Untuk aset dunia nyata (real-world assets, RWA), hubungan antara token dan barang bergantung pada dokumen dan pihak di luar blockchain.
+
+Contoh latihan: suatu penerbit menjanjikan satu gram emas untuk setiap token. Kontrak mencatat 500 token beredar. Angka itu memberi tahu kamu bahwa janji penerbit mencakup 500 gram. Untuk memeriksa apakah emasnya benar ada, cari laporan dari pihak penyimpan, tanggal pemeriksaan, dan cara mencocokkan jumlah emas dengan jumlah token pada tanggal yang sama.
+
+Baca juga perjanjian: apakah pemegang memiliki bagian emas atau hanya hak menagih penerbit? Siapa yang bisa menebus, berapa minimum penebusan, dan apa yang terjadi jika penerbit berhenti beroperasi? Catatan transfer token saja tidak menjawab pertanyaan hukum tersebut.
 
 ### Kapan blockchain masuk akal
 
@@ -85,13 +107,11 @@ Contoh marketplace NFT: kepemilikan NFT ada on-chain, tetapi gambar, metadata, d
 
 ### Login dengan wallet
 
-Login Web3 biasanya memakai tanda tangan, bukan password. Server mengirim pesan yang berisi domain, alamat, nonce, dan waktu kedaluwarsa. Wallet menandatangani pesan. Server memverifikasi signature dan memastikan nonce belum dipakai. Standar yang sering dipakai adalah Sign-In with Ethereum (EIP-4361).
-
-Connect wallet saja bukan login. Connect hanya membagikan alamat. Login baru terjadi setelah server memverifikasi tanda tangan atas pesan yang dibuat server. Setelah itu, aplikasi tetap membutuhkan sesi, cookie, atau token seperti Web2. Wallet menggantikan password, bukan seluruh sistem autentikasi.
+Untuk tiket tadi, server bisa meminta bukti kendali alamat lewat [Sign-In with Ethereum](#wallet). Setelah memeriksa isi pesan, nonce, dan tanda tangan, server membuka sesi. Ketika pengguna hendak masuk ke acara, aplikasi memeriksa lagi siapa pemilik tiket saat itu. Tiket bisa berpindah tangan sejak pengguna login.
 
 <aside class="warn">
   <span class="note-label">Privasi</span>
-  <p>Alamat wallet bersifat pseudonim, bukan anonim. Semua transaksi bisa dilacak. Jangan mengira data on-chain otomatis aman atau rahasia. Data pribadi sebaiknya tetap off-chain, dan on-chain cukup simpan hash atau referensi bila perlu.</p>
+  <p>Mengaitkan alamat wallet dengan email dapat menghubungkan identitas seseorang ke seluruh riwayat publiknya. Batasi data yang dikumpulkan. Hash dari data pribadi yang mudah ditebak juga bisa mengungkap informasi.</p>
 </aside>
 
 <div class="practice">

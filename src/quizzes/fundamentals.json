@@ -11,15 +11,15 @@
     "explain": "IEEE 754 menyimpan pecahan dalam basis 2. 0.1 dan 0.2 tidak punya representasi biner yang berakhir, sehingga hasil penjumlahannya 0.30000000000000004."
   },
   {
-    "q": "Kapan BigInt sebaiknya dipakai?",
+    "q": "AI menyarankan Number(supplyWei) / 1e18 untuk semua aset. Bagaimana kamu memeriksanya?",
     "options": [
-      "Untuk semua perhitungan, termasuk harga tampilan",
-      "Untuk nilai integer besar seperti wei, saldo token, dan uint256",
-      "Hanya untuk angka negatif",
-      "Hanya di TypeScript, bukan JavaScript"
+      "Cukup lihat apakah editor menandai kesalahan sintaks",
+      "Uji dengan 1 ETH dan bulatkan hasilnya",
+      "Anggap semua token memakai 18 desimal jika API tidak menyebut satuan",
+      "Bandingkan hasil untuk 1 ETH ditambah 1 wei dan token 6 desimal dengan perhitungan BigInt"
     ],
-    "answer": 1,
-    "explain": "BigInt menyimpan integer dengan presisi arbitrer. Ia tepat untuk wei dan uint256, tetapi tidak untuk pecahan desimal. Nilai uang tetap ditampilkan sebagai string yang diformat."
+    "answer": 3,
+    "explain": "Number bisa menghilangkan satu wei dari 1000000000000000001. Pembagi 10^18 juga salah untuk token dengan 6 desimal. Periksa satuan dan uji kasus batas sebelum menerima saran."
   },
   {
     "q": "Apa hasil typeof null?",
@@ -63,21 +63,21 @@
       "Mengulang request otomatis"
     ],
     "answer": 1,
-    "explain": "fetch hanya reject saat kegagalan jaringan atau pembatalan. Status 4xx dan 5xx tetap berupa response. Periksa res.ok atau res.status sebelum memanggil res.json()."
+    "explain": "Status 404 tetap menghasilkan Response. Periksa res.ok dan res.status. Untuk 204, res.ok bernilai true, tetapi tidak ada isi untuk dibaca sebagai JSON."
   },
   {
-    "q": "Bagaimana cara menjalankan tiga request secara paralel?",
+    "q": "Dalam fungsi async, bagaimana memulai tiga permintaan independen dan menunggu ketiga hasilnya jika semua wajib berhasil?",
     "options": [
       "Tiga await berurutan di dalam loop",
-      "Promise.all([a(), b(), c()])",
+      "await Promise.all([a(), b(), c()])",
       "setTimeout untuk setiap request",
       "Memanggil fetch tanpa await"
     ],
     "answer": 1,
-    "explain": "Promise.all memulai semua promise lalu menunggu semuanya. Tiga await berurutan menjalankan request satu per satu sehingga total waktunya dijumlahkan."
+    "explain": "Pemanggilan a(), b(), dan c() memulai pekerjaan. Promise.all menunggu ketiga hasil sesuai urutan masukan atau menolak saat satu gagal. Permintaan lain tidak otomatis dibatalkan."
   },
   {
-    "q": "Urutan eksekusi yang benar untuk console.log sync, Promise.then, dan setTimeout 0 adalah?",
+    "q": "Dalam satu tugas browser, kode menjadwalkan setTimeout 0, memanggil Promise.resolve().then(...), lalu mencetak log sinkron. Apa urutan lognya?",
     "options": [
       "sync, setTimeout, Promise.then",
       "sync, Promise.then, setTimeout",
@@ -96,18 +96,18 @@
       "Menghapus metode objek"
     ],
     "answer": 1,
-    "explain": "const mengikat nama ke satu nilai. Isi objek tetap bisa dimutasi. Untuk membekukan properti, gunakan Object.freeze atau Readonly di TypeScript."
+    "explain": "const mengikat nama ke satu nilai. Properti objek tetap bisa berubah. Readonly di TypeScript memeriksa penulisan saat kompilasi. Object.freeze membatasi perubahan properti tingkat pertama saat program berjalan."
   },
   {
-    "q": "Apa yang dikembalikan Array.prototype.map?",
+    "q": "Bagaimana mengurutkan array angka tanpa mengubah urutan array asal?",
     "options": [
-      "Array baru tanpa mengubah array asal",
-      "Array asal yang sudah diubah",
-      "Nilai tunggal hasil agregasi",
-      "Promise berisi array"
+      "items.toSorted((a, b) => a - b)",
+      "items.sort((a, b) => a - b)",
+      "items.filter(item => item > 0)",
+      "items.map(item => item)"
     ],
     "answer": 0,
-    "explain": "map membuat array baru dengan panjang sama. filter menyaring, reduce menggabungkan menjadi satu nilai, dan sort memutasi array asal."
+    "explain": "toSorted membuat salinan terurut. sort mengubah array asal. Pembanding a - b cocok untuk Number. Untuk BigInt, gunakan perbandingan yang mengembalikan Number negatif, nol, atau positif."
   },
   {
     "q": "Apa perbedaan utama unknown dan any di TypeScript?",
@@ -143,18 +143,18 @@
     "explain": "Omit<T, K> membentuk tipe baru tanpa kunci K. Pick justru memilih kunci yang disebut. Partial membuat semua properti opsional."
   },
   {
-    "q": "Pernyataan mana yang benar tentang interface dan type?",
+    "q": "Di proyek Denominasi, respons API berisi decimals: -1 dan supplyWei: \"1.5\". Apa yang seharusnya dilakukan klien?",
     "options": [
-      "interface hanya bisa untuk objek, type bisa untuk union dan tipe lain",
-      "type tidak bisa mendeskripsikan objek",
-      "interface tidak bisa di-extends",
-      "Keduanya tidak bisa dipakai bersama"
+      "Gunakan as Token agar TypeScript memperbaiki nilainya",
+      "Pakai angka 18 setiap kali decimals negatif",
+      "Tolak baris saat validasi dan tampilkan status gagal",
+      "Bulatkan jumlah dan abaikan tanda minus"
     ],
-    "answer": 0,
-    "explain": "interface sangat cocok untuk bentuk objek dan bisa declaration merging. type alias lebih fleksibel untuk union, tuple, dan tipe turunan. Keduanya bisa dipakai bersama."
+    "answer": 2,
+    "explain": "Tipe number dan string saja belum cukup. Proyek mensyaratkan decimals bulat dari 0 sampai 18 dan supplyWei berupa teks digit dalam rentang uint256. Anotasi tipe tidak mengubah respons."
   },
   {
-    "q": "Komponen Next.js App Router memakai useState. Apa yang dibutuhkan?",
+    "q": "Page adalah Server Component yang langsung mengimpor TokenBoard. Bagaimana menandai batas klien agar TokenBoard dapat memakai useState dan onClick?",
     "options": [
       "Direktif \"use client\" di bagian atas file",
       "Menambahkan \"use server\"",
@@ -162,7 +162,7 @@
       "Menaruh file di folder public"
     ],
     "answer": 0,
-    "explain": "Hook React membutuhkan client component. Tambahkan \"use client\" di file yang memakai useState, useEffect, atau event handler browser."
+    "explain": "Taruh \"use client\" sebelum impor di token-board.tsx. Komponen yang diimpor dari batas klien itu tidak perlu mengulang direktif di setiap file."
   },
   {
     "q": "Environment variable mana yang aman untuk API key rahasia di Next.js?",
@@ -173,21 +173,21 @@
       "NEXT_API_SECRET_PUBLIC"
     ],
     "answer": 1,
-    "explain": "Hanya variable berprefix NEXT_PUBLIC_ yang dikirim ke browser. Secret harus tetap di server dan dipakai lewat route handler atau server component. Prefix NEXT_PUBLIC_ berarti nilai itu publik."
+    "explain": "Simpan kunci di server. NEXT_PUBLIC_ menandai nilai untuk penggunaan di browser. Nama variabel saja tidak melindungi kunci jika kamu ikut mengirimnya dalam respons API atau props."
   },
   {
-    "q": "Apa fungsi git add?",
+    "q": "Kamu menjalankan git add README.md, mengedit lagi, lalu menjalankan git commit tanpa opsi lain. Versi mana yang tercatat?",
     "options": [
-      "Menyimpan snapshot permanen ke riwayat",
-      "Memindahkan perubahan ke staging area untuk commit berikutnya",
-      "Mengunggah commit ke GitHub",
-      "Membuat branch baru"
+      "Versi sebelum perubahan pertama",
+      "Versi terbaru saat menjalankan git commit",
+      "Versi terakhir di GitHub",
+      "Versi saat menjalankan git add"
     ],
-    "answer": 1,
-    "explain": "git add memasukkan perubahan ke index atau staging area. git commit baru membuat snapshot permanen dari isi staging. git push mengunggah commit ke remote."
+    "answer": 3,
+    "explain": "git add menyalin isi file saat itu ke index. Edit setelahnya tetap di folder kerja. Bandingkan git diff dan git diff --staged sebelum commit."
   },
   {
-    "q": "Kamu ingin membuang perubahan yang belum di-stage pada satu file. Perintah paling langsung adalah?",
+    "q": "Kamu ingin membuang perubahan yang belum di-stage pada satu file terlacak. Perintah paling langsung adalah?",
     "options": [
       "git commit --amend",
       "git restore nama-file",
@@ -195,28 +195,28 @@
       "git branch -D"
     ],
     "answer": 1,
-    "explain": "git restore mengembalikan file di working tree ke versi HEAD. Ini membuang perubahan yang belum di-stage. Git tidak bisa memulihkannya setelah itu."
+    "explain": "git restore nama-file menimpa file kerja dengan versi di index. Periksa git diff lebih dulu. Untuk mengeluarkan perubahan dari staging sambil mempertahankan isi file kerja, gunakan git restore --staged nama-file."
   },
   {
-    "q": "1 ETH sama dengan berapa wei?",
+    "q": "Proyek punya package-lock.json yang sesuai dengan package.json. Perintah apa yang memasang ulang paket sesuai lockfile di CI?",
     "options": [
-      "10 pangkat 9 wei",
-      "10 pangkat 18 wei",
-      "10 pangkat 6 wei",
-      "100 wei"
-    ],
-    "answer": 1,
-    "explain": "1 ETH = 10^18 wei. Di kode: 1n * 10n ** 18n. Untuk token dengan 6 desimal, satu unit = 10^6 unit terkecil."
-  },
-  {
-    "q": "Nilai Number.MAX_SAFE_INTEGER adalah?",
-    "options": [
-      "9007199254740991",
-      "18446744073709551615",
-      "1e18",
-      "2147483647"
+      "npm ci",
+      "npm run lint",
+      "npm ls --depth=0",
+      "npm run typecheck"
     ],
     "answer": 0,
-    "explain": "Number.MAX_SAFE_INTEGER = 2^53 - 1 = 9007199254740991. Di atas itu, penambahan 1 bisa menghasilkan angka yang sama karena presisi floating point. BigInt tetap exact."
+    "explain": "npm ci memasang ulang dependensi dari lockfile dan berhenti bila daftar dependensi tidak cocok. Simpan package.json dan package-lock.json bersama di Git."
+  },
+  {
+    "q": "Dengan mode strict, hasil tokens.find(...) dapat berupa undefined. Apa yang perlu dilakukan sebelum membaca symbol?",
+    "options": [
+      "Tambahkan as any agar akses selalu berhasil",
+      "Matikan strictNullChecks untuk file ini",
+      "Periksa apakah token ditemukan atau pakai found?.symbol ?? \"Tidak ditemukan\"",
+      "Panggil find sekali lagi dengan kondisi yang sama"
+    ],
+    "answer": 2,
+    "explain": "find mengembalikan undefined jika tidak ada yang cocok. Pengecekan memberi kesempatan untuk menampilkan keterangan bahwa token tidak ditemukan."
   }
 ]

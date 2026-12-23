@@ -9,8 +9,8 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 03<span class="chapter-type">FONDASI</span></p>
-  <h2>Wallet hanya ada di browser. Jangan pura-pura ia ada di server.</h2>
-  <p class="chapter-lead">Di App Router, komponen adalah server component kecuali kamu menandainya client. Hook Wagmi membutuhkan browser, event listener, dan context React. Menaruhnya di server component menghasilkan error yang terlihat rumit, padahal penyebabnya satu baris.</p>
+  <h2>Letakkan tombol wallet di sisi klien.</h2>
+  <p class="chapter-lead">Di App Router, halaman dan layout dimulai sebagai Server Component. Tulis `"use client"` di awal modul yang membuka batas klien. Komponen yang diimpor dari modul itu ikut masuk ke kode klien. Di sana kamu bisa memakai hook Wagmi dan menangani klik.</p>
   <ul class="goals">
     <li>Menentukan kapan sebuah file perlu `"use client"`.</li>
     <li>Menempatkan provider Wagmi dan TanStack Query dengan benar.</li>
@@ -33,9 +33,9 @@ Pertama, server component: layout, halaman marketing, dan komponen yang hanya me
       <tr><td>`app/layout.tsx`</td><td>Server</td><td>Menyusun html, body, metadata, dan provider.</td></tr>
       <tr><td>`app/providers.tsx`</td><td>Client</td><td>Memakai WagmiProvider dan QueryClientProvider.</td></tr>
       <tr><td>`app/page.tsx`</td><td>Server atau client</td><td>Server jika hanya menampilkan teks; client jika memakai hook.</td></tr>
-      <tr><td>`components/connect-button.tsx`</td><td>Client</td><td>Memakai useAccount, useConnect, dan event klik.</td></tr>
+      <tr><td>`components/connect-button.tsx`</td><td>Client</td><td>Memakai useConnection, useConnectors, useConnect, dan event klik.</td></tr>
       <tr><td>`lib/wagmi.ts`</td><td>Modul biasa</td><td>createConfig dan ABI; tidak memakai hook React.</td></tr>
-      <tr><td>`app/api/verify/route.ts`</td><td>Server</td><td>Memverifikasi signature dan memegang secret server.</td></tr>
+      <tr><td>`app/api/verify/route.ts`</td><td>Server</td><td>Route Handler yang memeriksa tanda tangan tanpa kunci privat.</td></tr>
     </tbody>
   </table>
 </div>
@@ -72,7 +72,6 @@ Mengapa `useState(() => new QueryClient())`? Di server dan saat hot reload, modu
   <div class="code-head"><span>app/layout.tsx</span><button class="copy-btn" type="button" data-copy-target="code-03-layout">Salin</button></div>
   <Snippet id="code-03-layout" lang="tsx" code={`import type { Metadata } from "next";
   import { Providers } from "./providers";
-  import "./globals.css";
 
   export const metadata: Metadata = {
     title: "MiniVault",
@@ -94,7 +93,7 @@ Mengapa `useState(() => new QueryClient())`? Di server dan saat hot reload, modu
 
 ### Hidrasi: saat server dan browser tidak sepakat
 
-Hidrasi adalah proses React mencocokkan HTML dari server dengan pohon komponen di browser. Wallet tidak ada saat server merender. Jika markup awal di server berbeda dengan markup setelah wallet membaca `window.ethereum`, React melaporkan hydration mismatch.
+Next.js juga bisa membuat HTML awal Client Component di server. Saat hidrasi, React menghubungkan HTML itu ke komponen interaktif di browser. Jika render pertama langsung membaca ekstensi atau `localStorage`, hasilnya bisa berbeda dari HTML server.
 
 Wagmi menyediakan opsi `ssr: true` pada config dan penyimpanan cookie untuk state koneksi. Untuk aplikasi kecil, pola yang paling mudah: render tampilan netral di server, lalu tampilkan status wallet setelah komponen client terpasang. Jangan membaca `window` di luar `useEffect` atau event handler.
 
@@ -102,16 +101,11 @@ Wagmi menyediakan opsi `ssr: true` pada config dan penyimpanan cookie untuk stat
   <div class="code-head"><span>Pola aman untuk status koneksi</span><button class="copy-btn" type="button" data-copy-target="code-03-hydrate">Salin</button></div>
   <Snippet id="code-03-hydrate" lang="tsx" code={`"use client";
 
-  import { useEffect, useState } from "react";
-  import { useAccount } from "wagmi";
+  import { useConnection } from "wagmi";
 
   export function WalletStatus() {
-    const { address, isConnected } = useAccount();
-    const [mounted, setMounted] = useState(false);
-
-    useEffect(() => setMounted(true), []);
-
-    if (!mounted) {
+    const { address, isConnected, isConnecting, isReconnecting } = useConnection();
+    if (isConnecting || isReconnecting) {
       return <span className="wallet-chip">memeriksa wallet...</span>;
     }
 
@@ -132,13 +126,13 @@ Wagmi menyediakan opsi `ssr: true` pada config dan penyimpanan cookie untuk stat
   <div class="lab-head">
     <p class="lab-kicker">Lab 02</p>
     <h3>Tentukan file mana yang butuh "use client".</h3>
-    <p>Setiap kartu berisi file dari proyek. Pilih server atau client, lalu periksa. Ingat: file yang mengimpor hook atau API browser harus client; file yang hanya menyusun markup dan metadata tetap server.</p>
+    <p>Pilih client untuk file yang membutuhkan batas klien. Pilih server jika file bisa tetap di sisi server, termasuk modul biasa yang juga bisa diimpor klien.</p>
   </div>
   <div class="lab-body">
     <div class="boundary-card" data-boundary="layout" data-answer="server"> <span><strong>app/layout.tsx</strong><span>Menyusun html, body, metadata, dan mengimpor Providers.</span></span> <span class="seg" role="group" aria-label="Jenis untuk app/layout.tsx"> <button type="button" data-value="server" aria-pressed="false">server</button> <button type="button" data-value="client" aria-pressed="false">client</button> </span> </div>
     <div class="boundary-card" data-boundary="providers" data-answer="client"> <span><strong>app/providers.tsx</strong><span>Memakai WagmiProvider, QueryClientProvider, dan useState.</span></span> <span class="seg" role="group" aria-label="Jenis untuk app/providers.tsx"> <button type="button" data-value="server" aria-pressed="false">server</button> <button type="button" data-value="client" aria-pressed="false">client</button> </span> </div>
-    <div class="boundary-card" data-boundary="button" data-answer="client"> <span><strong>components/connect-button.tsx</strong><span>Memakai useAccount, useConnect, dan onClick.</span></span> <span class="seg" role="group" aria-label="Jenis untuk connect-button.tsx"> <button type="button" data-value="server" aria-pressed="false">server</button> <button type="button" data-value="client" aria-pressed="false">client</button> </span> </div>
-    <div class="boundary-card" data-boundary="api" data-answer="server"> <span><strong>app/api/verify/route.ts</strong><span>Memverifikasi signature dengan secret dan mengembalikan JSON.</span></span> <span class="seg" role="group" aria-label="Jenis untuk route verify"> <button type="button" data-value="server" aria-pressed="false">server</button> <button type="button" data-value="client" aria-pressed="false">client</button> </span> </div>
+    <div class="boundary-card" data-boundary="button" data-answer="client"> <span><strong>components/connect-button.tsx</strong><span>Memakai useConnection, useConnect, dan onClick.</span></span> <span class="seg" role="group" aria-label="Jenis untuk connect-button.tsx"> <button type="button" data-value="server" aria-pressed="false">server</button> <button type="button" data-value="client" aria-pressed="false">client</button> </span> </div>
+    <div class="boundary-card" data-boundary="api" data-answer="server"> <span><strong>app/api/verify/route.ts</strong><span>Memeriksa tanda tangan dan mengembalikan JSON.</span></span> <span class="seg" role="group" aria-label="Jenis untuk route verify"> <button type="button" data-value="server" aria-pressed="false">server</button> <button type="button" data-value="client" aria-pressed="false">client</button> </span> </div>
     <div class="boundary-card" data-boundary="abi" data-answer="server"> <span><strong>contracts/mini-vault.abi.ts</strong><span>Konstanta ABI dan alamat; tidak memakai hook atau window.</span></span> <span class="seg" role="group" aria-label="Jenis untuk ABI"> <button type="button" data-value="server" aria-pressed="false">server</button> <button type="button" data-value="client" aria-pressed="false">client</button> </span> </div>
     <div class="lab-actions"> <button class="btn btn-primary" id="boundary-check" type="button">Periksa</button> <button class="btn btn-quiet" id="boundary-reset" type="button">Ulangi</button> </div>
     <p class="status" id="boundary-status" role="status" aria-live="polite">Belum ada pilihan.</p>

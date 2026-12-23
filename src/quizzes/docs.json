@@ -1,167 +1,167 @@
 [
   {
-    "q": "Apa yang membuat riwayat blok sulit diubah?",
+    "q": "Satu operator mengubah transaksi lama dan menghitung ulang semua hash pada salinannya. Mengapa riwayat jaringan tidak otomatis berubah?",
     "options": [
-      "Setiap blok menyimpan hash blok sebelumnya",
-      "Blok disimpan di satu server pusat",
-      "Semua transaksi dienkripsi dengan password",
-      "Wallet meminta konfirmasi dua kali"
+      "Node lain memeriksa blok dan mengikuti aturan konsensus",
+      "Setiap perubahan hash harus disetujui pembuat wallet",
+      "Hanya block explorer yang dapat menyimpan riwayat",
+      "Menghitung ulang hash otomatis mengembalikan isi semula"
     ],
     "answer": 0,
-    "explain": "Hash blok sebelumnya mengikat blok menjadi rantai. Mengubah satu blok mengubah hash-nya dan mematahkan tautan ke blok berikutnya. Node lain memeriksa riwayat menurut aturan konsensus. Ethereum memakai suara validator, sedangkan Bitcoin memakai proof of work."
+    "explain": "Bab 01 dan 02: tautan hash membantu mendeteksi perubahan. Salinan lokal yang konsisten tetap harus memenuhi aturan validasi dan konsensus jaringan."
   },
   {
-    "q": "Apa fungsi utama public key?",
+    "q": "Alamat EOA dan kontrak kas komunitas sama-sama diawali 0x. Apa yang bisa kamu simpulkan tentang kendalinya?",
     "options": [
-      "Menandatangani transaksi atas nama pemilik",
-      "Memverifikasi signature dan menurunkan address",
-      "Menyimpan saldo ETH di dalamnya",
-      "Menentukan harga gas"
-    ],
-    "answer": 1,
-    "explain": "Public key dipakai untuk memverifikasi signature. Address diturunkan dari public key. Yang menandatangani adalah private key, sedangkan saldo disimpan di state blockchain."
-  },
-  {
-    "q": "Siapa yang boleh mengetahui private key walletmu?",
-    "options": [
-      "Admin wallet resmi",
-      "Tim dukungan MetaMask",
-      "Hanya kamu",
-      "Block explorer"
+      "Setiap alamat memiliki satu seed phrase sendiri",
+      "Kontrak kas selalu dikelola pembuat kontrak",
+      "Format alamat saja tidak menunjukkan siapa yang bisa bertindak",
+      "Alamat kontrak pasti berasal dari public key ketua komunitas"
     ],
     "answer": 2,
-    "explain": "Private key adalah kendali penuh atas akun. Tidak ada admin, dukungan, atau layanan resmi yang perlu mengetahui private key atau seed phrase. Siapa pun yang memintanya sedang mencoba menipu."
+    "explain": "Bab 03: alamat EOA berasal dari public key, sedangkan alamat kontrak mengikuti aturan pembuatan kontrak. Kode akun bisa mensyaratkan persetujuan beberapa pengurus. Jangan pernah membagikan kunci privat."
   },
   {
-    "q": "Saat situs meminta connect wallet, apa yang biasanya diberikan?",
+    "q": "Wallet menampilkan permit ERC-2612 saat kamu hanya ingin login. Apa tindakan yang tepat?",
     "options": [
-      "Private key wallet",
-      "Alamat wallet",
-      "Seed phrase dua belas kata",
-      "Izin menarik semua token"
+      "Setujui karena tidak ada tagihan gas",
+      "Batalkan karena tanda tangan itu bisa menetapkan izin belanja token",
+      "Setujui lalu putuskan koneksi agar izin kedaluwarsa",
+      "Periksa hanya nama situs dan abaikan spender"
     ],
     "answer": 1,
-    "explain": "Connect wallet biasanya hanya membagikan alamat. Situs bisa membaca data publik, tetapi transaksi atau izin token tetap membutuhkan tanda tangan terpisah yang harus kamu setujui."
+    "explain": "Bab 04: periksa domain, kontrak, spender, nilai, dan deadline. Pihak lain bisa mengajukan permit ke kontrak. Memutus koneksi situs tidak mencabut allowance."
   },
   {
-    "q": "Sifat hash yang benar adalah?",
+    "q": "Delegasi EIP-7702 sudah terpasang. Panggilan setelah pemasangan gagal. Apa yang perlu diperiksa?",
     "options": [
-      "Hash bisa dibalik dengan kunci rahasia",
-      "Perubahan kecil pada input mengubah output secara total",
-      "Panjang output mengikuti panjang input",
-      "Dua input berbeda selalu mustahil memiliki hash sama"
+      "Apakah alamat EOA berubah menjadi alamat baru",
+      "Apakah kegagalan menghapus seluruh izin token",
+      "Apakah kunci asli EOA pasti sudah dinonaktifkan",
+      "Apakah delegasi masih aktif dan kode mana yang ditunjuk"
     ],
-    "answer": 1,
-    "explain": "Ini disebut avalanche effect. Panjang output hash tetap, dan fungsi hash bersifat satu arah. Tabrakan secara teori mungkin, tetapi sangat sulit ditemukan pada fungsi hash yang kuat."
+    "answer": 3,
+    "explain": "Bab 04: delegasi yang berhasil diproses tetap berlaku meski eksekusi berikutnya gagal. Kunci EOA tetap berwenang. Periksa dan kelola delegasi secara terpisah dari izin token."
   },
   {
-    "q": "Fungsi hash yang dipakai Ethereum untuk address dan hash transaksi adalah?",
+    "q": "Transaksi bundler ERC-4337 berhasil. Bagaimana memastikan operasi pembeli juga berhasil?",
     "options": [
-      "SHA-256",
-      "MD5",
-      "Keccak-256",
-      "bcrypt"
+      "Periksa hasil UserOperation pembeli dan bukti transfer yang sesuai",
+      "Cukup lihat saldo ETH bundler",
+      "Anggap semua operasi berhasil jika ada paymaster",
+      "Cari alamat pembeli sebagai pengirim transaksi luar"
+    ],
+    "answer": 0,
+    "explain": "Bab 04 dan 06: bundler mengirim transaksi ke EntryPoint. Setiap operasi punya hasil sendiri. Paymaster bisa menanggung gas sesuai syaratnya, tetapi tidak menjamin keberhasilan operasi."
+  },
+  {
+    "q": "Hash sebuah sertifikat cocok dengan catatan penerbit yang tepercaya. Apa yang didukung oleh bukti itu?",
+    "options": [
+      "Seluruh isi sertifikat pasti benar",
+      "Hanya pemilik sertifikat yang bisa membaca dokumen",
+      "Isi berkas cocok dengan versi yang dicatat penerbit",
+      "Dokumen asli pasti tersimpan di setiap node"
     ],
     "answer": 2,
-    "explain": "Ethereum memakai Keccak-256. SHA-256 dipakai Bitcoin. Keduanya berbeda, meskipun Keccak menjadi dasar SHA-3. MD5 dan bcrypt bukan fungsi hash yang dipakai untuk address Ethereum."
+    "explain": "Bab 05: perbandingan hash dengan fungsi dan format yang sama membantu memeriksa integritas. Kebenaran isi dan ketersediaan dokumen asli perlu diperiksa terpisah."
   },
   {
-    "q": "Nonce pada transaksi Ethereum berfungsi untuk?",
+    "q": "Transaksi tipe 2 dengan nonce 4 sudah masuk blok, tetapi statusnya 0x0. Apa akibatnya untuk pengirim?",
     "options": [
-      "Menentukan harga gas",
-      "Mencegah replay dan mengatur urutan transaksi akun",
-      "Menyimpan alamat tujuan",
-      "Membuat signature menjadi lebih pendek"
+      "Nonce 4 bisa dipakai lagi setelah beberapa menit",
+      "Semua biaya dikembalikan karena eksekusi gagal",
+      "Transaksi otomatis menunggu ulang di mempool",
+      "Nonce 4 sudah terpakai dan gas yang terpakai tetap dibayar"
+    ],
+    "answer": 3,
+    "explain": "Bab 06 dan 07: perubahan dari panggilan yang gagal dibatalkan. Transaksi tetap tercatat, nonce pengirim bertambah, dan jaringan mengenakan biaya gas."
+  },
+  {
+    "q": "Base fee 25 gwei, batas tip 2 gwei, max fee 26 gwei. Berapa biaya eksekusi jika terpakai 21.000 gas?",
+    "options": [
+      "0,000525 ETH",
+      "0,000546 ETH",
+      "0,000567 ETH",
+      "Transaksi tidak bisa masuk karena tip harus penuh"
     ],
     "answer": 1,
-    "explain": "Nonce adalah penghitung transaksi per akun. Transaksi dengan nonce yang sama tidak bisa dipakai dua kali, dan transaksi berikutnya menunggu nonce sebelumnya selesai."
+    "explain": "Bab 07: max fee menyisakan 1 gwei untuk tip setelah base fee 25 gwei. Harga efektif 26 gwei dikali 21.000 menghasilkan 546.000 gwei, yaitu 0,000546 ETH."
   },
   {
-    "q": "Transaksi gagal karena kehabisan gas. Apakah biayanya tetap dibayar?",
+    "q": "Apa yang terjadi jika max fee 24 gwei dan base fee blok 25 gwei?",
     "options": [
-      "Tidak, semua gas dikembalikan",
-      "Ya, gas yang sudah terpakai tetap dibayar",
-      "Hanya jika transaksi berhasil",
-      "Hanya jika terjadi di Layer 2"
+      "Transaksi tidak bisa masuk blok tersebut",
+      "Jaringan mengurangi base fee khusus untuk transaksi ini",
+      "Eksekusi gagal setelah seluruh gas limit dipakai",
+      "Pengirim tetap membayar tip saat menunggu"
     ],
-    "answer": 1,
-    "explain": "Validator sudah menjalankan komputasi dan memakai ruang blok. State dikembalikan saat revert, tetapi gas yang terpakai tetap dibayar. Karena itu gas limit harus cukup."
+    "answer": 0,
+    "explain": "Bab 07: max fee harus menutup base fee blok. Transaksi yang belum masuk blok belum dikenai biaya eksekusi. Ini berbeda dari kehabisan gas saat eksekusi."
   },
   {
-    "q": "Pada EIP-1559, base fee diperlakukan bagaimana?",
+    "q": "Blok baru masih muncul, tetapi finalitas Ethereum tertunda. Apa salah satu penjelasannya?",
     "options": [
-      "Diberikan seluruhnya kepada validator",
-      "Dibakar",
-      "Dibayar oleh kontrak, bukan pengguna",
-      "Tidak pernah berubah"
-    ],
-    "answer": 1,
-    "explain": "Base fee dibakar. Validator menerima priority fee atau tip. Base fee menyesuaikan tingkat kepenuhan blok, sehingga bisa naik atau turun."
-  },
-  {
-    "q": "Apa yang membuat validator proof of stake terdorong untuk jujur?",
-    "options": [
-      "Biaya listrik yang tinggi",
-      "Stake yang bisa dipotong melalui slashing",
-      "Nama validator yang publik",
-      "Jumlah transaksi yang diproses"
-    ],
-    "answer": 1,
-    "explain": "Validator menaruh modal sebagai jaminan. Kalau melanggar aturan, sebagian stake bisa dipotong. Ini menggantikan biaya energi sebagai sumber keamanan ekonomi."
-  },
-  {
-    "q": "Apakah node RPC publik bisa menandatangani transaksi untukmu?",
-    "options": [
-      "Ya, asalkan diberi alamat wallet",
-      "Ya, asalkan diberi seed phrase",
-      "Tidak, node tidak memegang private key",
-      "Hanya di testnet"
+      "Semua transaksi di blok gagal",
+      "Jumlah node RPC publik tidak genap",
+      "Suara untuk checkpoint belum mencapai dua pertiga bobot stake aktif",
+      "Penambang Ethereum belum mencapai target hash"
     ],
     "answer": 2,
-    "explain": "Node bisa membaca, memvalidasi, dan menyiarkan transaksi, tetapi tidak memegang private key. Wallet yang menandatangani. Justru jangan pernah memberikan seed phrase atau private key kepada layanan RPC."
+    "explain": "Bab 08: mengusulkan blok dan menyepakati checkpoint adalah tugas yang berbeda. Banyaknya blok baru saja tidak membuktikan suatu blok sudah final."
   },
   {
-    "q": "Kenapa rollup bisa lebih murah daripada transaksi langsung di L1?",
+    "q": "Node mengembalikan null untuk eth_getTransactionReceipt. Apa yang sebaiknya ditampilkan aplikasi?",
     "options": [
-      "Karena rollup menghapus semua transaksi",
-      "Karena banyak transaksi dikompres dan dibagi dalam satu biaya L1",
-      "Karena rollup tidak memakai kriptografi",
-      "Karena rollup selalu gratis"
+      "Pembayaran gagal permanen",
+      "Belum ada receipt. Periksa jaringan dan hash",
+      "Pembayaran berhasil tanpa log",
+      "Kirim ulang pembayaran dengan nonce baru"
     ],
     "answer": 1,
-    "explain": "Rollup mengeksekusi transaksi di luar L1, lalu mengirim batch, data, atau bukti ke L1. Satu biaya L1 dibagi ke banyak transaksi, sehingga porsi per transaksi mengecil."
+    "explain": "Bab 09: transaksi mungkin tertunda atau belum dikenal node tersebut. Periksa jaringan dan riwayat wallet sebelum mengambil tindakan agar pembayaran tidak berulang."
   },
   {
-    "q": "Apakah aplikasi Web3 masih boleh memakai database biasa?",
+    "q": "Apa manfaat PeerDAS yang aktif sejak Fusaka untuk data blob rollup?",
     "options": [
-      "Tidak, semua data wajib on-chain",
-      "Ya, untuk data yang tidak perlu dipercaya bersama",
-      "Hanya untuk menyimpan private key",
-      "Hanya di testnet"
+      "Menjamin setiap node menyimpan semua blob selamanya",
+      "Menggantikan pemeriksaan hasil eksekusi rollup",
+      "Menghilangkan biaya publikasi data di L1",
+      "Memungkinkan node memeriksa ketersediaan data lewat sampel"
     ],
-    "answer": 1,
-    "explain": "Aplikasi Web3 modern biasanya hybrid. Database dipakai untuk konten, pencarian, sesi, dan data pribadi. Blockchain dipakai untuk state yang harus dibagi, diaudit, atau dipercaya bersama."
+    "answer": 3,
+    "explain": "Bab 10: PeerDAS membantu node memeriksa ketersediaan data tanpa mengunduh seluruh blob. Pengarsipan jangka panjang dan pemeriksaan keabsahan eksekusi tetap memerlukan mekanisme tersendiri."
   },
   {
-    "q": "Data mana yang paling masuk akal disimpan on-chain?",
+    "q": "Pada 23 Desember 2026, fitur Glamsterdam sudah terlihat di Sepolia. Apa kesimpulan yang tepat untuk mainnet Ethereum?",
     "options": [
-      "Foto profil beresolusi tinggi",
-      "Kepemilikan aset dan pembayaran",
-      "Riwayat pencarian pribadi",
-      "Cache halaman"
+      "Mainnet pasti memakai aturan biaya Sepolia",
+      "Pectra dan Fusaka juga masih menunggu aktivasi",
+      "Pectra dan Fusaka sudah aktif, sedangkan Glamsterdam masih diuji",
+      "Seluruh rollup otomatis memakai aturan testnet"
     ],
-    "answer": 1,
-    "explain": "Kepemilikan aset dan pembayaran butuh state bersama yang bisa diverifikasi tanpa satu admin. Foto, riwayat pencarian, dan cache lebih murah serta lebih pantas disimpan off-chain."
+    "answer": 2,
+    "explain": "Bab 10: testnet memiliki jadwal sendiri. Periksa pengumuman mainnet dan riwayat aktivasi sebelum memakai perubahan biaya atau aturan baru."
   },
   {
-    "q": "Address Ethereum diturunkan dari?",
+    "q": "Kontrak mencatat 500 token, masing-masing menjanjikan satu gram emas. Apa yang masih perlu diperiksa?",
     "options": [
-      "Private key secara langsung, 20 byte pertama",
-      "Public key melalui Keccak-256, 20 byte terakhir",
-      "Seed phrase melalui SHA-256",
-      "Chain ID jaringan"
+      "Laporan cadangan, pihak penyimpan, dan hak penebusan",
+      "Hanya jumlah transaksi token sejak penerbitan",
+      "Hanya jumlah validator di jaringan",
+      "Warna logo token di wallet"
     ],
-    "answer": 1,
-    "explain": "Address adalah 20 byte terakhir dari hash Keccak-256 public key, ditulis dengan awalan 0x. Private key tidak pernah diturunkan menjadi address secara langsung dan tidak boleh dibagikan."
+    "answer": 0,
+    "explain": "Bab 11: catatan token menunjukkan jumlah yang beredar. Keberadaan emas dan hak pemegang bergantung pada bukti cadangan, perjanjian, serta pihak yang bertanggung jawab di luar blockchain."
+  },
+  {
+    "q": "Tagihan meminta stablecoin terbitan langsung di satu rollup. Log Transfer mencatat jumlah dan penerima yang benar, tetapi kontrak token berbeda. Apa keputusanmu?",
+    "options": [
+      "Lunasi karena simbol token sama",
+      "Lunasi setelah satu blok tambahan",
+      "Lunasi jika biaya transaksi cukup tinggi",
+      "Tahan konfirmasi dan cocokkan jaringan serta kontrak dengan daftar penerbit"
+    ],
+    "answer": 3,
+    "explain": "Bab 11 dan 12: token hasil bridge atau token lain bisa memakai simbol serupa. Konfirmasi transaksi tidak mengubah identitas aset. Cocokkan dengan syarat penerima sebelum menerbitkan tiket."
   }
 ]

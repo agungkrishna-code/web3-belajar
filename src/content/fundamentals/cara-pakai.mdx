@@ -6,9 +6,9 @@ kind: "home-block"
 tracked: false
 ---
 
-<h2>Docs ini mengajarkan fondasi, bukan semua hal.</h2>
+<h2>Cara berlatih dan versi yang dipakai</h2>
 
-<p class="block-lead">Targetnya sempit dan bisa diuji: kamu bisa menulis fungsi JavaScript modern, memakai TypeScript tanpa melawan compiler, mengambil data dari API dengan error handling, menghitung nilai token dengan BigInt, menyimpan perubahan dengan Git, dan merakit semuanya menjadi aplikasi Next.js kecil.</p>
+<p class="block-lead">Mulai dengan lab di browser. Tebak hasil sebelum menekan tombol, ubah satu masukan, lalu jelaskan perbedaannya. Untuk proyek Denominasi, buat folder baru sesuai Bab 17. Perintah npm di bab itu hanya untuk proyek latihan.</p>
 
 <div class="table-wrap">
   <table>
@@ -17,13 +17,13 @@ tracked: false
       <tr><th scope="col">Materi</th><th scope="col">Target pemahaman</th><th scope="col">Bab</th></tr>
     </thead>
     <tbody>
-      <tr><td>JavaScript ES6+</td><td>Functions, modules, promises, array, object</td><td>03, 04, 05, 06</td></tr>
-      <tr><td>TypeScript</td><td>Types, interfaces, generics, narrowing</td><td>12, 13, 14</td></tr>
-      <tr><td>Async/await</td><td>Interaksi dengan API, error, cancellation</td><td>07, 09</td></tr>
+      <tr><td>JavaScript modern</td><td>Nilai, fungsi, array, objek, modul dan paket npm</td><td>01 sampai 05</td></tr>
+      <tr><td>TypeScript</td><td>Mode strict, union, generic dan pemeriksaan data</td><td>12, 13, 14</td></tr>
+      <tr><td>Async/await</td><td>Promise, kegagalan, batas waktu dan pembatalan</td><td>06, 07, 09</td></tr>
       <tr><td>JSON dan API</td><td>Komunikasi antar aplikasi, status, validasi</td><td>08, 09, 14</td></tr>
-      <tr><td>Git dan GitHub</td><td>Version control, commit, branch, pull request</td><td>15, 16</td></tr>
+      <tr><td>Git dan GitHub</td><td>Commit, branch, pull request dan pemeriksaan saran AI</td><td>15, 16</td></tr>
       <tr><td>BigInt</td><td>Bilangan integer besar, wei, presisi</td><td>10, 11</td></tr>
-      <tr><td>Proyek</td><td>Next.js, fetch, TypeScript, BigInt</td><td>17</td></tr>
+      <tr><td>Proyek</td><td>Dasar React, tabel aset, API lokal dan pengujian</td><td>17</td></tr>
     </tbody>
   </table>
 </div>
@@ -31,7 +31,7 @@ tracked: false
 ### Yang perlu disiapkan
 
 <ul>
-  <li><strong>Node.js versi LTS.</strong> Node 20 atau 22 sudah cukup untuk semua contoh. Jalankan `node --version` untuk memastikan.</li>
+  <li><strong>Node.js 24 LTS.</strong> Periksa `node --version` dan `npm --version`. Versi Node harus diawali `v24` untuk mengikuti lingkungan latihan.</li>
   <li><strong>Editor dengan TypeScript.</strong> VS Code, WebStorm, atau editor lain yang menampilkan error tipe saat mengetik.</li>
   <li><strong>Terminal.</strong> PowerShell di Windows, Terminal di macOS, atau shell apa pun yang nyaman.</li>
   <li><strong>Git.</strong> Periksa dengan `git --version`. Akun GitHub baru dibutuhkan di Bab 16.</li>
@@ -40,15 +40,15 @@ tracked: false
 
 ### Yang tidak dibahas di sini
 
-Docs ini tidak mengajarkan React dari nol, CSS tingkat lanjut, database, autentikasi, deployment produksi, atau smart contract. Itu ada di seri berikutnya. Bab 17 hanya memakai Next.js secukupnya untuk membuktikan bahwa fondasi JavaScript, TypeScript, API, dan BigInt bisa disatukan.
+Bab 17 mengenalkan komponen React, JSX, props, state, dan efek lewat satu tabel. Proyek memakai data contoh. Kamu belum perlu menyiapkan database, akun layanan, dompet, atau kontrak.
 
 <div class="grid-2">
   <div>
     <h4>Asumsi versi</h4>
     <ul>
-      <li>JavaScript mengikuti ECMAScript 2020 atau lebih baru, termasuk BigInt, optional chaining, dan nullish coalescing.</li>
-      <li>TypeScript 5.x dengan `strict: true`.</li>
-      <li>Next.js 15 App Router dan React 19 untuk proyek akhir.</li>
+      <li>Browser modern dengan BigInt, `toSorted()` dan `AbortSignal.any()`.</li>
+      <li>TypeScript 6.0.3 dengan `"strict": true` dan `"target": "ES2022"`.</li>
+      <li>Next.js dan create-next-app 16.5.3, React dan React DOM 19.3.1. Gunakan App Router dan ESLint.</li>
       <li>Git 2.40 atau lebih baru. Perintah `git switch` dan `git restore` dipakai.</li>
     </ul>
   </div>
@@ -67,7 +67,7 @@ Docs ini tidak mengajarkan React dari nol, CSS tingkat lanjut, database, autenti
 
 <ul class="outcomes">
   <li>Menjelaskan perbedaan kode sinkron, microtask, dan macrotask tanpa menghafal.</li>
-  <li>Menulis fungsi dengan parameter default, rest, destructoring, dan closure yang disengaja.</li>
+  <li>Menulis fungsi dengan parameter default, rest, destructuring, dan closure.</li>
   <li>Mengubah daftar transaksi dengan `filter`, `map`, dan `reduce` tanpa memutasi data asal.</li>
   <li>Membuat modul ESM yang bisa diimpor konsisten di Node dan Next.js.</li>
   <li>Menangani promise, error, timeout, pembatalan, dan retry dengan batas.</li>
@@ -86,6 +86,6 @@ Docs ini tidak mengajarkan React dari nol, CSS tingkat lanjut, database, autenti
 </aside>
 
 <aside class="note">
-  <span class="note-label">Satu aturan yang tidak berubah</span>
-  <p>TypeScript hanya memeriksa saat compile. Data dari jaringan tetap harus divalidasi saat runtime. Angka dari chain tetap harus diperlakukan sebagai integer besar, bukan angka biasa. Dua kebiasaan ini mencegah sebagian besar bug Web3 yang membosankan.</p>
+  <span class="note-label">Belajar tanpa internet</span>
+  <p>Setelah menyimpan materi untuk dibaca offline, kamu bisa mengulang lab dan kuis di browser itu. Siapkan koneksi untuk mengunduh paket proyek, membuka rujukan, atau mengirim perubahan ke GitHub.</p>
 </aside>

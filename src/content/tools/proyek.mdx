@@ -9,7 +9,7 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 03<span class="chapter-type">FONDASI</span></p>
-  <h2>Struktur proyek adalah dokumentasi pertama.</h2>
+  <h2>Folder proyek dan pengaturan compiler</h2>
   <p class="chapter-lead">Sebelum membaca satu baris test, orang lain melihat susunan folder dan foundry.toml. Struktur yang jelas memisahkan kode produksi, test, script deploy, dan dependency.</p>
   <ul class="goals">
     <li>Membaca peran src, test, script, lib, out, dan cache.</li>
@@ -21,13 +21,13 @@ import Snippet from "../../components/Snippet.astro"
 
 ### Peta folder
 
-<div class="file-tree">{"proyek-latihan/\n|-- foundry.toml           konfigurasi proyek\n|-- remappings.txt         opsional, memetakan import\n|-- .env                   secret lokal, jangan di-commit\n|-- src/\n|   |-- Counter.sol        kode produksi\n|   `-- MiniVault.sol\n|-- test/\n|   |-- Counter.t.sol      unit test\n|   |-- Counter.fuzz.t.sol fuzz test, pemisahan opsional\n|   `-- MiniVault.invariant.t.sol\n|-- script/\n|   `-- Deploy.s.sol       script deploy dan interaksi\n|-- lib/\n|   |-- forge-std/         library test dan cheatcode\n|   `-- openzeppelin-contracts/\n|-- out/                   artifact build, biasanya di-ignore\n|-- cache/                 cache compiler, biasanya di-ignore\n|-- broadcast/             catatan transaksi broadcast, sering di-commit\n`-- .gas-snapshot          snapshot gas, di-commit bila dipakai"}</div>
+<div class="file-tree">{"proyek-latihan/\n|-- foundry.toml\n|-- remappings.txt         pemetaan impor (Bab 06)\n|-- src/\n|   |-- Counter.sol\n|   `-- MiniVault.sol\n|-- test/\n|   |-- Counter.t.sol\n|   |-- MiniVault.t.sol\n|   |-- MiniVault.invariant.t.sol\n|   `-- handlers/VaultHandler.sol\n|-- script/\n|   `-- DeployMiniVault.s.sol\n|-- lib/\n|   |-- forge-std/\n|   `-- openzeppelin-contracts/\n|-- out/                   hasil kompilasi\n|-- cache/                 data sementara\n|-- broadcast/             catatan transaksi\n`-- .gas-snapshot          hasil pengukuran gas"}</div>
 
 `src/` berisi kode yang akan dikirim ke chain. `test/` berisi kontrak test yang tidak pernah di-deploy ke produksi. `script/` berisi kontrak script yang menyusun transaksi. `lib/` berisi dependency, biasanya sebagai git submodule. Folder `out/` dan `cache/` bisa dibuat ulang, jadi jangan bergantung padanya sebagai satu-satunya salinan.
 
 ### foundry.toml yang bisa dibaca
 
-Konfigurasi minimal lebih baik daripada konfigurasi yang tidak dipahami. Mulai dari path, versi compiler, optimizer, dan pengaturan test. Tambahkan opsi lain saat ada alasan.
+Di proyek baru Bab 02, ganti isi `foundry.toml` dengan contoh ini. Pada proyek lama, gabungkan opsi yang perlu saja. TOML menolak nama bagian atau kunci yang sama jika kamu menuliskannya dua kali.
 
 <div class="code-block">
   <div class="code-head"><span>foundry.toml</span><button class="copy-btn" type="button" data-copy-target="code-03-toml">Salin</button></div>
@@ -37,21 +37,20 @@ Konfigurasi minimal lebih baik daripada konfigurasi yang tidak dipahami. Mulai d
   script = "script"
   out = "out"
   libs = ["lib"]
-  solc = "0.8.24"
+  solc = "0.8.39"
   optimizer = true
   optimizer_runs = 200
-  evm_version = "cancun"
-  fs_permissions = [{ access = "read", path = "./" }]
+  evm_version = "prague"
+  via_ir = false
 
-  [fuzz]
+  [profile.default.fuzz]
   runs = 1000
   max_test_rejects = 65536
-  seed = "0x1234"
 
-  [invariant]
+  [profile.default.invariant]
   runs = 256
   depth = 50
-  fail_on_revert = false
+  fail_on_revert = true
 
   [rpc_endpoints]
   sepolia = "\${SEPOLIA_RPC_URL}"
@@ -65,7 +64,7 @@ Konfigurasi minimal lebih baik daripada konfigurasi yang tidak dipahami. Mulai d
   depth = 100`} />
 </div>
 
-Bagian `[profile.default]` dipakai setiap kali kamu menjalankan forge. `[fuzz]` dan `[invariant]` mengatur kampanye test. `[rpc_endpoints]` memberi nama pada RPC agar perintah tidak penuh URL panjang. Bagian `[profile.ci.*]` hanya aktif bila kamu menjalankan `FOUNDRY_PROFILE=ci`.
+Jalankan `forge config` dan periksa `solc` serta `evm_version`. Forge memakai `[profile.default.fuzz]` untuk menguji banyak nilai dan `[profile.default.invariant]` untuk menguji urutan panggilan. Coba `FOUNDRY_PROFILE=ci forge config` untuk melihat nilai khusus CI. Alias `sepolia` baru perlu `SEPOLIA_RPC_URL` saat dipakai di Bab 16.
 
 <div class="table-wrap">
   <table>
@@ -98,10 +97,10 @@ Dependency Foundry biasanya berupa git submodule. Pin versi saat memasang, catat
   <div class="lab-body">
     <div class="config-grid">
       <div>
-        <div class="field"> <label for="cfg-solc">Versi compiler</label> <select id="cfg-solc"> <option value="0.8.24">0.8.24</option> <option value="0.8.26">0.8.26</option> <option value="0.8.28">0.8.28</option> </select> </div>
+        <div class="field"> <label for="cfg-solc">Versi compiler</label> <select id="cfg-solc"> <option value="0.8.39">0.8.39</option> <option value="0.8.38">0.8.38 (uji ketidakcocokan)</option> </select> </div>
         <div class="field"> <label for="cfg-runs">Fuzz runs: <span id="cfg-runs-val">1000</span></label> <input id="cfg-runs" type="range" min="100" max="5000" step="100" value="1000" /> </div>
         <div class="field"> <label for="cfg-depth">Invariant depth: <span id="cfg-depth-val">50</span></label> <input id="cfg-depth" type="range" min="10" max="200" step="10" value="50" /> </div>
-        <label class="check-row" for="cfg-opt"> <input id="cfg-opt" type="checkbox" checked="" /> <span><strong>Optimizer</strong><small>Menekan biaya eksekusi dengan kode yang lebih besar.</small></span> </label>
+        <label class="check-row" for="cfg-opt"> <input id="cfg-opt" type="checkbox" checked="" /> <span><strong>Optimizer</strong><small>Ukur perubahan ukuran dan gas di Bab 12.</small></span> </label>
         <label class="check-row" for="cfg-viair"> <input id="cfg-viair" type="checkbox" /> <span><strong>via&#95;ir</strong><small>Pipeline IR. Coba setelah refactor, bukan sebagai default.</small></span> </label>
       </div>
       <div>
@@ -123,9 +122,9 @@ Dependency Foundry biasanya berupa git submodule. Pin versi saat memasang, catat
 
 <div class="practice">
   <span class="note-label">Latihan</span>
-  <p>Tambahkan profil `ci` yang memakai 10.000 fuzz runs dan 1.000 invariant runs. Lalu jalankan `forge config` dengan dan tanpa `FOUNDRY_PROFILE=ci`. Apakah nilainya berubah?</p>
+  <p>Bandingkan `forge config` dengan `FOUNDRY_PROFILE=ci forge config`. Berapa jumlah percobaan fuzz dan urutan invariant di masing-masing profil?</p>
   <details>
     <summary>Lihat jawaban</summary>
-    <p>Ya. Profil dipilih dari environment. Perhatikan bahwa profil `ci` mewarisi nilai default lalu menimpa bagian yang kamu tulis. Kalau nilai tidak berubah, periksa nama profil dan sintaks TOML.</p>
+    <p>Profil default menjalankan 1.000 percobaan fuzz dan 256 urutan invariant. Profil `ci` menaikkannya menjadi 10.000 dan 1.000. Jika nilainya sama, periksa nama profil dan sintaks TOML.</p>
   </details>
 </div>

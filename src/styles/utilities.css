@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------
-   Utilitas kecil. Muat terakhir, setelah base dan stage modul.
+   Utilitas kecil. Muat setelah base dan sebelum gaya tiap seri.
 
    Hanya helper yang benar-benar dipakai atau jelas berguna untuk
    penulisan lab baru. Komponen tetap tinggal di base/stage.

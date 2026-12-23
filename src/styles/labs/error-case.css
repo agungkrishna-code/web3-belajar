@@ -1,0 +1,31 @@
+.error-case {
+  margin: 0 0 12px;
+  padding: 12px 13px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--paper);
+}
+
+.error-case .err-code {
+  display: block;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: 2px;
+  background: var(--code-bg);
+  color: #e8917f;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.error-case.answer-ok {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.error-case.answer-bad {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+}

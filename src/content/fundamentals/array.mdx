@@ -9,8 +9,8 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 04<span class="chapter-type">BAHASA</span></p>
-  <h2>Data datang sebagai daftar. Kekuatanmu ada di pipeline.</h2>
-  <p class="chapter-lead">Hampir semua data aplikasi berbentuk array of object: daftar transaksi, daftar token, daftar commit. JavaScript memberi operasi yang cukup untuk menyaring, mengubah, dan menjumlahkan data tanpa loop manual. Yang perlu dijaga: banyak metode mengembalikan array baru, beberapa memutasi array asal.</p>
+  <h2>Menjumlahkan setoran yang berhasil</h2>
+  <p class="chapter-lead">Dari empat transaksi contoh, satu penarikan dan satu setoran gagal harus kita sisihkan. Gunakan `filter` untuk memilih dua setoran yang berhasil, lalu `reduce` untuk menjumlahkannya. Nilai berakhiran `n` adalah BigInt, bilangan bulat yang akan kita bahas di Bab 10.</p>
   <ul class="goals">
     <li>Memilih `map`, `filter`, `reduce`, atau `find` sesuai hasil yang diinginkan.</li>
     <li>Membedakan metode yang memutasi dan yang mengembalikan salinan.</li>
@@ -19,7 +19,7 @@ import Snippet from "../../components/Snippet.astro"
   </ul>
 </header>
 
-### Empat metode yang menyelesaikan banyak pekerjaan
+### Memilih metode array
 
 <div class="table-wrap">
   <table>
@@ -54,11 +54,11 @@ import Snippet from "../../components/Snippet.astro"
 
   console.log(totalDeposit); // 1750000000000000000n
 
-  const symbols = transactions.map((tx) => tx.id);
+  const ids = transactions.map((tx) => tx.id);
   const hasFailure = transactions.some((tx) => tx.status === "failed");
-  const sorted = transactions
-    .slice()
-    .sort((a, b) => (a.amountWei > b.amountWei ? -1 : 1));`} />
+  const sorted = transactions.toSorted((a, b) =>
+    a.amountWei === b.amountWei ? 0 : a.amountWei > b.amountWei ? -1 : 1
+  );`} />
 </div>
 
 Perhatikan `0n` sebagai nilai awal `reduce`. Kalau kamu memakai `0`, penjumlahan BigInt akan melempar TypeError karena mencampur Number dan BigInt. Nilai awal harus bertipe sama dengan nilai yang dijumlahkan.
@@ -69,12 +69,8 @@ Di React, memutasi state tidak memicu render ulang karena referensinya tetap sam
 
 <div class="code-block">
   <div class="code-head"><span>immutable.js</span><button class="copy-btn" type="button" data-copy-target="code-04-immutable">Salin</button></div>
-  <Snippet id="code-04-immutable" lang="js" code={`const token = { symbol: "ETH", decimals: 18, active: true };
-
-  // Salah: mengubah object asal
-  token.active = false;
-
-  // Benar: object baru
+  <Snippet id="code-04-immutable" lang="js" code={`const token = { id: 1, symbol: "ETH", decimals: 18, active: true };
+  const tokens = [token, { id: 2, symbol: "USDC", decimals: 6, active: true }];
   const updated = { ...token, active: false };
 
   // Array: buang satu item
@@ -82,7 +78,7 @@ Di React, memutasi state tidak memicu render ulang karena referensinya tetap sam
 
   // Array: ganti satu item
   const replaced = tokens.map((item) =>
-    item.id === token.id ? { ...item, decimals: 6 } : item
+    item.id === token.id ? updated : item
   );
 
   // Salinan dangkal vs dalam
@@ -90,13 +86,13 @@ Di React, memutasi state tidak memicu render ulang karena referensinya tetap sam
   const deep = structuredClone(token);`} />
 </div>
 
-Spread hanya menyalin satu tingkat. Kalau object berisi array atau object lain, salinan dangkal masih berbagi referensi. Untuk data bersarang, `structuredClone` lebih aman, dengan catatan ia tidak bisa menyalin function atau class instance.
+Spread hanya menyalin satu tingkat. Properti bersarang masih berbagi referensi. `structuredClone` bisa menyalin data bersarang seperti array berisi objek biasa. Fungsi tidak bisa disalin dengan cara ini dan prototipe kelas buatan sendiri tidak ikut tersalin.
 
 <div class="lab" id="lab-pipeline">
   <div class="lab-head">
     <p class="lab-kicker">Lab 03</p>
     <h3>Saring transaksi, lalu jumlahkan dengan BigInt.</h3>
-    <p>Ubah filter dan urutan. Lab menjalankan pipeline yang sama seperti kode di atas dan menunjukkan jumlah exact dalam wei. Perhatikan bahwa transaksi gagal tidak pernah masuk total.</p>
+    <p>Pilih Sukses dan Deposit untuk memperoleh 1,75 ETH. Pilih semua jenis untuk menghitung volume transaksi sukses. Penarikan ikut menambah volume, jadi total ini tidak menunjukkan perubahan saldo.</p>
   </div>
   <div class="lab-body">
     <div class="pipeline-layout">
@@ -142,12 +138,12 @@ Destructuring membuat kode lebih pendek, tetapi jangan mengorbankan kejelasan. N
   const { name = "tanpa nama", note = null } = { name: undefined };
 
   // Optional chaining tidak menggantikan validasi bentuk
-  const supply = response.data?.token?.supplyWei ?? 0n;`} />
+  const supply = response.data?.token?.supplyWei ?? "belum tersedia";`} />
 </div>
 
 <aside class="warn">
   <span class="note-label">sort memutasi</span>
-  <p>`transactions.sort()` mengubah array asal dan mengembalikan array yang sama. Di React, itu bisa merusak state. Selalu `transactions.slice().sort(...)` atau `[...transactions].sort(...)`. Comparator juga wajib untuk angka, karena pengurutan default mengubahnya menjadi string.</p>
+  <p>`sort()` mengubah array asal. Gunakan `toSorted()` untuk membuat salinan terurut, atau `slice().sort(...)` di browser lama. Pembanding angka mengembalikan Number negatif, nol jika setara, atau positif. JavaScript menolak hasil pengurangan dua BigInt sebagai nilai balik pembanding.</p>
 </aside>
 
 <div class="practice">

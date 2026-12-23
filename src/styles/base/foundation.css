@@ -1,0 +1,141 @@
+@font-face {
+  font-family: "DM Sans";
+  src: url("/assets/fonts/dm-sans.woff2") format("woff2");
+  font-weight: 100 1000;
+  font-display: swap;
+}
+
+:root {
+  --paper: #fff;
+  --surface: #f7f9fe;
+  --surface-2: #edf2fc;
+  --ink: #101934;
+  --ink-soft: #394761;
+  --muted: #52607a;
+  --line: #dce3ef;
+  --line-strong: #75839c;
+  --accent: #1c4cec;
+  --accent-hover: #113acc;
+  --accent-soft: #e9efff;
+  --warn: #9c3d2e;
+  --warn-soft: #f5e3de;
+  --warn-line: #e3bdb3;
+  --code-bg: #111c3b;
+  --code-ink: #f0f4ff;
+  --code-muted: #acbfec;
+  --shadow: 0 12px 32px rgba(21, 39, 94, 0.13);
+  --font-display: var(--font-body);
+  --font-body: "DM Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --header-h: 72px;
+  --radius: 8px;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --paper: #0d1426;
+  --surface: #131e36;
+  --surface-2: #1c2c4a;
+  --ink: #f5f7ff;
+  --ink-soft: #d1daef;
+  --muted: #b1bfda;
+  --line: #2a3a5b;
+  --line-strong: #788cba;
+  --accent: #92b5ff;
+  --accent-hover: #c1d6ff;
+  --accent-soft: #1a3060;
+  --warn: #ffab98;
+  --warn-soft: #321d18;
+  --warn-line: #5c3228;
+  --code-bg: #070e20;
+  --code-ink: #e3ebff;
+  --code-muted: #a0b1d6;
+  --shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--header-h) + 20px);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.7;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--paper);
+}
+
+mark {
+  padding: 0 1px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  border-radius: 2px;
+}
+
+a {
+  color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: var(--accent-hover);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+img,
+svg {
+  max-width: 100%;
+}
+
+.skip-link {
+  position: absolute;
+  left: 16px;
+  top: -80px;
+  z-index: 100;
+  padding: 10px 16px;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: var(--radius);
+}
+
+.skip-link:focus {
+  top: 12px;
+  color: var(--paper);
+}

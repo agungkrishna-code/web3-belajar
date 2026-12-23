@@ -25,10 +25,10 @@ Event tidak disimpan di storage kontrak. Saat dieksekusi, EVM menghasilkan log y
 
 <div class="code-block">
   <div class="code-head"><span>Event di kontrak</span><button class="copy-btn" type="button" data-copy-target="code-12-sol">Salin</button></div>
-  <Snippet id="code-12-sol" lang="solidity" code={`event Deposited(address indexed user, uint256 amount);
-  event Withdrawn(address indexed user, uint256 amount);
+  <Snippet id="code-12-sol" lang="solidity" code={`event Deposited(address indexed akun, uint256 jumlah);
+  event Withdrawn(address indexed akun, uint256 jumlah);
 
-  function deposit() external payable {
+  function deposit() external payable whenNotPaused {
       if (msg.value == 0) revert ZeroAmount();
       balanceOf[msg.sender] += msg.value;
       totalDeposits += msg.value;
@@ -46,43 +46,60 @@ Parameter `indexed` masuk ke topik dan bisa difilter. Parameter non-indexed masu
 
   import { useState } from "react";
   import { useWatchContractEvent } from "wagmi";
-  import { formatEther } from "viem";
+  import { formatEther, type Address } from "viem";
+  import { targetChain } from "@/lib/env";
   import { miniVaultAbi } from "@/contracts/mini-vault.abi";
   import { vaultAddress } from "@/contracts/addresses";
 
   type DepositLog = {
-    user: \`0x\${string}\`;
-    amount: bigint;
+    id: string;
+    akun: Address;
+    jumlah: bigint;
     blockNumber: bigint;
-    transactionHash: \`0x\${string}\`;
   };
 
   export function EventFeed() {
+    if (!vaultAddress) return <p>Alamat vault belum tersedia.</p>;
+    return <Deposits address={vaultAddress} />;
+  }
+
+  function Deposits({ address }: { address: Address }) {
     const [logs, setLogs] = useState<DepositLog[]>([]);
+    const [warning, setWarning] = useState("");
 
     useWatchContractEvent({
-      address: vaultAddress,
+      address,
+      chainId: targetChain.id,
       abi: miniVaultAbi,
       eventName: "Deposited",
+      strict: true,
       poll: true,
+      onError() { setWarning("Pantauan terganggu. Cek RPC dan riwayat blok."); },
       onLogs(incoming) {
-        setLogs((previous) => [
-          ...incoming.map((log) => ({
-            user: log.args.user,
-            amount: log.args.amount,
-            blockNumber: log.blockNumber,
-            transactionHash: log.transactionHash,
-          })),
-          ...previous,
-        ]);
+        setWarning("");
+        setLogs((previous) => {
+          let next = previous;
+          for (const log of incoming) {
+            if (log.blockNumber == null || log.logIndex == null || !log.blockHash) continue;
+            const id = log.blockHash + ":" + log.logIndex;
+            next = next.filter((item) => item.id !== id);
+            const { akun, jumlah } = log.args;
+            if (!log.removed && akun && jumlah != null) {
+              next = [{ id, akun, jumlah, blockNumber: log.blockNumber }, ...next];
+            }
+          }
+          return next.slice(0, 20);
+        });
       },
     });
 
+    if (warning) return <p role="alert">{warning}</p>;
+    if (!logs.length) return <p>Menunggu deposit baru di {targetChain.name}...</p>;
     return (
       <ul>
         {logs.map((log) => (
-          <li key={\`\${log.transactionHash}-\${log.blockNumber}\`}>
-            {log.user} deposit {formatEther(log.amount)} ETH di blok{" "}
+          <li key={log.id}>
+            {log.akun} deposit {formatEther(log.jumlah)} ETH di blok{" "}
             {log.blockNumber.toString()}
           </li>
         ))}
@@ -91,29 +108,33 @@ Parameter `indexed` masuk ke topik dan bisa difilter. Parameter non-indexed masu
   }`} />
 </div>
 
-Hook ini hanya menangkap event baru setelah komponen aktif. Ia tidak memuat riwayat lama. Jika halaman di-refresh, daftar kosong lagi. Opsi `poll: true` membuat Wagmi memeriksa log baru secara berkala saat transport HTTP tidak menyediakan subscription. Untuk riwayat, gabungkan dengan `getLogs` atau indexer. Untuk aplikasi produksi dengan banyak event, indexer seperti Ponder, Subsquid, atau The Graph lebih tepat daripada memindai rantai di browser.
+Contoh menyimpan maksimal 20 log baru. Satu transaksi bisa menghasilkan beberapa log, jadi identifikasi setiap log dengan hash blok dan indeks log pada jaringan itu. Jika RPC memberi `removed: true`, hapus log terkait. Polling HTTP bisa melewatkan log saat putus atau reorg. Baca ulang rentang blok terakhir setelah tersambung lagi, lalu cocokkan data dengan hasil terbaru.
 
 ### Membaca log historis
 
 <div class="code-block">
   <div class="code-head"><span>getLogs dengan Viem</span><button class="copy-btn" type="button" data-copy-target="code-12-logs">Salin</button></div>
-  <Snippet id="code-12-logs" lang="ts" code={`import { parseAbiItem } from "viem";
-  import { publicClient } from "@/lib/public-client";
+  <Snippet id="code-12-logs" lang="ts" code={`import { createPublicClient, http, parseAbiItem, type Address } from "viem";
+  import { targetChain } from "@/lib/env";
   import { vaultAddress } from "@/contracts/addresses";
 
+  const publicClient = createPublicClient({ chain: targetChain, transport: http() });
   const deposited = parseAbiItem(
-    "event Deposited(address indexed user, uint256 amount)"
+    "event Deposited(address indexed akun, uint256 jumlah)"
   );
 
-  const logs = await publicClient.getLogs({
-    address: vaultAddress,
-    event: deposited,
-    fromBlock: 8_000_000n,
-    toBlock: "latest",
-    args: {
-      user: "0x7a9f...4c21",
-    },
-  });`} />
+  export async function riwayat(akun: Address) {
+    if (!vaultAddress) throw new Error("Alamat vault belum tersedia.");
+    const tip = await publicClient.getBlockNumber();
+    return publicClient.getLogs({
+      address: vaultAddress,
+      event: deposited,
+      fromBlock: tip > 99n ? tip - 99n : 0n,
+      toBlock: tip,
+      args: { akun },
+      strict: true,
+    });
+  }`} />
 </div>
 
 Rentang blok yang terlalu besar bisa ditolak RPC publik. Bagi menjadi beberapa permintaan, gunakan `fromBlock` yang masuk akal, atau serahkan ke indexer. Jangan memindai dari blok 0 di setiap page load.

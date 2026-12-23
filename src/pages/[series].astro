@@ -7,7 +7,8 @@ import Quiz from '../components/Quiz.astro';
 import { catalog, type Series } from '../lib/catalog';
 import reader from '../styles/reader.css?url';
 import fundamentals from '../styles/fundamentals.css?url';
-import seriesList from '../lib/series.json';
+import edition from '../../curriculum/edition.json';
+import examples from '../../curriculum/package.json';
 
 const stages = import.meta.glob<string>('../styles/stage-*.css', {
   eager: true, query: '?url', import: 'default',
@@ -23,14 +24,16 @@ export async function getStaticPaths() {
 interface Props { series: Series; prev?: Series; next?: Series }
 const { series, prev, next } = Astro.props;
 const { items, count } = series;
-const index = seriesList.findIndex(item => item.dir === series.dir);
-const styles = index === 0 ? [fundamentals] : seriesList.slice(2, index + 1)
-  .map(item => stages[`../styles/stage-${item.dir}.css`]);
+const versions: Record<string, string> = { ...examples.dependencies, ...examples.devDependencies, ...edition.external };
+const packages = edition.series[series.dir as keyof typeof edition.series];
+const displayDate = (date: string) => new Date(date).toLocaleDateString('id-ID', {dateStyle: 'long', timeZone: 'UTC'});
+const labStyles = series.dir === 'fundamentals' ? fundamentals : stages[`../styles/stage-${series.dir}.css`];
+const styles = labStyles ? [labStyles, reader] : [reader];
 const chapters = await Promise.all(items.map(async item => ({
   ...item, ...await render(item.entry)
 })));
 ---
-<Layout styles={[...styles, reader]} title={series.title} description={series.description} namespace={series.namespace} pass={series.pass}>
+<Layout styles={styles} title={series.title} description={series.description} namespace={series.namespace} pass={series.pass}>
   <Header series={series} />
   <Study />
   <div class="shell" data-series={series.dir}>
@@ -63,9 +66,14 @@ const chapters = await Promise.all(items.map(async item => ({
     </aside>
     <div class="scrim" data-close-nav aria-hidden="true"></div>
     <main class="content" id="konten" tabindex="-1">
-      {chapters.map(({id,kind,title,tracked,Content}) => (
+      {chapters.map(({id,kind,title,tracked,reviewed,Content}) => (
         <section class={kind} id={id} data-title={title} data-chapter={kind==='chapter'?id:undefined} data-track={tracked?'true':undefined}>
           <Content components={{Quiz}} />
+          {id === 'sumber' && <p>
+            Kurikulum {edition.edition} ({displayDate(edition.referenceDate)}).
+            {packages.length > 0 && ` Versi acuan: ${packages.map(name => `${name} ${versions[name]}`).join(', ')}.`}
+          </p>}
+          {reviewed && <p>Terakhir ditinjau: <time datetime={reviewed}>{displayDate(reviewed)}</time>.</p>}
           {tracked && <div data-chapter-end></div>}
         </section>
       ))}
@@ -83,8 +91,15 @@ const chapters = await Promise.all(items.map(async item => ({
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </Layout>
 <script>
-  import '../lib/core.js';
-  const labs = import.meta.glob('../labs/*.js');
-  const series = document.querySelector<HTMLElement>('[data-series]')!.dataset.series;
-  await labs[`../labs/${series}.js`]();
+  import { initHashLanding, initNavigation } from '../features/navigation';
+  import { initProgress } from '../features/progress';
+  import { initReader } from '../features/reader';
+  import { initLabs } from '../features/labs';
+
+  initProgress();
+  initNavigation();
+  initReader();
+
+  await initLabs(document.querySelector<HTMLElement>('[data-series]')!);
+  initHashLanding();
 </script>

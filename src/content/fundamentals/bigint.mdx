@@ -9,7 +9,7 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 10<span class="chapter-type">ANGKA</span></p>
-  <h2>Satu wei yang hilang tetap bug. BigInt menjaga digit terakhir.</h2>
+  <h2>Mengubah ETH ke wei dengan BigInt</h2>
   <p class="chapter-lead">Ethereum menyimpan nilai dalam integer terkecil: wei. Satu ETH adalah 10 pangkat 18 wei. Angka sebesar itu tidak muat dengan aman di Number. BigInt memperlakukan nilai sebagai integer presisi arbitrer, tanpa pembulatan floating point.</p>
   <ul class="goals">
     <li>Menulis literal BigInt dan operasi aritmetika dasarnya.</li>
@@ -45,17 +45,25 @@ Number adalah floating point 64 bit. Integer yang aman hanya sampai 2 pangkat 53
   Number(10n);                       // 10, aman hanya untuk nilai kecil`} />
 </div>
 
-Pembagian BigInt memotong ke bawah. Tidak ada pecahan. Untuk nilai token, itu justru yang diinginkan: satuan terkecil tidak boleh pecah. Kalau kamu perlu menampilkan desimal, bagi untuk mendapatkan bagian bulat, lalu ambil sisanya untuk bagian pecahan.
+Pembagian BigInt membuang pecahan menuju nol. `5n / 2n` menghasilkan `2n`, dan `-5n / 2n` menghasilkan `-2n`. Gunakan `%` untuk mengambil sisanya. Jika kamu membagi 5 wei sama rata untuk dua penerima, masih ada 1 wei yang perlu diperhitungkan.
 
 ### Desimal token
 
-Setiap token punya jumlah desimal sendiri. ETH dan banyak token ERC-20 memakai 18. USDC memakai 6. Sebagian token memakai 0. Jangan pernah mengasumsikan 18. Baca `decimals()` dari kontrak atau metadata API, lalu gunakan nilai itu dalam konversi.
+ETH memakai 18 desimal. Contoh USDC memakai 6. Ada juga token tanpa pecahan. Periksa metadata setiap aset. `decimals()` bersifat opsional pada ERC-20. Jika metadata tidak tersedia, minta konfirmasi satuan sebelum menghitung. Untuk latihan kita batasi desimal dari 0 sampai 18.
 
 <div class="code-block">
   <div class="code-head"><span>units.js</span><button class="copy-btn" type="button" data-copy-target="code-10-units">Salin</button></div>
-  <Snippet id="code-10-units" lang="js" code={`function parseUnits(value, decimals) {
-    const text = String(value).trim();
-    if (!/^\\d+(\\.\\d*)?$/.test(text)) throw new Error("format tidak valid");
+  <Snippet id="code-10-units" lang="js" code={`function checkDecimals(decimals) {
+    if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) {
+      throw new Error("Desimal di luar batas latihan");
+    }
+  }
+
+  function parseUnits(value, decimals) {
+    checkDecimals(decimals);
+    if (typeof value !== "string") throw new Error("Masukkan teks");
+    const text = value.trim().replace(",", ".");
+    if (!/^\\d+(\\.\\d+)?$/.test(text)) throw new Error("format tidak valid");
 
     const [whole, fraction = ""] = text.split(".");
     if (fraction.length > decimals) {
@@ -67,30 +75,34 @@ Setiap token punya jumlah desimal sendiri. ETH dan banyak token ERC-20 memakai 1
   }
 
   function formatUnits(value, decimals) {
+    checkDecimals(decimals);
+    if (typeof value !== "bigint" || value < 0n) throw new Error("Jumlah tidak valid");
     const base = 10n ** BigInt(decimals);
     const whole = value / base;
-    const fraction = (value % base).toString().padStart(decimals, "0");
-    return \`\${whole}.\${fraction}\`;
+    const fraction = (value % base).toString().padStart(decimals, "0").replace(/0+$/, "");
+    return fraction ? \`\${whole}.\${fraction}\` : whole.toString();
   }
 
   parseUnits("1.5", 18);    // 1500000000000000000n
-  formatUnits(1500000000000000000n, 18); // "1.500000000000000000"`} />
+  formatUnits(1500000000000000000n, 18); // "1.5"
+  formatUnits(1n, 6); // "0.000001"
+  formatUnits(7n, 0); // "7"`} />
 </div>
 
-Fungsi di atas adalah versi sederhana dari `parseUnits` dan `formatUnits` di Viem. Untuk produksi, pakai library yang sudah diuji dan tangani tanda negatif, pembulatan tampilan, serta locale. Yang penting adalah prinsipnya: string masuk, BigInt dihitung, string keluar.
+Masukkan angka tanpa pemisah ribuan. Satu titik atau koma menandai pecahan. Fungsi latihan menolak digit pecahan berlebih. Saat memakai library seperti Viem, periksa aturan pembulatan versimu sebelum memproses masukan.
 
 <div class="lab" id="lab-wei">
   <div class="lab-head">
     <p class="lab-kicker">Lab 08</p>
     <h3>Konversi ETH dan wei tanpa kehilangan satu digit.</h3>
-    <p>Ubah arah konversi dan jumlah desimal. Lab memakai BigInt dan validasi desimal yang ketat. Bandingkan hasil exact dengan representasi Number di bawahnya.</p>
+    <p>Opsi 18 desimal mewakili ETH. Opsi lain mewakili token contoh. Ubah arah konversi dan bandingkan hasil BigInt dengan nilai yang terbaca jika jumlah mentah diubah ke Number.</p>
   </div>
   <div class="lab-body">
     <div class="wei-grid">
       <div>
         <div class="field"> <label for="wei-dir">Arah konversi</label> <select id="wei-dir"> <option value="eth2wei">ETH / token ke unit terkecil</option> <option value="wei2eth">Unit terkecil ke ETH / token</option> </select> </div>
         <div class="field"> <label for="wei-input">Nilai</label> <input id="wei-input" type="text" inputmode="decimal" value="1.5" autocomplete="off" spellcheck="false" /> </div>
-        <div class="field"> <label for="wei-decimals">Desimal token</label> <select id="wei-decimals"> <option value="18" selected="">18 (ETH, banyak ERC-20)</option> <option value="9">9</option> <option value="6">6 (USDC, USDT)</option> <option value="0">0 (NFT atau token tanpa desimal)</option> </select> </div>
+        <div class="field"> <label for="wei-decimals">Desimal aset</label> <select id="wei-decimals"> <option value="18" selected="">18 (ETH)</option> <option value="9">9 (token contoh)</option> <option value="6">6 (contoh USDC)</option> <option value="0">0 (token tanpa pecahan)</option> </select> </div>
         <div class="wei-samples" aria-label="Contoh nilai"> <button type="button" data-wei-sample="1">1</button> <button type="button" data-wei-sample="0.1">0.1</button> <button type="button" data-wei-sample="0.000000000000000001">1 wei</button> <button type="button" data-wei-sample="1234.5678">1234.5678</button> </div>
       </div>
       <div class="wei-output" aria-live="polite"> <span>Unit terkecil</span> <strong id="wei-wei">-</strong> <span>Nilai terformat</span> <strong id="wei-eth">-</strong> <span>Number (hanya perbandingan, jangan dipakai)</span> <strong id="wei-number">-</strong> </div>
@@ -114,7 +126,7 @@ Ethereum menyimpan banyak nilai sebagai `uint256`, yaitu integer tanpa tanda 256
   // 115792089237316195423570985008687907853269984665640564039457584007913129639935n
 
   function assertUint256(value) {
-    if (value < 0n || value > MAX_UINT256) {
+    if (typeof value !== "bigint" || value < 0n || value > MAX_UINT256) {
       throw new Error("nilai di luar rentang uint256");
     }
     return value;
@@ -132,9 +144,9 @@ Ethereum menyimpan banyak nilai sebagai `uint256`, yaitu integer tanpa tanda 256
 
 <div class="practice">
   <span class="note-label">Latihan</span>
-  <p>Token dengan 6 desimal mengirim saldo `2500000`. Berapa unit token yang ditampilkan? Berapa wei jika token itu dipasangkan 1:1 dengan ETH? Jelaskan mengapa jawabannya berbeda.</p>
+  <p>Token dengan 6 desimal mengirim saldo `"2500000"`. Berapa unit token yang ditampilkan? Berapa unit terkecil untuk jumlah yang sama dalam ETH?</p>
   <details>
     <summary>Lihat jawaban</summary>
-    <p>`2500000 / 10^6 = 2.5` unit token. Itu bukan 2.5 wei. Wei adalah satuan ETH dengan 18 desimal. Token 6 desimal memakai unit terkecil sendiri. Jangan mencampur desimal antar aset.</p>
+    <p>Saldo itu setara dengan 2,5 token. Untuk menulis 2,5 ETH diperlukan `2500000000000000000` wei. Perbandingan ini hanya menunjukkan skala desimal. Harga kedua aset bisa berbeda.</p>
   </details>
 </div>

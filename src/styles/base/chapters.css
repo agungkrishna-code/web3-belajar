@@ -1,0 +1,422 @@
+/* ---------- Chapters ---------- */
+
+.chapter {
+  padding: 52px 0 8px;
+  border-top: 1px solid var(--line-strong);
+}
+
+.chapter:first-of-type {
+  border-top: 0;
+}
+
+.chapter-head {
+  max-width: 70ch;
+  margin-bottom: 34px;
+}
+
+.chapter-head h2 {
+  margin: 0 0 14px;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 3.6vw, 2.9rem);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+
+.chapter-lead {
+  margin: 0 0 22px;
+  color: var(--ink-soft);
+  font-size: 19px;
+  line-height: 1.6;
+}
+
+.goals {
+  margin: 0;
+  padding: 14px 0 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.goals li {
+  position: relative;
+  padding: 4px 0 4px 20px;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.goals li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 12px;
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+}
+
+.chapter > p,
+.chapter > ul,
+.chapter > ol,
+.chapter > blockquote,
+.chapter > .note,
+.chapter > .warn,
+.chapter > .practice,
+.chapter > details,
+.chapter > h3,
+.chapter > h4 {
+  max-width: 70ch;
+}
+
+.chapter h3 {
+  margin: 38px 0 12px;
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.chapter h4 {
+  margin: 24px 0 8px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.chapter p {
+  margin: 0 0 1.05em;
+}
+
+.chapter ul,
+.chapter ol {
+  margin: 0 0 1.15em;
+  padding-left: 22px;
+}
+
+.chapter li {
+  margin-bottom: 0.4em;
+}
+
+.chapter li::marker {
+  color: var(--muted);
+}
+
+.chapter strong {
+  font-weight: 650;
+}
+
+.chapter code {
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  word-break: break-word;
+}
+
+.chapter abbr {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
+.definition {
+  margin: 24px 0;
+  padding: 16px 0;
+  border-top: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-strong);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1.5;
+}
+
+.definition strong {
+  font-weight: 600;
+}
+
+/* Callouts */
+
+.note,
+.warn,
+.practice {
+  margin: 24px 0;
+  padding: 14px 18px 15px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface-2);
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.warn {
+  background: var(--warn-soft);
+  border-color: var(--warn-line);
+}
+
+.practice {
+  background: var(--surface);
+  border-color: var(--line-strong);
+}
+
+.note-label {
+  display: block;
+  margin: 0 0 5px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.warn .note-label {
+  color: var(--warn);
+}
+
+.note p,
+.warn p,
+.practice p {
+  margin: 0;
+}
+
+.note p + p,
+.warn p + p {
+  margin-top: 8px;
+}
+
+.practice ul {
+  margin: 6px 0 0;
+}
+
+/* Code */
+
+.code-block {
+  margin: 22px 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--code-bg);
+}
+
+.code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px 6px 14px;
+  border-bottom: 1px solid #24352c;
+  color: var(--code-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.copy-btn {
+  position: relative;
+  min-height: 32px;
+  padding: 4px 9px;
+  border: 1px solid #354a3f;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--code-ink);
+  font-family: var(--font-body);
+  font-size: 11px;
+}
+
+.copy-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+.copy-btn:hover {
+  background: #1b2b23;
+}
+
+.code-block pre {
+  margin: 0;
+  padding: 16px;
+  overflow-x: auto;
+  color: var(--code-ink);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.65;
+  tab-size: 2;
+}
+
+.code-block code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  color: inherit;
+}
+
+.code-block .c {
+  color: var(--code-muted);
+}
+
+.code-block .k {
+  color: #8fd8b8;
+}
+
+.code-block .s {
+  color: #e5c07b;
+}
+
+/* Tables */
+
+.table-wrap {
+  margin: 22px 0;
+  overflow-x: auto;
+  border-top: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-strong);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+caption {
+  caption-side: bottom;
+  padding: 8px 2px 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 10px 14px;
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+
+td {
+  border-top: 1px solid var(--line);
+}
+
+tbody tr:first-child td {
+  border-top: 0;
+}
+
+th:first-child,
+td:first-child {
+  padding-left: 2px;
+}
+
+th:last-child,
+td:last-child {
+  padding-right: 2px;
+}
+
+td code {
+  white-space: nowrap;
+}
+
+/* Details */
+
+details {
+  margin: 18px 0;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+summary {
+  min-height: 44px;
+  padding: 10px 0;
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+summary:hover {
+  color: var(--accent-hover);
+}
+
+details > *:not(summary) {
+  max-width: 70ch;
+}
+
+details p {
+  margin-top: 10px;
+  color: var(--ink-soft);
+  font-size: 14.5px;
+}
+
+/* Diagrams */
+
+.diagram {
+  margin: 24px 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface);
+  overflow-x: auto;
+}
+
+.diagram svg {
+  display: block;
+  width: 100%;
+  min-width: 520px;
+  height: auto;
+}
+
+.diagram-caption {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.diagram .svg-label {
+  fill: var(--ink);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.diagram .svg-small {
+  fill: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.diagram .svg-box {
+  fill: var(--surface-2);
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.diagram .svg-box-accent {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+
+.diagram .svg-line {
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+  fill: none;
+}
+
+.diagram .svg-arrow {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  fill: none;
+}
+
+.diagram .svg-arrow-head {
+  fill: var(--accent);
+}

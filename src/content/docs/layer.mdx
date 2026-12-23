@@ -3,14 +3,15 @@ order: 12
 title: "Layer 1 dan Layer 2"
 group: "Fondasi"
 labs: 1
+reviewed: "2026-12-23"
 ---
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 10</p>
   <h2>Layer 1 dan Layer 2.</h2>
-  <p class="chapter-lead">Layer 1 menyediakan keamanan. Layer 2 mengerjakan transaksi lebih murah, lalu menyerahkan bukti dan datanya ke Layer 1.</p>
+  <p class="chapter-lead">Wallet menampilkan transfer di Layer 2 dalam hitungan detik. Kapan data transfer tersedia di Ethereum, dan kapan dana bisa ditarik? Jawabannya bergantung pada cara jaringan itu mengurutkan dan membuktikan transaksi.</p>
   <ul class="goals">
-    <li>Menjelaskan masalah scaling tanpa menyederhanakan trilemma secara berlebihan.</li>
+    <li>Menjelaskan mengapa rollup membutuhkan data yang bisa diperoleh publik.</li>
     <li>Membedakan rollup, sidechain, dan chain mandiri.</li>
     <li>Memahami kenapa rollup bisa lebih murah.</li>
     <li>Menyebut risiko bridge, sequencer, dan masa tunggu penarikan.</li>
@@ -23,31 +24,45 @@ Layer 1 adalah rantai dasar tempat keamanan dan konsensus terjadi. Setiap blok p
 
 Trilemma skalabilitas mengatakan bahwa keamanan, desentralisasi, dan skalabilitas sulit dimaksimalkan bersamaan. Ini bukan hukum fisika, tetapi berguna untuk membaca trade-off. Banyak desain mencoba memindahkan eksekusi ke luar L1 tanpa memindahkan kepercayaan sepenuhnya.
 
-### Rollup, bukan sekadar chain cepat
+### Cara rollup menyelesaikan transaksi
 
-<strong>Rollup</strong> mengeksekusi transaksi di luar L1, lalu mengirim data dan komitmen hasilnya ke L1. Keamanan eksekusi tetap bisa diperiksa dari L1. Ada dua keluarga besar:
+Pada **rollup**, pengurut transaksi (sequencer) menyusun transaksi L2 dan dapat memberi konfirmasi awal. Rollup memublikasikan data yang diperlukan untuk menyusun ulang state ke L1, bersama ringkasan hasil yang disebut komitmen. Kontrak di L1 menangani penyelesaian sesuai aturan rollup.
 
 <ul>
-  <li><strong>Optimistic rollup:</strong> menganggap hasil eksekusi benar selama ada periode tantangan. Kalau ada yang menemukan kesalahan, fraud proof diajukan. Penarikan ke L1 biasanya menunggu periode tantangan.</li>
-  <li><strong>ZK rollup:</strong> mengirim validity proof yang membuktikan hasil eksekusi benar. Verifikasi di L1 mahal, tetapi bukti bisa membuat finality lebih cepat. Biaya prover dan kompleksitas teknis menjadi trade-off.</li>
+  <li><strong>Optimistic rollup:</strong> hasil yang diajukan bisa disanggah dalam jangka waktu tertentu dengan bukti kesalahan (fault proof). Penarikan lewat jalur standar biasanya menunggu masa sanggah berakhir.</li>
+  <li><strong>ZK rollup:</strong> kontrak L1 memeriksa bukti keabsahan (validity proof) atas perubahan state. Pengguna masih perlu menunggu pembuatan bukti, verifikasi, dan penyelesaian di L1. Data transaksi bisa tetap terbuka.</li>
 </ul>
 
 <strong>Sidechain</strong> punya konsensus sendiri dan tidak mewarisi keamanan L1 secara langsung. Ia bisa lebih murah dan fleksibel, tetapi kamu harus mempercayai set validator dan bridge-nya. Jangan menyebut semua chain cepat sebagai Layer 2.
 
-### Kenapa lebih murah
+### Blob dan ketersediaan data
 
-Biaya L1 dibagi ke banyak transaksi. Seratus transaksi yang dikompres menjadi satu batch hanya membayar satu kali data dan satu kali komitmen di L1. Sejak EIP-4844, rollup juga bisa memakai blob untuk data yang lebih murah dibanding calldata.
+**Data availability (DA)** berarti peserta jaringan bisa memperoleh data yang diperlukan untuk memeriksa atau menyusun ulang keadaan rollup. Sebuah ringkasan hasil saja tidak cukup untuk mengetahui saldo setiap akun. Bahkan jika bukti keabsahan lolos, pengguna tetap membutuhkan data untuk menghitung saldo dan menyiapkan penarikan.
 
-Namun tidak gratis. Pengguna tetap membayar eksekusi di L2, biaya data L1, dan margin operator. Kalau L1 sedang mahal, biaya L2 ikut naik meskipun tidak sebesar transaksi L1 langsung.
+Sejak Dencun, EIP-4844 menyediakan **blob**, ruang data sementara dengan pasar biaya tersendiri. Rollup bisa memakai blob atau memasukkan data sebagai `calldata` transaksi. Kontrak Ethereum dapat membaca calldata langsung. Untuk blob, kontrak mengakses rujukan ke data tersebut, sementara peserta jaringan mengambil isinya lewat lapisan konsensus.
+
+Node Ethereum melayani data blob untuk jangka terbatas, sekitar 18 hari menurut aturan penyimpanan minimum. Pengarsip bisa menyimpan data lebih lama. Berakhirnya masa layanan ini tidak menghapus saldo L2. Jika suatu sistem menyimpan data di luar Ethereum dan hanya mengirim bukti ke L1, seperti **validium**, periksa siapa yang menjamin data tetap tersedia.
+
+### Upgrade mana yang sudah aktif?
+
+Status mainnet Ethereum per **23 Desember 2026**:
+
+<ul>
+  <li><strong>Pectra, aktif 7 Mei 2025.</strong> Kapasitas blob bertambah. Upgrade ini juga membawa delegasi EOA (EIP-7702) dan perubahan batas saldo efektif validator.</li>
+  <li><strong>Fusaka, aktif 3 Desember 2025.</strong> PeerDAS (EIP-7594) memungkinkan node memeriksa ketersediaan data blob dengan mengambil sampel bagian data dari node lain. Setiap node tidak perlu mengunduh semua blob.</li>
+  <li><strong>Glamsterdam, masih diuji.</strong> Sepolia sudah menjalankannya. Rencana mainnet mencakup pemisahan peran penyusun dan pengusul blok di tingkat protokol (ePBS), daftar akses per blok, serta perubahan biaya akses dan pembuatan state. Estimasi dari testnet bisa berbeda dari mainnet.</li>
+</ul>
+
+Periksa [status resmi di sumber belajar](#sumber) sebelum menggunakan angka protokol. Biaya yang kamu lihat di L2 bisa mencakup eksekusi, bagian biaya publikasi data L1, dan biaya operator. Jumlahnya dipengaruhi ukuran data setelah kompresi dan harga saat publikasi.
 
 <div class="lab" id="lab-l2">
   <div class="lab-head">
     <p class="lab-kicker">Lab 09</p>
     <h3>Banyak transaksi, satu batch</h3>
-    <p>Geser jumlah transaksi dan lihat bagaimana mereka dikelompokkan sebelum dikirim ke L1. Ini visualisasi konsep, bukan perhitungan biaya nyata.</p>
+    <p>Bandingkan 1.000 dan 1.100 transaksi. Dalam contoh ini, setiap batch menambah biaya tetap 1.000 gwei. Perhatikan rata-rata biaya tetap saat batch baru mulai terisi.</p>
   </div>
   <div class="lab-body">
-    <div class="field"> <label for="l2-count">Jumlah transaksi di L2: <output id="l2-count-out" for="l2-count">1.000</output></label> <input id="l2-count" type="range" min="100" max="5000" step="100" value="1000" /> <span class="hint">Satu batch di contoh ini berisi maksimum 1.000 transaksi.</span> </div>
+    <div class="field"> <label for="l2-count">Jumlah transaksi di L2: <output id="l2-count-out" for="l2-count">1.000</output></label> <input id="l2-count" type="range" min="100" max="5000" step="100" value="1000" /> <span class="hint">Satu titik mewakili 100 transaksi. Kapasitas contoh 1.000 transaksi per batch. Di jaringan nyata, ukuran data menentukan berapa blob yang dibutuhkan.</span> </div>
     <div class="l2-visual" id="l2-visual" aria-hidden="true"></div>
     <p class="readout" id="l2-output" aria-live="polite"></p>
     <p class="status" id="l2-status"></p>
@@ -57,7 +72,7 @@ Namun tidak gratis. Pengguna tetap membayar eksekusi di L2, biaya data L1, dan m
 ### Risiko yang sering diabaikan
 
 <ul>
-  <li><strong>Bridge:</strong> kontrak jembatan memegang aset dan menjadi target serangan. Riwayat kerugian bridge cukup panjang. Pakai jembatan resmi dan jumlah kecil saat mencoba.</li>
+  <li><strong>Bridge:</strong> jembatan meneruskan pesan antarjaringan. Sebagian jembatan mengunci aset asal dan menerbitkan token perwakilan. Periksa kontrak tujuan, jalur kembali, dan siapa yang memeriksa pesan.</li>
   <li><strong>Sequencer:</strong> banyak rollup masih memakai sequencer terpusat untuk mengurutkan transaksi. Kalau sequencer mati atau menyensor, pengalaman pengguna terganggu.</li>
   <li><strong>Admin key:</strong> upgrade kontrak bisa mengubah aturan. Periksa siapa yang memegang kunci dan berapa banyak pihak yang diperlukan.</li>
   <li><strong>Masa tunggu penarikan:</strong> menarik aset dari optimistic rollup ke L1 bisa memakan waktu. Jangan menjanjikan likuiditas instan tanpa memahami mekanismenya.</li>

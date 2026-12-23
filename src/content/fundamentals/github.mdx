@@ -8,34 +8,36 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 16<span class="chapter-type">KERJA</span></p>
-  <h2>Git mencatat di komputermu. GitHub membuat catatan itu bisa dibaca orang lain.</h2>
-  <p class="chapter-lead">GitHub adalah hosting untuk repository Git, ditambah alat kolaborasi: pull request, review, issue, dan automation. Kamu tidak perlu memakai GitHub untuk memakai Git, tetapi hampir semua proyek terbuka memakainya.</p>
+  <h2>Memeriksa perubahan sebelum menggabungkan kode</h2>
+  <p class="chapter-lead">GitHub menyimpan salinan repositori Git dan menyediakan tempat untuk membahas perubahan. Lewat pull request (PR), temanmu bisa membaca selisih kode, mencoba langkah pengujian, dan memberi komentar sebelum perubahan masuk ke cabang utama.</p>
   <ul class="goals">
     <li>Menghubungkan repository lokal ke remote.</li>
     <li>Memilih alur push, pull, dan pull request.</li>
-    <li>Menulis deskripsi perubahan yang bisa direview.</li>
+    <li>Memeriksa saran AI sebelum memasukkannya ke PR.</li>
     <li>Menjaga secret dan branch utama tetap aman.</li>
   </ul>
 </header>
 
 ### Remote dan alur dasar
 
+Lanjutkan latihan Bab 15 dari cabang `main`. Buat repositori kosong `pondasi-lab` di GitHub. Ganti `username` dengan akunmu dan gunakan alamat SSH jika sudah mengatur kunci SSH, atau salin URL HTTPS dari GitHub. Periksa `git remote -v` dulu. Jika `origin` sudah ada, cocokkan alamatnya dan lewati langkah penambahan. Jalankan perintah satu per satu.
+
 <div class="code-block">
   <div class="code-head"><span>terminal</span><button class="copy-btn" type="button" data-copy-target="code-16-remote">Salin</button></div>
   <Snippet id="code-16-remote" lang="bash" code={`git remote add origin git@github.com:username/pondasi-lab.git
-  git branch -M main
   git push -u origin main
 
-  # Mulai fitur
-  git switch -c feat/token-filter
-  git add .
-  git commit -m "feat: tambah filter status token"
-  git push -u origin feat/token-filter
+  git switch -c docs/contoh
+  # Tambahkan satu contoh penggunaan ke README.md di editor.
+  git diff
+  git add README.md
+  git diff --staged
+  git commit -m "docs: tambah contoh penggunaan"
+  git push -u origin docs/contoh
 
-  # Setelah pull request digabung
+  # Lanjutkan setelah PR ke main digabung di GitHub.
   git switch main
-  git pull --ff-only
-  git branch -d feat/token-filter`} />
+  git pull --ff-only`} />
 </div>
 
 `git push -u` menyimpan remote dan branch sebagai upstream, sehingga push berikutnya cukup `git push`. `git pull --ff-only` menolak merge otomatis yang tidak bisa di-fast-forward, sehingga kamu bisa memeriksa riwayat sebelum menggabungkan.
@@ -65,31 +67,46 @@ import Snippet from "../../components/Snippet.astro"
   </li>
 </ol>
 
+### Memeriksa saran AI
+
+Misalnya, AI menyarankan `Number(supplyWei) / 1e18`. Coba masukkan `"1000000000000000001"` untuk ETH. Hasil `1` menghilangkan satu wei. Untuk USDC, pembagi `1e18` juga salah karena contoh kita memakai enam desimal. Tolak perubahan itu dan uji `formatUnits` dengan kedua kasus tadi.
+
+<ol>
+  <li>Berikan contoh masukan dan keluaran yang kamu harapkan. Hilangkan isi `.env`, token akses, data pribadi, dan kode yang tidak boleh dibagikan.</li>
+  <li>Jika AI menyarankan paket, periksa nama, pemelihara, dokumentasi, dan kecocokan versinya. Baca setiap perintah sebelum menjalankannya. Hindari saran yang mematikan `strict` atau memaksa npm melewati konflik.</li>
+  <li>Periksa `git diff`, termasuk perubahan lockfile. Coba data normal, kosong, salah tipe, dan satu unit terkecil. Minta alasan untuk setiap perubahan yang belum kamu pahami.</li>
+  <li>Catat pengujian yang benar-benar kamu jalankan di PR. Sertakan hasil sebelum dan sesudah perbaikan agar orang lain bisa mengulanginya.</li>
+</ol>
+
 ### Issue, Actions, dan secret
 
-Issue menyimpan pekerjaan dan keputusan yang perlu diingat. GitHub Actions menjalankan test dan build saat push atau pull request. Secret Actions disimpan terenkripsi dan hanya tersedia di workflow, bukan di kode. Untuk proyek Next.js, workflow minimal menjalankan `npm ci`, `npm run typecheck`, dan `npm run build`.
+Gunakan issue untuk mencatat masalah dan langkah reproduksi. GitHub Actions bisa menjalankan pemeriksaan otomatis (CI) saat ada PR atau push ke `main`. Simpan contoh berikut di proyek Denominasi setelah Bab 17, saat `package-lock.json` dan skrip npm sudah tersedia. Alur ini tidak membutuhkan kunci API.
 
 <div class="code-block">
   <div class="code-head"><span>.github/workflows/ci.yml</span><button class="copy-btn" type="button" data-copy-target="code-16-ci">Salin</button></div>
   <Snippet id="code-16-ci" lang="yaml" code={`name: CI
 
-  on:
-    push:
-      branches: [main]
-    pull_request:
+on:
+  push:
+    branches: [main]
+  pull_request:
 
-  jobs:
-    build:
-      runs-on: ubuntu-latest
-      steps:
-        - uses: actions/checkout@v4
-        - uses: actions/setup-node@v4
-          with:
-            node-version: 22
-            cache: npm
-        - run: npm ci
-        - run: npm run typecheck
-        - run: npm run build`} />
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build`} />
 </div>
 
 ### Branch protection dan review

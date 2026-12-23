@@ -8,8 +8,8 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 16<span class="chapter-type">DEPLOY</span></p>
-  <h2>Testnet adalah latihan dengan konsekuensi sosial.</h2>
-  <p class="chapter-lead">ETH testnet tidak punya nilai ekonomi, tetapi kebiasaan yang kamu bangun di sana berpindah ke mainnet. Gunakan keystore, verifikasi source, dan catat setiap alamat.</p>
+  <h2>Deploy opsional ke Sepolia</h2>
+  <p class="chapter-lead">Selesaikan deploy lokal di Bab 15 dahulu. Sepolia adalah jaringan publik. Gunakan akun terpisah dengan ETH uji dan periksa ID jaringan sebelum menandatangani transaksi.</p>
   <ul class="goals">
     <li>Menyiapkan RPC, faucet, dan akun testnet.</li>
     <li>Menyimpan private key di keystore, bukan file teks.</li>
@@ -35,7 +35,7 @@ import Snippet from "../../components/Snippet.astro"
   </li>
   <li>
     <strong>Konfigurasi RPC alias</strong>
-    <p>Tambahkan `[rpc_endpoints] sepolia = "${SEPOLIA_RPC_URL}"` agar perintah memakai nama, bukan URL panjang.</p>
+    <p>Bab 03 sudah menyediakan alias `sepolia` di `[rpc_endpoints]`. Atur `SEPOLIA_RPC_URL` di lingkungan terminal. Untuk verifikasi Etherscan, atur juga `ETHERSCAN_API_KEY`. Pastikan `.env` lokal masuk `.gitignore` jika kamu memakainya.</p>
   </li>
 </ol>
 
@@ -50,7 +50,7 @@ import Snippet from "../../components/Snippet.astro"
   cast wallet list
 
   # cek alamat dari keystore
-  cast wallet address --keystore ~/.foundry/keystores/deployer`} />
+  cast wallet address --account deployer`} />
 </div>
 
 Perintah `forge script ... --account deployer` memakai keystore dan meminta password saat dibutuhkan. Ini lebih aman daripada `--private-key` yang bisa tersimpan di history shell dan log proses. Untuk mainnet, pertimbangkan hardware wallet atau multisig, bukan keystore di laptop kerja.
@@ -59,40 +59,42 @@ Perintah `forge script ... --account deployer` memakai keystore dan meminta pass
 
 <div class="code-block">
   <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-16-deploy">Salin</button></div>
-  <Snippet id="code-16-deploy" lang="bash" code={`forge script script/DeployMiniVault.s.sol:DeployMiniVault \\
-    --rpc-url sepolia \\
-    --account deployer \\
-    --broadcast \\
-    --verify \\
-    --etherscan-api-key "$ETHERSCAN_API_KEY"`} />
+  <Snippet id="code-16-deploy" lang="bash" code={`(
+    set -e
+    SCRIPT=script/DeployMiniVault.s.sol:DeployMiniVault
+    ID=$(cast chain-id --rpc-url sepolia)
+    echo "Chain ID: $ID"
+    test "$ID" = 11155111
+    AKUN=$(cast wallet address --account deployer)
+    echo "Pengirim: $AKUN"
+    cast balance "$AKUN" --ether --rpc-url sepolia
+    forge script "$SCRIPT" --rpc-url sepolia --sender "$AKUN"
+    read -rp "Ketik sepolia untuk mengirim transaksi: " KONFIRMASI
+    test "$KONFIRMASI" = sepolia
+    forge script "$SCRIPT" --rpc-url sepolia --account deployer --sender "$AKUN" --broadcast
+  )`} />
 </div>
 
-<p>`--verify` meminta Foundry mengirim source dan pengaturan compiler ke verifier setelah deploy. Etherscan memakai API key tunggal untuk banyak chain di API v2; pilih chain lewat RPC atau `--chain sepolia`. Kalau kamu tidak punya API key, Sourcify bisa menjadi verifier alternatif tanpa key.</p>
+<p>Periksa ID `11155111`, alamat pemilik, dan saldo untuk gas sebelum mengetik konfirmasi. Setelah broadcast berhasil, jalankan `read -rp "Alamat MiniVault di Sepolia: " VAULT` di Bash dan masukkan alamat hasil deploy. Pilih salah satu perintah di bawah. Etherscan API v2 membaca `ETHERSCAN_API_KEY` dari environment. Sourcify bisa dipakai tanpa kunci itu.</p>
 
 <div class="code-block">
   <div class="code-head"><span>Verifikasi terpisah</span><button class="copy-btn" type="button" data-copy-target="code-16-verify">Salin</button></div>
   <Snippet id="code-16-verify" lang="bash" code={`# verifikasi dengan Etherscan
   forge verify-contract \\
     --chain sepolia \\
-    0xAlamatKontrak \\
+    "$VAULT" \\
     src/MiniVault.sol:MiniVault \\
     --watch
 
   # verifikasi lewat Sourcify
   forge verify-contract \\
-    0xAlamatKontrak \\
-    src/MiniVault.sol:MiniVault \\
-    --verifier sourcify
-
-  # kalau constructor punya argumen
-  forge verify-contract \\
     --chain sepolia \\
-    0xAlamatKontrak \\
-    src/Token.sol:Token \\
-    --constructor-args $(cast abi-encode "constructor(address)" 0xOwner)`} />
+    "$VAULT" \\
+    src/MiniVault.sol:MiniVault \\
+    --verifier sourcify --watch`} />
 </div>
 
-Verifikasi bukan formalitas. Ia memungkinkan orang lain membaca source yang benar-benar berjalan, membandingkan bytecode, dan berinteraksi lewat ABI. Kontrak tanpa verifikasi lebih sulit dipercaya, meskipun tidak otomatis jahat.
+Verifikasi mencocokkan kode dan konfigurasi dengan bytecode di jaringan. MiniVault tidak punya argumen constructor eksternal. Untuk TokenKelas yang menerima alamat, sertakan `--constructor-args "$(cast abi-encode 'constructor(address)' "$OWNER")"` dengan alamat pemilik awal. Jika verifikasi gagal, ulangi verifikasi pada alamat yang sama tanpa deploy ulang.
 
 ### Kalau verifikasi gagal
 
@@ -103,7 +105,7 @@ Verifikasi bukan formalitas. Ia memungkinkan orang lain membaca source yang bena
       <tr><th scope="col">Gejala</th><th scope="col">Penyebab</th><th scope="col">Perbaikan</th></tr>
     </thead>
     <tbody>
-      <tr><td>Bytecode tidak cocok</td><td>Versi compiler, optimizer, atau via&#95;ir berbeda</td><td>Cocokkan pengaturan build dengan yang dipakai saat deploy.</td></tr>
+      <tr><td>Bytecode tidak cocok</td><td>Source atau pengaturan build berbeda</td><td>Cocokkan commit, dependensi, solc 0.8.39, Prague, optimizer 200 runs dan `via_ir` dengan deploy.</td></tr>
       <tr><td>Constructor args salah</td><td>Argumen tidak di-encode atau urutannya salah</td><td>Gunakan `cast abi-encode` dan tempel hasilnya.</td></tr>
       <tr><td>API key ditolak</td><td>Key salah, chain tidak didukung, atau rate limit</td><td>Cek dashboard, gunakan chain yang benar, atau coba Sourcify.</td></tr>
       <tr><td>File source tidak ditemukan</td><td>Path kontrak salah</td><td>Gunakan format `src/Nama.sol:Nama`.</td></tr>

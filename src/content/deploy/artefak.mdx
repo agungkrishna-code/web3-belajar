@@ -8,7 +8,7 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 10<span class="chapter-type">FONDASI</span></p>
-  <h2>Alamat adalah hasil, bukan tebakan.</h2>
+  <h2>Catat alamat dan ABI dari rilis yang sama.</h2>
   <p class="chapter-lead">Setelah deploy, kamu punya lebih dari satu alamat: wallet deployer, kontrak, dan mungkin owner. Kamu juga punya ABI, bytecode, dan catatan transaksi. Menyimpan semuanya dengan rapi adalah bagian dari rilis, bukan pekerjaan tambahan.</p>
   <ul class="goals">
     <li>Membedakan address wallet, address kontrak, dan owner.</li>
@@ -28,33 +28,34 @@ import Snippet from "../../components/Snippet.astro"
     </thead>
     <tbody>
       <tr><td>Deployer</td><td>Wallet yang menandatangani transaksi deploy.</td><td>Ya, sebagai akun biasa.</td></tr>
-      <tr><td>Kontrak</td><td>Akun kontrak hasil deploy, punya code dan storage.</td><td>Hanya jika ada `receive` atau `fallback` payable.</td></tr>
+      <tr><td>Kontrak</td><td>Akun kontrak hasil deploy, punya code dan storage.</td><td>Melalui fungsi `payable`, `receive()` atau `fallback` payable.</td></tr>
       <tr><td>Owner</td><td>Alamat yang diberi hak admin oleh kontrak.</td><td>Tergantung apakah alamatnya wallet atau kontrak.</td></tr>
     </tbody>
   </table>
 </div>
 
-Mengirim ETH ke alamat kontrak yang tidak punya fungsi payable akan revert. Ini kesalahan umum saat orang mengira alamat kontrak adalah wallet. Sebaliknya, mengirim ETH ke owner tidak otomatis menyetor ke kontrak.
+Panggil `deposit()` dengan `value` untuk menambah saldo MiniVault. Transfer ETH langsung tanpa calldata memanggil `receive()`. MiniVault menerimanya sebagai donasi yang tidak bisa kamu tarik. Mengirim ETH ke owner juga tidak menambah saldo vault.
 
 ### ABI, bytecode, dan creation code
 
 <ul>
   <li><strong>ABI</strong> adalah deskripsi antarmuka: nama fungsi, tipe argumen, nama event, dan error. Frontend memakai ABI untuk meng-encode panggilan dan men-decode hasil.</li>
   <li><strong>Runtime bytecode</strong> adalah code yang disimpan di alamat kontrak dan dijalankan saat ada panggilan.</li>
-  <li><strong>Creation bytecode</strong> adalah bytecode yang dikirim saat deploy. Ia berisi runtime code ditambah logika constructor dan argumen constructor.</li>
+  <li><strong>Creation bytecode</strong> adalah kode pembuatan hasil kompilasi. Jika constructor punya argumen, alat deploy menambahkan encoding argumen di belakang kode ini.</li>
 </ul>
 
-Verifikasi mencocokkan source dan pengaturan kompilasi dengan creation bytecode yang tersimpan di chain. Kalau ABI berbeda, frontend bisa mengirim calldata yang salah. Kalau bytecode berbeda, explorer tidak bisa memverifikasi.
+Verifier membandingkan hasil kompilasi dengan kode di jaringan dan, jika tersedia, data pembuatan kontrak. `cast code` membaca runtime bytecode. Untuk deploy langsung, lihat Input Data di transaksi jika ingin memeriksa kode pembuatan.
 
 <div class="code-block">
   <div class="code-head"><span>Mengambil artefak dari Foundry</span><button class="copy-btn" type="button" data-copy-target="code-10-inspect">Salin</button></div>
-  <Snippet id="code-10-inspect" lang="bash" code={`forge inspect MiniVault abi
+  <Snippet id="code-10-inspect" lang="bash" code={`forge inspect MiniVault abi --json
   forge inspect MiniVault bytecode
   forge inspect MiniVault deployedBytecode
   forge inspect MiniVault storageLayout
 
   # cek code yang benar-benar ada di chain
-  cast code 0xAlamatKontrak --rpc-url sepolia`} />
+  cast code "$VAULT" --rpc-url sepolia
+  cast call "$VAULT" "owner()(address)" --rpc-url sepolia`} />
 </div>
 
 `cast code` mengembalikan runtime code. Kalau hasilnya `0x`, tidak ada kontrak di alamat itu pada chain tersebut. Periksa chain dan alamat sebelum menyalahkan frontend.
@@ -74,7 +75,10 @@ Simpan satu file JSON per deployment. Ini menjadi sumber kebenaran untuk fronten
     "owner": "0xALAMAT_OWNER",
     "txHash": "0xHASH_TRANSAKSI_DEPLOY",
     "blockNumber": 0,
-    "compiler": "0.8.24",
+    "compiler": "0.8.39",
+    "evmVersion": "prague",
+    "viaIR": false,
+    "openzeppelinContracts": "5.6.1",
     "optimizer": true,
     "optimizerRuns": 200,
     "constructorArgs": [],
@@ -88,22 +92,25 @@ Di Foundry, data mentah ada di `broadcast/DeployMiniVault.s.sol/11155111/run-lat
 
 ### Alamat di frontend
 
-Frontend sebaiknya membaca alamat dari konfigurasi per chain, bukan dari satu konstanta global. Kalau aplikasi hanya mendukung Sepolia, tolak chain lain dengan pesan yang jelas. Kalau nanti ada mainnet, alamatnya berbeda dan ABI bisa berubah.
+Di frontend, simpan kode berikut di `contracts/addresses.ts`. Isi `.env.local` sesuai Bab 15. Jika jaringan atau alamat belum sesuai, fungsi mengembalikan `undefined` agar UI bisa menghentikan transaksi. Periksa juga `cast code` dan `owner()` karena format alamat saja tidak membuktikan identitas kontrak.
 
 <div class="code-block">
   <div class="code-head"><span>Address registry</span><button class="copy-btn" type="button" data-copy-target="code-10-registry">Salin</button></div>
-  <Snippet id="code-10-registry" lang="ts" code={`export const contracts = {
-    11155111: {
-      miniVault: "0xALAMAT_KONTRAK_SEPOLIA" as const
-    }
-  } satisfies Record<number, { miniVault: \`0x\${string}\` }>;
+  <Snippet id="code-10-registry" lang="ts" code={`import { isAddress, zeroAddress } from "viem";
+  import { sepolia } from "viem/chains";
 
-  export function getMiniVault(chainId: number) {
-    const entry = contracts[chainId as keyof typeof contracts];
-    if (!entry) throw new Error("Chain belum didukung: " + chainId);
-    return entry.miniVault;
-  }`} />
+  export function getMiniVault(chainId: number | undefined) {
+    if (chainId !== sepolia.id) return undefined;
+    if (process.env.NEXT_PUBLIC_CHAIN_ID !== String(chainId)) return undefined;
+    const address = process.env.NEXT_PUBLIC_SEPOLIA_VAULT;
+    if (!address || !isAddress(address) || address === zeroAddress) return undefined;
+    return address;
+  }
+
+  export const vaultAddress = getMiniVault(sepolia.id);`} />
 </div>
+
+Salin nilai `abi` dari `out/MiniVault.sol/MiniVault.json` ke `contracts/mini-vault.abi.ts` di frontend. Tulis `export const miniVaultAbi = ` di depan array JSON dan ` as const;` di akhir. Sertakan event dan custom error agar Viem bisa membaca `Deposited(akun, jumlah)` serta `InsufficientBalance()`. Jika memakai Remix atau Ignition, ambil ABI dari artefak jalur itu.
 
 <div class="warn">
   <span class="note-label">Jangan menebak alamat</span>

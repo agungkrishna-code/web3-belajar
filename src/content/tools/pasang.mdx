@@ -8,7 +8,7 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 02<span class="chapter-type">PRAKTIK</span></p>
-  <h2>Pasang sekali, verifikasi dua kali.</h2>
+  <h2>Pasang Foundry 1.7.1 dan jalankan test pertama</h2>
   <p class="chapter-lead">Foundry dipasang lewat foundryup. Di Windows ada satu jebakan besar: installer resmi membutuhkan Git Bash atau WSL, bukan PowerShell. Sisanya adalah PATH dan kebiasaan memeriksa versi.</p>
   <ul class="goals">
     <li>Memasang foundryup dan binary Foundry.</li>
@@ -25,29 +25,22 @@ Di macOS dan Linux, buka terminal biasa. Di Windows, buka <strong>Git Bash</stro
 <div class="code-block">
   <div class="code-head"><span>macOS / Linux / WSL</span><button class="copy-btn" type="button" data-copy-target="code-02-install">Salin</button></div>
   <Snippet id="code-02-install" lang="bash" code={`# pasang foundryup
-  curl -L https://foundry.paradigm.xyz | bash
-
-  # muat ulang shell, atau tutup dan buka terminal baru
-  source ~/.bashrc
-
-  # pasang binary stabil
-  foundryup`} />
+  curl -fsSL https://foundry.paradigm.xyz | bash
+  "$HOME/.foundry/bin/foundryup" --install v1.7.1`} />
 </div>
 
 <div class="code-block">
   <div class="code-head"><span>Windows Git Bash</span><button class="copy-btn" type="button" data-copy-target="code-02-win">Salin</button></div>
   <Snippet id="code-02-win" lang="bash" code={`# jalankan dari Git Bash, bukan PowerShell
-  curl -L https://foundry.paradigm.xyz | bash
-
-  # tutup terminal, buka Git Bash baru, lalu
-  foundryup
+  curl -fsSL https://foundry.paradigm.xyz | bash
+  "$HOME/.foundry/bin/foundryup" --install v1.7.1
 
   # kalau perintah tidak ditemukan, cek PATH
   echo $PATH
   ls ~/.foundry/bin`} />
 </div>
 
-`foundryup` mengunduh versi stabil terbaru dan menaruh binary di `~/.foundry/bin`. Perintah yang sama dipakai untuk memperbarui. Untuk memakai versi tertentu, misalnya saat mereproduksi bug lama, jalankan `foundryup --install 1.0.0` atau nightly. Jangan mencampur versi antar anggota tim tanpa mencatatnya.
+Buka terminal baru agar `~/.foundry/bin` masuk ke PATH. Jika `foundryup` sudah ada, cukup jalankan `foundryup --install v1.7.1`. Tanpa pilihan versi, `foundryup` mengambil rilis stabil terbaru.
 
 ### Verifikasi sebelum menulis kode
 
@@ -55,10 +48,10 @@ Jalankan empat perintah ini. Kalau salah satunya gagal, perbaiki sekarang sebelu
 
 <div class="term">
   <div class="term-head"><span>Terminal</span><span>cek instalasi</span></div>
-  <pre>{"$ forge --version\nforge 1.x.x\n$ cast --version\ncast 1.x.x\n$ anvil --version\nanvil 1.x.x\n$ chisel --version\nchisel 1.x.x"}</pre>
+  <pre>{"$ forge --version\n$ cast --version\n$ anvil --version\n$ chisel --version"}</pre>
 </div>
 
-Versi persis tidak penting selama semuanya dari instalasi yang sama. Yang penting: `forge` bisa memanggil compiler, dan `anvil` bisa membuka port lokal. Coba juga `forge --help` untuk melihat subperintah yang tersedia di versimu.
+Cari `1.7.1` di setiap keluaran. Jika berbeda, periksa `type -a forge` untuk melihat lokasi program yang dipilih shell. Pastikan `git --version` juga berhasil.
 
 ### Proyek pertama
 
@@ -66,15 +59,16 @@ Buat folder proyek di luar folder docs dan, untuk Windows, di luar folder yang d
 
 <div class="code-block">
   <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-02-init">Salin</button></div>
-  <Snippet id="code-02-init" lang="bash" code={`mkdir -p ~/dev/proyek-latihan
-  cd ~/dev/proyek-latihan
-
-  forge init
-  forge build
-  forge test`} />
+  <Snippet id="code-02-init" lang="bash" code={`mkdir -p ~/dev
+  cd ~/dev
+  forge init --no-deps proyek-latihan
+  cd proyek-latihan
+  forge install foundry-rs/forge-std@v1.18.0
+  forge build --use 0.8.39 --evm-version prague
+  forge test --use 0.8.39 --evm-version prague`} />
 </div>
 
-`forge init` membuat `src/`, `test/`, `script/`, `lib/forge-std`, dan `foundry.toml`. Test bawaan seharusnya lulus. Kalau folder sudah berisi file, gunakan folder kosong atau tambahkan `--force` hanya setelah kamu yakin tidak ada file penting yang tertimpa. Untuk proyek yang sudah punya repository Git, `--no-git` mencegah Foundry membuat repository baru.
+Jalankan satu baris setiap kali. Jika folder sudah ada, gunakan nama baru. Opsi `--no-deps` menunda pemasangan `forge-std` agar kamu bisa memilih tag `v1.18.0` sendiri. Tunggu unduhan compiler selesai dan cari `test_Increment` serta `testFuzz_SetNumber` di laporan. Bab 03 menyimpan pilihan compiler dan EVM agar kamu bisa menghilangkan kedua opsi itu.
 
 ### Masalah instalasi yang sering muncul
 
@@ -97,7 +91,7 @@ Buat folder proyek di luar folder docs dan, untuk Windows, di luar folder yang d
 
 <aside class="warn">
   <span class="note-label">Keamanan PATH</span>
-  <p>Jangan menambahkan folder unduhan acak ke PATH dan jangan menjalankan installer dari URL yang tidak kamu percaya. Foundry memverifikasi hash rilis, tetapi installer tetap kode yang berjalan di mesinmu. Baca perintah sebelum menekan Enter.</p>
+  <p>Periksa alamat installer di dokumentasi resmi sebelum menjalankan perintah. Jangan tambahkan folder unduhan acak ke PATH. Baca hasil pemeriksaan rilis yang ditampilkan Foundryup.</p>
 </aside>
 
 <aside class="note">
@@ -107,9 +101,9 @@ Buat folder proyek di luar folder docs dan, untuk Windows, di luar folder yang d
 
 <div class="practice">
   <span class="note-label">Latihan</span>
-  <p>Pasang Foundry, buat proyek `proyek-latihan`, lalu jalankan `forge test -vvv`. Tempel nama test yang lulus dan jelaskan satu baris output trace yang kamu tidak pahami.</p>
+  <p>Ulangi perintah test di atas dengan tambahan `-vvvv`. Cari nama fungsi yang dipanggil saat Counter bertambah satu.</p>
   <details>
     <summary>Lihat jawaban</summary>
-    <p>Jawaban berbeda tiap versi. Yang penting kamu bisa menunjukkan nama test, status lulus, dan setidaknya satu baris call atau gas. Jika trace kosong, naikkan verbosity dan pastikan test benar-benar dijalankan.</p>
+    <p>Di `test_Increment`, cari `Counter::increment()` lalu `Counter::number()`. Test membandingkan hasil pembacaan kedua dengan 1.</p>
   </details>
 </div>

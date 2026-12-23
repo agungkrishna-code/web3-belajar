@@ -1,98 +1,60 @@
 ---
 order: 11
-title: "Flash loan attacks"
-group: "Tujuh vektor wajib"
+title: "Pelunasan flash loan"
+group: "Perlindungan pengguna"
 labs: 1
 ---
 
 import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
-  <p class="chapter-mark">Bab 09<span class="chapter-type">VEKTOR WAJIB</span></p>
-  <h2>Flash loan bukan bug. Ia pembesar bug.</h2>
-  <p class="chapter-lead">Flash loan memberi pinjaman tanpa jaminan selama dana dikembalikan dalam transaksi yang sama. Fitur ini sah dan berguna untuk arbitrase, likuidasi, dan refinancing. Masalahnya, siapa pun bisa memakai modal besar tanpa memilikinya. Bug yang tadinya tidak ekonomis menjadi menguntungkan dalam satu blok.</p>
+  <p class="chapter-mark">Bab 09<span class="chapter-type">PERLINDUNGAN</span></p>
+  <h2>Pinjaman yang lunas dalam satu transaksi</h2>
+  <p class="chapter-lead">Dalam model flash loan ERC-3156, penerima harus menyediakan pokok dan biaya sebelum transaksi selesai. Jika pelunasan gagal, perubahan dalam transaksi batal. Pengirim tetap bisa menanggung biaya jaringan.</p>
   <ul class="goals">
-    <li>Menjelaskan mekanisme atomik flash loan dan biayanya.</li>
-    <li>Memisahkan fitur pinjaman dari kerentanan protokol yang diserang.</li>
-    <li>Menghitung ambang profitabilitas serangan.</li>
-    <li>Merancang batas yang membuat serangan tidak lagi menguntungkan.</li>
+    <li>Hitung kewajiban dalam satuan token yang dipinjam.</li>
+    <li>Pisahkan biaya pinjaman dari anggaran gas.</li>
   </ul>
 </header>
 
-### Bagaimana satu transaksi bisa meminjam jutaan
+### Dana sementara dan kepemilikan
 
-<ol class="steps">
-  <li><strong>Kontrak meminta pinjaman.</strong> Pool mengirim dana ke kontrak penerima.</li>
-  <li><strong>Kontrak menjalankan strategi.</strong> Arbitrase, likuidasi, atau interaksi dengan protokol lain.</li>
-  <li><strong>Kontrak mengembalikan pokok dan biaya.</strong> Pool memeriksa saldo sebelum transaksi selesai.</li>
-  <li><strong>Jika gagal, seluruh transaksi revert.</strong> Tidak ada utang yang tertinggal, tidak ada dana yang hilang bagi pool.</li>
-</ol>
+Saldo selama transaksi dapat mencakup dana yang akan dikembalikan. Untuk menghitung hak jangka panjang seperti bobot suara, gunakan aturan pencatatan pada waktu yang ditetapkan. Untuk memeriksa kemampuan bayar, hitung kewajiban bersama aset.
 
-Biaya Aave V3 ditetapkan 0,05 persen saat deploy dan bisa diubah lewat governance. Bagi penyerang, biaya ini kecil dibandingkan keuntungan dari protokol yang salah menilai kolateral. Bagi protokol yang diserang, flash loan tidak memberi celah baru. Ia hanya menghilangkan kendala modal.
+Penyedia pinjaman menentukan biaya dan aturan pembulatan. ERC-3156 menyediakan `flashFee` untuk meminta biaya sesuai token dan jumlah. Aplikasi perlu memastikan sumber pinjaman dan jaringan yang disetujui, menetapkan batas biaya, serta menjelaskan siapa pembayar gas.
 
 <div class="code-block">
-  <div class="code-head"><span>Bentuk penerima flash loan</span><button class="copy-btn" type="button" data-copy-target="code-09-flash">Salin</button></div>
-  <Snippet id="code-09-flash" lang="solidity" code={`contract Receiver is IFlashLoanSimpleReceiver {
-      function executeOperation(
-          address asset,
-          uint256 amount,
-          uint256 premium,
-          address initiator,
-          bytes calldata params
-      ) external returns (bool) {
-          require(msg.sender == address(POOL), "bukan pool");
-          require(initiator == address(this), "pemrakarsa salah");
-
-          // Strategi di sini. Semua dalam satu transaksi.
-          _runStrategy(asset, amount, params);
-
-          uint256 owed = amount + premium;
-          IERC20(asset).approve(address(POOL), owed);
-          return true;
-      }
-  }`} />
+  <div class="code-head"><span>Simulasi tanpa biaya tambahan</span><button class="copy-btn" type="button" data-copy-target="code-09-flash">Salin</button></div>
+  <Snippet id="code-09-flash" lang="text" code={`Pokok: 10.000 unit token
+Biaya contoh: 5 bps = 0,05% = 5 unit token
+Kewajiban: 10.005 unit token
+Gas: dihitung terpisah dalam aset jaringan`} />
 </div>
-
-### Rantai serangan yang umum
-
-Pinjaman besar dipakai untuk menggeser harga oracle, membuka posisi dengan kolateral yang dinilai terlalu tinggi, lalu meninggalkan posisi. Biaya pinjaman dan slippage dibayar dari hasil pinjaman baru. Jika protokol membatasi harga per blok, batas pinjaman, atau memakai TWAP, rantai ini terputus di salah satu mata.
 
 <div class="lab" id="lab-flashloan">
   <div class="lab-head">
     <p class="lab-kicker">Lab 07</p>
-    <h3>Kapan serangan menjadi ekonomis?</h3>
-    <p>Model sederhana: penyerang meminjam dana, memakai seluruhnya untuk membeli kolateral, menggeser harga oracle, lalu meminjam terhadap kolateral yang dinilai terlalu tinggi. Laba dihitung setelah biaya flash loan dan gas.</p>
+    <h3>Cek dana pelunasan dan anggaran gas</h3>
+    <p>Simulasi membulatkan biaya pinjaman ke atas dalam unit token terkecil. Contoh memakai ETH untuk gas, dengan satuan gwei. Angka ini hanya untuk latihan.</p>
   </div>
   <div class="lab-body">
     <div class="field-row-3">
-      <div class="field"> <label for="fl-amount">Pinjaman (USD)</label> <input id="fl-amount" type="number" value="1000000" min="1000" step="10000" inputmode="numeric" /> </div>
-      <div class="field"> <label for="fl-fee">Biaya flash loan (bps)</label> <input id="fl-fee" type="number" value="5" min="0" max="1000" step="1" inputmode="numeric" /> </div>
-      <div class="field"> <label for="fl-ltv">LTV pinjaman (persen)</label> <input id="fl-ltv" type="number" value="80" min="1" max="95" step="1" inputmode="numeric" /> </div>
+      <div class="field"><label for="fl-amount">Pokok (unit token)</label><input id="fl-amount" type="number" required value="10000" min="1" max="1000000" /></div>
+      <div class="field"><label for="fl-fee">Biaya (bps)</label><input id="fl-fee" type="number" required value="5" min="0" max="10000" /></div>
+      <div class="field"><label for="fl-ltv">Dana tersedia (unit token)</label><input id="fl-ltv" type="number" required value="10004" min="0" max="2000000" /></div>
     </div>
     <div class="field-row">
-      <div class="field"> <label for="fl-inflation">Harga oracle naik (persen)</label> <input id="fl-inflation" type="number" value="40" min="0" max="1000" step="1" inputmode="numeric" /> </div>
-      <div class="field"> <label for="fl-gas">Gas dan biaya lain (USD)</label> <input id="fl-gas" type="number" value="300" min="0" step="50" inputmode="numeric" /> </div>
+      <div class="field"><label for="fl-inflation">Anggaran gas (gwei)</label><input id="fl-inflation" type="number" required value="500000" min="0" max="1000000000" /></div>
+      <div class="field"><label for="fl-gas">Perkiraan gas (gwei)</label><input id="fl-gas" type="number" required value="400000" min="1" max="1000000000" /></div>
     </div>
     <dl class="readout-grid" id="fl-out">
-      <div>
-        <dt>Nilai kolateral</dt>
-        <dd id="fl-collateral">1.400.000 USD</dd>
-      </div>
-      <div>
-        <dt>Pinjaman baru</dt>
-        <dd id="fl-borrow">1.120.000 USD</dd>
-      </div>
-      <div>
-        <dt>Biaya pinjaman</dt>
-        <dd id="fl-cost">500 USD</dd>
-      </div>
-      <div>
-        <dt>Laba bersih</dt>
-        <dd id="fl-profit">0 USD</dd>
-      </div>
+      <div><dt>Biaya (token)</dt><dd id="fl-cost">-</dd></div>
+      <div><dt>Total pelunasan (token)</dt><dd id="fl-borrow">-</dd></div>
+      <div><dt>Kekurangan (token)</dt><dd id="fl-collateral">-</dd></div>
+      <div><dt>Anggaran gas</dt><dd id="fl-profit">-</dd></div>
     </dl>
-    <div class="lab-actions"> <button class="btn btn-primary" id="fl-run" type="button">Hitung kelayakan</button> <button class="btn btn-quiet" id="fl-reset" type="button">Nilai awal</button> </div>
-    <p class="status" id="fl-status" role="status" aria-live="polite"></p>
-    <p class="lab-note">Model mengabaikan slippage, biaya swap, dan likuidasi setelah harga kembali. Ia menunjukkan ambang, bukan rencana serangan. Perhatikan bahwa pada LTV 80 persen, kenaikan harga 40 persen sudah cukup membuat pinjaman baru melebihi pokok ditambah biaya.</p>
+    <div class="lab-actions"><button class="btn btn-primary" id="fl-run" type="button">Periksa pelunasan</button><button class="btn btn-quiet" id="fl-reset" type="button">Nilai awal</button></div>
+    <p class="status" id="fl-status" role="status">Belum diperiksa.</p>
+    <p class="lab-note">Ubah dana tersedia menjadi 10.005 unit, lalu kurangi anggaran gas. Kedua syarat harus terpenuhi dalam simulasi ini.</p>
   </div>
 </div>

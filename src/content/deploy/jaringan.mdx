@@ -9,8 +9,8 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 02<span class="chapter-type">FONDASI</span></p>
-  <h2>Sepolia adalah pelabuhan latihan, bukan mainnet versi murah.</h2>
-  <p class="chapter-lead">Sepolia adalah testnet publik yang direkomendasikan ethereum.org untuk pengembangan aplikasi. Ia memakai aturan EVM yang sama, punya explorer publik, dan bisa dihubungkan ke wallet seperti mainnet. Yang berbeda adalah nilai dananya, validatornya, dan umur jaringannya.</p>
+  <h2>Pilih Sepolia untuk menguji dApp Ethereum.</h2>
+  <p class="chapter-lead">Ethereum.org merekomendasikan Sepolia untuk menguji aplikasi dan kontrak. Nama Sepolia juga muncul di jaringan lain. Periksa chain ID sebelum meminta test ETH atau menyetujui transaksi.</p>
   <ul class="goals">
     <li>Menempatkan mainnet, Sepolia, Hoodi, L2 testnet, dan Anvil pada peta yang jelas.</li>
     <li>Menghafal fakta jaringan yang dibutuhkan wallet dan frontend.</li>
@@ -23,7 +23,7 @@ import Snippet from "../../components/Snippet.astro"
 
 <div class="table-wrap">
   <table>
-    <caption>Jaringan Ethereum dan perannya, per November 2026.</caption>
+    <caption>Jaringan untuk latihan dan pembanding, diperiksa 23 Desember 2026.</caption>
     <thead>
       <tr><th scope="col">Jaringan</th><th scope="col">Chain ID</th><th scope="col">Dipakai untuk</th><th scope="col">Catatan</th></tr>
     </thead>
@@ -31,7 +31,8 @@ import Snippet from "../../components/Snippet.astro"
       <tr><td>Ethereum Mainnet</td><td>`1`</td><td>Aplikasi dan dana nyata</td><td>Kesalahan berbiaya uang sungguhan.</td></tr>
       <tr><td>Sepolia</td><td>`11155111`</td><td>Pengembangan aplikasi dan kontrak</td><td>Rekomendasi default untuk dApp.</td></tr>
       <tr><td>Hoodi</td><td>`560048`</td><td>Pengujian validator dan upgrade protokol</td><td>Bukan tempat utama untuk dApp biasa.</td></tr>
-      <tr><td>L2 testnet, misalnya Arbitrum Sepolia</td><td>`421614`</td><td>Menguji aplikasi di rollup</td><td>Alamat kontrak dan RPC berbeda dari Sepolia.</td></tr>
+      <tr><td>Arbitrum Sepolia</td><td>`421614`</td><td>Menguji dApp di rollup Arbitrum</td><td>Saldo dan kontrak terpisah dari Ethereum Sepolia.</td></tr>
+      <tr><td>Base Sepolia</td><td>`84532`</td><td>Latihan L2 di Bab 20</td><td>Gunakan RPC Base dan explorer BaseScan.</td></tr>
       <tr><td>Anvil</td><td>`31337`</td><td>Iterasi lokal</td><td>Hanya ada di komputermu.</td></tr>
     </tbody>
   </table>
@@ -55,8 +56,8 @@ Sejak September 2025, [dokumentasi jaringan Ethereum](https://ethereum.org/en/de
   <div>
     <h4>Perilaku jaringan</h4>
     <ul>
-      <li>EVM yang sama dengan mainnet, dengan aturan fork yang mengikuti pengembangan.</li>
-      <li>Blok baru sekitar 12 detik.</li>
+      <li>Jadwal aktivasi perubahan EVM bisa berbeda dari mainnet.</li>
+      <li>Satu slot Ethereum sekitar 12 detik. Slot bisa kosong.</li>
       <li>Validator dikelola tim client dan pengujian, bukan pasar terbuka.</li>
       <li>Test ETH tidak bernilai uang dan tidak bisa ditukar ke mainnet.</li>
     </ul>
@@ -87,7 +88,7 @@ Chain ID masuk ke proses tanda tangan transaksi. Ia mencegah transaksi yang dita
   }`} />
 </div>
 
-`0xaa36a7` adalah 11155111 dalam heksadesimal. Jangan menulis chain ID sebagai string desimal di field yang meminta hex. Ini kesalahan kecil yang membuat wallet menolak permintaan.
+`0xaa36a7` adalah 11155111 dalam heksadesimal. `rpc.sepolia.example` hanya penanda. Ganti dengan URL publik tepercaya yang sudah kamu periksa. Jika Sepolia sudah tersedia, cukup aktifkan tampilan jaringan uji lalu pilih Sepolia. Setelah menambahkan jaringan, pastikan wallet benar-benar sudah berpindah dengan `eth_chainId`.
 
 <div class="note">
   <span class="note-label">RPC di wallet bukan RPC di aplikasi</span>

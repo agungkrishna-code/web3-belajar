@@ -1,5 +1,3 @@
-/* Delta khusus modul Pondasi. Muat setelah base.css. */
-
 .hero-precision {
   padding: 18px;
   border: 1px solid var(--line-strong);
@@ -1086,15 +1084,4 @@
 
 .precision-verdict.precision-gap {
   color: var(--warn);
-}
-
-@keyframes quickbar-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }

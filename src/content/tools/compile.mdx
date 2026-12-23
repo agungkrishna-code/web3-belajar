@@ -9,8 +9,8 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 04<span class="chapter-type">PRAKTIK</span></p>
-  <h2>Compiler adalah reviewer pertama, bukan musuh.</h2>
-  <p class="chapter-lead">Error compiler biasanya lebih jelas daripada error transaksi. Sayangnya pemula sering menyalin pesan ke mesin pencari sebelum membaca file, baris, dan jenis errornya.</p>
+  <h2>Baca pesan compiler dan hasil build</h2>
+  <p class="chapter-lead">Mulai dari nama file, nomor baris, dan jenis kesalahan. Jika impor gagal, cek lokasi file sebelum mengubah kontrak.</p>
   <ul class="goals">
     <li>Menjalankan build dan membaca artifact yang dihasilkan.</li>
     <li>Memakai inspect untuk melihat ABI, bytecode, dan storage layout.</li>
@@ -28,17 +28,17 @@ import Snippet from "../../components/Snippet.astro"
   # build ulang dari nol
   forge build --force
 
-  # build saat file berubah
-  forge build --watch
-
   # lihat ukuran kontrak
   forge build --sizes
 
   # paksa versi compiler tertentu
-  forge build --use 0.8.24
+  forge build --use 0.8.39 --evm-version prague
 
   # tanpa jaringan, memakai cache compiler
-  forge build --offline`} />
+  forge build --offline
+
+  # jalankan terpisah, hentikan dengan Ctrl+C
+  forge build --watch`} />
 </div>
 
 Hasil build ada di `out/`. Untuk setiap kontrak, Foundry menulis JSON yang berisi ABI, bytecode, deployed bytecode, metadata, daftar method, dan kadang storage layout. File ini yang dipakai script, cast, dan tool lain. Jangan mengedit artifact; ia akan dibuat ulang saat build berikutnya.
@@ -78,7 +78,7 @@ Jangan mencampur tiga hal: compiler tidak bisa memahami kode, test menemukan per
   </div>
   <div>
     <h4>Transaction error</h4>
-    <p>Transaksi dikirim lalu revert, kehabisan gas, atau ditolak RPC. State mungkin sudah berubah sebelum revert, tetapi seluruh transaksi dibatalkan.</p>
+    <p>RPC bisa menolak transaksi sebelum masuk blok. Jika transaksi masuk blok dan gagal, perubahan kontrak dibatalkan. Pengirim tetap membayar gas dan nonce bertambah.</p>
   </div>
 </div>
 
@@ -111,7 +111,7 @@ Jangan mencampur tiga hal: compiler tidak bisa memahami kode, test menemukan per
   <div class="lab-body">
     <div id="error-cases">
       <div class="error-case" data-answer="versi">
-        <code class="err-code">Error: Source file requires different compiler version (current compiler is 0.8.20) - note that this pragma is ^0.8.24.</code>
+        <code class="err-code">Error: Source file requires different compiler version (current compiler is 0.8.38). Pragma: ^0.8.39.</code>
         <div class="field"> <label for="err-1">Penyebab</label> <select id="err-1"> <option value="">Pilih penyebab</option> <option value="versi">Pragma meminta versi compiler yang berbeda</option> <option value="import">Dependency belum terpasang</option> <option value="size">Runtime code melewati batas ukuran</option> </select> </div>
       </div>
       <div class="error-case" data-answer="import">

@@ -1,109 +1,58 @@
 ---
 order: 10
-title: "Front-running dan MEV"
-group: "Tujuh vektor wajib"
+title: "Urutan transaksi dan MEV"
+group: "Perlindungan pengguna"
 labs: 1
 ---
 
 import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
-  <p class="chapter-mark">Bab 08<span class="chapter-type">VEKTOR WAJIB</span></p>
-  <h2>Transaksimu terlihat sebelum dieksekusi.</h2>
-  <p class="chapter-lead">Mempool adalah ruang tunggu publik. Siapa pun yang melihat transaksi bisa menaruh transaksi lain sebelum atau sesudahnya dengan bayaran gas lebih tinggi. Fenomena ini disebut MEV, maximal extractable value. Bagi pengguna, hasilnya sering berupa harga yang lebih buruk, transaksi yang gagal, atau peluang yang diambil orang lain.</p>
+  <p class="chapter-mark">Bab 08<span class="chapter-type">PERLINDUNGAN</span></p>
+  <h2>Tentukan hasil minimum sebelum menukar token</h2>
+  <p class="chapter-lead">Dompet menampilkan perkiraan 1.000 unit token. Saat transaksi diproses, harga sudah berubah. Jika kamu hanya bersedia menerima selisih 1%, batas penerimaanmu adalah 990 unit.</p>
   <ul class="goals">
-    <li>Menjelaskan front-running, back-running, dan sandwich.</li>
-    <li>Melindungi transaksi dengan slippage, deadline, dan jalur privat.</li>
-    <li>Membedakan MEV yang menguntungkan pasar dan yang merugikan pengguna.</li>
-    <li>Mengukur dampak urutan transaksi pada hasil swap.</li>
+    <li>Bedakan perkiraan hasil, hasil minimum, dan waktu kedaluwarsa.</li>
+    <li>Tentukan kapan aplikasi perlu meminta perkiraan baru.</li>
   </ul>
 </header>
 
-### Anatomi sandwich
+### Mengapa hasil bisa berbeda?
 
-<ol class="steps">
-  <li><strong>Penyerang melihat transaksi beli.</strong> Transaksi korban menunggu di mempool dengan batas slippage tertentu.</li>
-  <li><strong>Penyerang membeli lebih dulu.</strong> Harga naik sebelum transaksi korban dieksekusi.</li>
-  <li><strong>Korban membeli di harga yang lebih tinggi.</strong> Jika masih dalam batas slippage, transaksi berhasil.</li>
-  <li><strong>Penyerang menjual setelahnya.</strong> Keuntungan berasal dari selisih harga yang dibayar korban.</li>
-</ol>
+Transaksi dapat menunggu dalam antrean atau *mempool* sebelum masuk blok. Urutan eksekusi memengaruhi kondisi pasar. MEV adalah nilai yang dapat diperoleh dari pemilihan dan pengurutan transaksi. Istilah *front-running* merujuk pada transaksi yang sengaja didahulukan setelah informasi transaksi lain diketahui. Jalur pengiriman privat bisa membatasi penyebaran informasi, tetapi hasil akhir tetap bergantung pada eksekusi.
 
-Jika korban memasang slippage terlalu ketat, transaksi gagal dan penyerang hanya membayar gas. Jika terlalu longgar, korban menerima harga yang jauh lebih buruk. Perlindungan yang benar bukan "slippage besar agar transaksi selalu berhasil", melainkan batas yang sesuai dengan nilai yang bisa diterima.
+*Slippage* adalah selisih antara perkiraan dan hasil eksekusi. Untuk pertukaran dengan jumlah masukan tetap, minta kontrak menegakkan batas minimum keluaran. Tenggat membatasi waktu berlaku permintaan. Keduanya perlu terlihat saat pengguna menyetujui transaksi.
 
 <div class="code-block">
-  <div class="code-head"><span>Batas yang harus ikut transaksi</span><button class="copy-btn" type="button" data-copy-target="code-08-swap">Salin</button></div>
-  <Snippet id="code-08-swap" lang="solidity" code={`function swapExactETHForTokens(
-      uint256 amountOutMin,
-      address[] calldata path,
-      address to,
-      uint256 deadline
-  ) external payable {
-      require(block.timestamp <= deadline, "transaksi kedaluwarsa");
-
-      uint256[] memory amounts = router.swapExactETHForTokens{
-          value: msg.value
-      }(amountOutMin, path, to, deadline);
-
-      require(amounts[amounts.length - 1] >= amountOutMin, "slippage");
-  }`} />
-</div>
-
-`amountOutMin` dan `deadline` harus dihitung di klien dari harga saat itu, bukan ditulis sebagai nol. Nilai nol berarti kamu menerima harga apa pun.
-
-### Pilihan perlindungan
-
-<div class="table-wrap">
-  <table>
-    <caption>Metode mitigasi dan batasnya.</caption>
-    <thead>
-      <tr><th scope="col">Metode</th><th scope="col">Melindungi dari</th><th scope="col">Tidak melindungi dari</th></tr>
-    </thead>
-    <tbody>
-      <tr><td>Slippage minimum</td><td>Harga eksekusi yang jauh dari harapan.</td><td>Transaksi gagal berulang dan biaya gas.</td></tr>
-      <tr><td>Deadline</td><td>Transaksi yang dieksekusi terlalu lama setelah ditandatangani.</td><td>Perubahan harga dalam blok yang sama.</td></tr>
-      <tr><td>Private relay</td><td>Transaksi terlihat di mempool publik.</td><td>Penyerang yang menguasai builder atau validator.</td></tr>
-      <tr><td>Commit-reveal</td><td>Niat transaksi diketahui sebelum eksekusi.</td><td>Kebocoran pada tahap reveal.</td></tr>
-      <tr><td>Batch auction</td><td>Urutan yang menguntungkan satu pihak.</td><td>Desain batch yang buruk atau operator nakal.</td></tr>
-    </tbody>
-  </table>
+  <div class="code-head"><span>Contoh batas dalam unit terkecil token</span><button class="copy-btn" type="button" data-copy-target="code-08-swap">Salin</button></div>
+  <Snippet id="code-08-swap" lang="text" code={`Perkiraan: 1.000 unit
+Toleransi: 1% = 100 basis poin
+Minimum: 1.000 × (10.000 - 100) / 10.000 = 990 unit
+Hasil 990: memenuhi batas
+Hasil 989: batalkan pertukaran`} />
 </div>
 
 <div class="lab" id="lab-frontrunning">
   <div class="lab-head">
     <p class="lab-kicker">Lab 06</p>
-    <h3>Kirim transaksi ke mempool publik, lalu lihat sandwich.</h3>
-    <p>Kamu membeli ETH senilai 50.000 USD dari pool 1.000 ETH dan 2.000.000 USD. Penyerang memakai 100.000 USD untuk mendahului. Atur toleransi slippage dan bandingkan jalur publik dengan relay privat.</p>
+    <h3>Bandingkan hasil dengan batas pengguna</h3>
+    <p>Simulasi ini menganggap tenggat masih berlaku. Satu basis poin (bps) sama dengan 0,01%. Lab membulatkan batas ke atas ke unit utuh agar toleransi tidak terlewati.</p>
   </div>
   <div class="lab-body">
     <div class="field-row-3">
-      <div class="field"> <label for="fr-amount">Pembelianmu (USD)</label> <input id="fr-amount" type="number" value="50000" min="10" step="100" inputmode="numeric" /> </div>
-      <div class="field"> <label for="fr-slippage">Toleransi slippage (persen)</label> <input id="fr-slippage" type="number" value="10" min="0" max="50" step="0.1" inputmode="decimal" /> </div>
-      <div class="field"> <label for="fr-attack">Modal penyerang (USD)</label> <input id="fr-attack" type="number" value="100000" min="0" step="1000" inputmode="numeric" /> </div>
+      <div class="field"><label for="fr-amount">Perkiraan (unit)</label><input id="fr-amount" type="number" required value="1000" min="1" max="1000000" /></div>
+      <div class="field"><label for="fr-slippage">Toleransi (bps)</label><input id="fr-slippage" type="number" required value="100" min="0" max="9999" /></div>
+      <div class="field"><label for="fr-attack">Hasil simulasi (unit)</label><input id="fr-attack" type="number" required value="989" min="0" max="1000000" /></div>
     </div>
     <dl class="readout-grid" id="fr-out">
-      <div>
-        <dt>ETH tanpa sandwich</dt>
-        <dd id="fr-clean">2,49 ETH</dd>
-      </div>
-      <div>
-        <dt>ETH setelah sandwich</dt>
-        <dd id="fr-hit">2,49 ETH</dd>
-      </div>
-      <div>
-        <dt>Batas minimum</dt>
-        <dd id="fr-min">2,46 ETH</dd>
-      </div>
-      <div>
-        <dt>Hasil transaksi</dt>
-        <dd id="fr-result">Menunggu</dd>
-      </div>
-      <div>
-        <dt>Laba penyerang</dt>
-        <dd id="fr-profit">0 USD</dd>
-      </div>
+      <div><dt>Perkiraan</dt><dd id="fr-clean">-</dd></div>
+      <div><dt>Hasil simulasi</dt><dd id="fr-hit">-</dd></div>
+      <div><dt>Minimum</dt><dd id="fr-min">-</dd></div>
+      <div><dt>Keputusan</dt><dd id="fr-result">-</dd></div>
+      <div><dt>Selisih dari minimum</dt><dd id="fr-profit">-</dd></div>
     </dl>
-    <div class="lab-actions"> <button class="btn btn-primary" id="fr-public" type="button">Kirim ke mempool publik</button> <button class="btn btn-quiet" id="fr-private" type="button">Kirim lewat relay privat</button> </div>
-    <p class="status" id="fr-status" role="status" aria-live="polite">Belum ada transaksi.</p>
-    <p class="lab-note">Jika hasil sandwich di bawah batas minimum, transaksi korban revert dan penyerang harus menjual kembali tanpa keuntungan. Itu sebabnya slippage ketat mengurangi kerugian, tetapi juga membuat transaksi lebih mudah gagal saat pasar bergerak.</p>
+    <div class="lab-actions"><button class="btn btn-primary" id="fr-public" type="button">Periksa batas</button><button class="btn btn-quiet" id="fr-private" type="button">Nilai awal</button></div>
+    <p class="status" id="fr-status" role="status">Belum diperiksa.</p>
+    <p class="lab-note">Jika hasil terlalu rendah atau tenggat lewat, minta perkiraan baru. Jangan menaikkan toleransi secara otomatis. Transaksi yang sudah masuk blok dan gagal tetap bisa memakan gas.</p>
   </div>
 </div>

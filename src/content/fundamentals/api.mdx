@@ -9,11 +9,11 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 09<span class="chapter-type">DATA</span></p>
-  <h2>API adalah percakapan. Status adalah jawaban pertama.</h2>
-  <p class="chapter-lead">Request HTTP punya method, URL, header, dan kadang body. Response punya status, header, dan body. Sebagian besar bug integrasi bukan soal JSON, tetapi soal salah membaca status: menganggap 404 sebagai sukses, mengabaikan 429, atau mengira fetch reject saat server membalas 500.</p>
+  <h2>Membaca status HTTP sebelum mengolah data API</h2>
+  <p class="chapter-lead">API menjelaskan cara program meminta data atau menjalankan tindakan. Permintaan HTTP memuat metode, URL, header, dan kadang isi (*body*). Respons memuat status, header, dan bila ada, isi. Status 204 menandakan sukses tanpa isi. Memanggil `json()` di sini justru memicu kesalahan.</p>
   <ul class="goals">
     <li>Memilih method dan status yang sesuai.</li>
-    <li>Memahami bahwa `fetch` hanya reject saat gagal jaringan.</li>
+    <li>Membedakan penolakan promise `fetch` dan respons HTTP yang gagal.</li>
     <li>Menangani error HTTP, timeout, rate limit, dan body yang tidak valid.</li>
     <li>Menulis request yang tidak membocorkan secret dan tidak membanjiri server.</li>
   </ul>
@@ -22,7 +22,7 @@ import Snippet from "../../components/Snippet.astro"
 ### Anatomi request dan response
 
 <div class="code-block">
-  <div class="code-head"><span>request.json</span><button class="copy-btn" type="button" data-copy-target="code-09-request">Salin</button></div>
+  <div class="code-head"><span>Contoh pertukaran HTTP</span><button class="copy-btn" type="button" data-copy-target="code-09-request">Salin</button></div>
   <Snippet id="code-09-request" lang="http" code={`GET /api/tokens?chain=sepolia&limit=20 HTTP/1.1
   Host: example.com
   Accept: application/json
@@ -63,7 +63,7 @@ Method menjelaskan niat. `GET` membaca dan tidak boleh mengubah state. `POST` me
   <div class="lab-head">
     <p class="lab-kicker">Lab 07</p>
     <h3>Pilih status, lihat respons, dan tentukan tindakan.</h3>
-    <p>Lab menampilkan respons simulasi untuk beberapa status HTTP dan satu kegagalan jaringan. Perhatikan kapan `res.ok` bernilai true dan kapan fetch justru reject.</p>
+    <p>Pilih metode dan status, lalu tekan Tampilkan respons. Bandingkan 204, 429, dan kegagalan jaringan. Perhatikan kapan `res.ok` bernilai `true` dan kapan `fetch` menolak promise.</p>
   </div>
   <div class="lab-body">
     <div class="api-grid">
@@ -81,12 +81,14 @@ Method menjelaskan niat. `GET` membaca dan tidak boleh mengubah state. `POST` me
     </div>
     <aside class="note">
       <span class="note-label">Yang diamati</span>
-      <p>`fetch` resolve untuk 404 dan 500. Ia hanya reject saat request tidak pernah mendapat respons, misalnya DNS gagal, offline, atau dibatalkan. Karena itu periksa `response.ok` sebelum membaca body sebagai data sukses.</p>
+      <p>Status 404 dan 500 menghasilkan objek `Response` dengan `ok` bernilai `false`. URL yang tidak valid, pembatalan, atau gangguan jaringan bisa membuat `fetch` menolak promise. Di browser, aturan lintas situs (CORS) juga bisa mencegah kode membaca respons meskipun server menerima permintaan.</p>
     </aside>
   </div>
 </div>
 
-### Pola fetch yang jujur
+### Memeriksa daftar token
+
+Coba fungsi ini di konsol halaman Bab 17. Di sini kita hanya memerlukan jumlah baris. Bab 14 memeriksa isi setiap baris sebelum menghitung nilai aset.
 
 <div class="code-block">
   <div class="code-head"><span>fetch-token.js</span><button class="copy-btn" type="button" data-copy-target="code-09-fetch">Salin</button></div>
@@ -97,28 +99,23 @@ Method menjelaskan niat. `GET` membaca dan tidak boleh mengubah state. `POST` me
       signal
     });
 
-    const type = response.headers.get("content-type") || "";
-
-    if (!response.ok) {
-      const body = type.includes("application/json")
-        ? await response.json().catch(() => null)
-        : null;
-      throw new Error(
-        body?.message || \`Permintaan gagal dengan status \${response.status}\`
-      );
-    }
-
+    if (!response.ok) throw new Error(\`HTTP \${response.status}\`);
     if (response.status === 204) return [];
 
-    if (!type.includes("application/json")) {
+    const type = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+    if (type !== "application/json") {
       throw new Error("Respons bukan JSON. Periksa endpoint atau proxy.");
     }
 
-    return response.json();
-  }`} />
+    const body = await response.json();
+    if (!Array.isArray(body?.data)) throw new Error("Daftar tidak valid");
+    return body.data;
+  }
+
+  getTokens().then(rows => console.log(rows.length)).catch(console.error);`} />
 </div>
 
-Response body hanya bisa dibaca sekali. Kalau kamu sudah memanggil `response.json()`, memanggilnya lagi akan error. Simpan hasilnya di variabel. Untuk response error, baca body dengan aman memakai `.catch(() => null)` agar kegagalan parsing tidak menutupi status aslinya.
+Isi respons hanya bisa dibaca sekali. Simpan hasilnya di variabel. `Content-Type` menjelaskan format yang diklaim server. `response.json()` masih bisa gagal jika isi terpotong atau sintaks JSON rusak.
 
 ### Query, pagination, dan cache
 
@@ -126,18 +123,17 @@ Query parameter dipakai untuk filter dan pagination. Jangan menaruh data sensiti
 
 <div class="code-block">
   <div class="code-head"><span>query.js</span><button class="copy-btn" type="button" data-copy-target="code-09-query">Salin</button></div>
-  <Snippet id="code-09-query" lang="js" code={`const params = new URLSearchParams({
-    chain: "sepolia",
-    limit: "20",
-    cursor: lastId ?? ""
-  });
+  <Snippet id="code-09-query" lang="js" code={`function pageUrl(cursor) {
+    const params = new URLSearchParams({ chain: "sepolia", limit: "20" });
+    if (cursor !== null) params.set("cursor", cursor);
+    return \`/api/tokens?\${params}\`;
+  }
 
-  const response = await fetch(\`/api/tokens?\${params.toString()}\`);
-  const page = await response.json();
-
-  // page = { data: [...], next: "cursor-berikutnya" }
-  // Hentikan saat next null, bukan saat data.length === 0.`} />
+  console.log(pageUrl(null));
+  console.log(pageUrl("baris 20"));`} />
 </div>
+
+Kode ini hanya membentuk URL. Pada API contoh di awal bab, `next: null` menandai halaman terakhir. Untuk halaman lain, pastikan `next` berupa teks sebelum memakainya sebagai `cursor`. API lokal Bab 17 belum memakai pagination.
 
 <aside class="warn">
   <span class="note-label">Secret tidak pernah di client</span>

@@ -1,0 +1,27 @@
+import { initPipeline } from './pipeline.js';
+import { initConfig } from './config.js';
+import { initErrorLab } from './error-triage.js';
+import { initRemix } from './remix.js';
+import { initOz } from './openzeppelin.js';
+import { initUnitLab } from './unit-lab.js';
+import { initCheatLab } from './cheatcodes.js';
+import { initFuzzLab } from './fuzz.js';
+import { initInvariantLab } from './invariant.js';
+import { initAnvilLab } from './anvil.js';
+import { initDeployLab } from './deploy.js';
+import { initCastLab } from './cast.js';
+import { initTraceLab } from './trace.js';
+
+initPipeline();
+initConfig();
+initErrorLab();
+initRemix();
+initOz();
+initUnitLab();
+initCheatLab();
+initFuzzLab();
+initInvariantLab();
+initAnvilLab();
+initDeployLab();
+initCastLab();
+initTraceLab();

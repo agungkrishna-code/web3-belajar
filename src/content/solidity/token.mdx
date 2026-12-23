@@ -10,7 +10,7 @@ import Snippet from "../../components/Snippet.astro"
 <header class="chapter-head">
   <p class="chapter-mark">Bab 15<span class="chapter-type">PROYEK</span></p>
   <h2>Proyek 5: Basic Token.</h2>
-  <p class="chapter-lead">Menulis ERC-20 dari nol adalah ritual wajib. Setelah kamu merasakan sendiri allowance dan event, kamu akan mengerti kenapa OpenZeppelin ada, dan apa yang sebenarnya kamu warisi.</p>
+  <p class="chapter-lead">Alice memberi Bob izin memakai 50 token. Saat Bob memindahkan 20 token, kontrak perlu memperbarui dua saldo dan sisa izin. Ketiganya bisa kamu periksa dengan getter.</p>
   <ul class="goals">
     <li>Menerapkan transfer, approve, dan transferFrom.</li>
     <li>Menjaga invariant total supply.</li>
@@ -24,7 +24,7 @@ import Snippet from "../../components/Snippet.astro"
 <div class="code-block">
   <div class="code-head"><span>src/BasicToken.sol</span><button class="copy-btn" type="button" data-copy-target="code-15a">Salin</button></div>
   <Snippet id="code-15a" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   contract BasicToken {
       string public name;
@@ -59,6 +59,7 @@ import Snippet from "../../components/Snippet.astro"
       }
 
       function approve(address spender, uint256 value) external returns (bool) {
+          if (spender == address(0)) revert ZeroAddress();
           allowance[msg.sender][spender] = value;
           emit Approval(msg.sender, spender, value);
           return true;
@@ -81,14 +82,12 @@ import Snippet from "../../components/Snippet.astro"
       }
 
       function _transfer(address from, address to, uint256 value) private {
-          if (to == address(0)) revert ZeroAddress();
+          if (from == address(0) || to == address(0)) revert ZeroAddress();
 
           uint256 balance = balanceOf[from];
           if (balance < value) revert InsufficientBalance();
 
-          unchecked {
-              balanceOf[from] = balance - value;
-          }
+          balanceOf[from] = balance - value;
           balanceOf[to] += value;
 
           emit Transfer(from, to, value);
@@ -111,7 +110,7 @@ Beberapa detail penting:
 <div class="code-block">
   <div class="code-head"><span>test/BasicToken.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-15b">Salin</button></div>
   <Snippet id="code-15b" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   import {Test} from "forge-std/Test.sol";
   import {BasicToken} from "../src/BasicToken.sol";
@@ -149,12 +148,22 @@ Beberapa detail penting:
           vm.expectRevert(BasicToken.InsufficientBalance.selector);
           token.transfer(bob, 1);
       }
+
+      function testCabutIzin() public {
+          token.approve(alice, 50 * 1e18);
+          token.approve(alice, 0);
+          vm.expectRevert(BasicToken.InsufficientAllowance.selector);
+          vm.prank(alice);
+          token.transferFrom(address(this), bob, 1);
+          assertEq(token.balanceOf(bob), 0);
+          assertEq(token.balanceOf(address(this)), token.totalSupply());
+      }
   }`} />
 </div>
 
 ### Kenapa produksi memakai OpenZeppelin
 
-Kontrak di atas cukup untuk belajar, tetapi belum memenuhi seluruh ekspektasi ekosistem. OpenZeppelin menyediakan implementasi yang sudah melalui audit, menangani kasus tepi, dan menambahkan ekstensi seperti burn, mint, cap, pause, permit, dan snapshot. Perbandingan lengkap ada di Bab 19.
+`BasicToken` memperlihatkan perubahan saldo dan izin. Untuk proyek yang membutuhkan batas penerbitan, jeda transfer atau izin lewat tanda tangan, lihat ekstensi OpenZeppelin Contracts 5.6.1 di Bab 16 dan 19. Uji aturan tambahan bersama perilaku standar, termasuk transfer nol yang tetap memancarkan `Transfer`.
 
 Yang tidak boleh kamu lakukan adalah menyalin ERC-20 dari tutorial dan menganggapnya aman. Bug pada token bisa mengunci dana di DEX, merusak integrasi, atau membuka celah allowance. Gunakan library, lalu tulis test untuk perilaku tambahanmu.
 

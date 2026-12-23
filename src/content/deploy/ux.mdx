@@ -33,8 +33,8 @@ import Snippet from "../../components/Snippet.astro"
       <tr><td>`nonce too low`</td><td>RPC</td><td>Ada transaksi lain dengan nonce itu. Cek hash dan nonce.</td></tr>
       <tr><td>`execution reverted`</td><td>Kontrak</td><td>Decode reason jika ada. Tampilkan aturan yang gagal, bukan hanya "error".</td></tr>
       <tr><td>`429 Too Many Requests`</td><td>RPC provider</td><td>Kurangi polling, tunggu, atau ganti endpoint dengan hati-hati.</td></tr>
-      <tr><td>`call revert exception` saat baca</td><td>Alamat, ABI, atau chain</td><td>Cek `cast code`, chain ID, dan ABI. Alamat tanpa code tidak bisa dipanggil.</td></tr>
-      <tr><td>Transaksi tidak ditemukan</td><td>Mempool</td><td>Mungkin dropped. Cek nonce dan kirim ulang dengan benar.</td></tr>
+      <tr><td>Hasil baca kosong</td><td>Alamat, ABI, atau chain</td><td>Cek `cast code`, chain ID dan ABI. Alamat tanpa kode bisa mengembalikan `0x` yang gagal di-decode.</td></tr>
+      <tr><td>Transaksi tidak ditemukan</td><td>RPC atau mempool</td><td>Bandingkan hash dan nonce di penyedia lain sebelum mencoba lagi.</td></tr>
     </tbody>
   </table>
 </div>
@@ -67,7 +67,8 @@ import Snippet from "../../components/Snippet.astro"
 <div class="code-block">
   <div class="code-head"><span>Tautan explorer yang sadar chain</span><button class="copy-btn" type="button" data-copy-target="code-17-explorer">Salin</button></div>
   <Snippet id="code-17-explorer" lang="ts" code={`const explorers: Record<number, string> = {
-    11155111: "https://sepolia.etherscan.io"
+    11155111: "https://sepolia.etherscan.io",
+    84532: "https://sepolia.basescan.org"
   };
 
   export function txUrl(chainId: number, hash: \`0x\${string}\`) {
@@ -90,12 +91,17 @@ Viem mengembalikan error bertipe. Kalau kontrak memakai custom error atau `requi
       const revert = error.walk(
         (e) => e instanceof ContractFunctionRevertedError
       );
-      if (revert) {
-        return "Kontrak menolak transaksi: " + (revert.reason ?? "aturan tidak terpenuhi");
+      if (revert instanceof ContractFunctionRevertedError) {
+        switch (revert.data?.errorName) {
+          case "InsufficientBalance": return "Jumlah melebihi saldo MiniVault.";
+          case "ZeroAmount": return "Masukkan jumlah lebih dari nol.";
+          case "EnforcedPause": return "Owner sedang menghentikan setoran dan penarikan.";
+          case "TransferFailed": return "Penerima gagal menerima ETH. Periksa saldo vault.";
+          default: return "Kontrak menolak panggilan. Periksa syarat fungsi.";
+        }
       }
-      return error.shortMessage;
     }
-    return "Terjadi kesalahan. Coba lagi.";
+    return "Status belum jelas. Periksa jaringan dan riwayat wallet.";
   }`} />
 </div>
 
@@ -127,9 +133,9 @@ Viem mengembalikan error bertipe. Kalau kontrak memakai custom error atau `requi
       <select aria-label="Tindakan untuk nonce too low"> <option value="">Pilih tindakan</option> <option value="nonce">Nonce on-chain dan hash transaksi yang sudah memakai nonce itu.</option> <option value="balance">Saldo test ETH.</option> <option value="rpc">Jumlah compute unit RPC.</option> <option value="source">Source kontrak di explorer.</option> </select>
     </div>
     <div class="error-case" data-triage="revert" data-answer="contract">
-      <code class="err-code">execution reverted: InsufficientBalance</code>
+      <code class="err-code">Simulasi withdraw: InsufficientBalance()</code>
       <p><strong>Apa artinya?</strong></p>
-      <select aria-label="Penyebab untuk execution reverted"> <option value="">Pilih penyebab</option> <option value="contract">Kontrak menolak karena saldo pengguna tidak cukup; gas tetap dibayar.</option> <option value="wallet">Wallet menolak tanda tangan; tidak ada gas.</option> <option value="chain">Wallet berada di chain yang salah.</option> <option value="verify">Compiler tidak cocok.</option> </select>
+      <select aria-label="Penyebab untuk simulasi withdraw"> <option value="">Pilih penyebab</option> <option value="wallet">Wallet menolak tanda tangan.</option> <option value="chain">Wallet berada di chain yang salah.</option> <option value="contract">Penarikan melebihi saldo vault. Simulasi tidak membayar gas.</option> <option value="verify">Compiler tidak cocok.</option> </select>
     </div>
     <div class="error-case" data-triage="rate" data-answer="rpc">
       <code class="err-code">429 Too Many Requests</code>

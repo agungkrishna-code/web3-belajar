@@ -2,7 +2,7 @@
 
 Docs web statis untuk tahap 6: RPC provider, testnet, wallet development, faucet, contract deployment, verifikasi, block explorer, estimasi gas, konfirmasi transaksi, dan frontend yang terhubung ke Sepolia. Materi berbahasa Indonesia, berjalan lokal, dan tidak mengirim data ke mana pun.
 
-Ini lanjutan dari [docs fondasi Web3](../docs/), [docs Solidity](../solidity/), [docs tooling](../tools/), [docs frontend](../nextjs/), dan [docs keamanan](../security/).
+Lanjutkan [proyek tooling](../tools/proyek-akhir.mdx) dan [frontend](../nextjs/proyek.mdx) memakai [MiniVault bersama](../../examples/MiniVault.sol). Sesudah rilis testnet, lanjutkan ke [keamanan](../security/).
 
 ## Menjalankan
 
@@ -16,7 +16,7 @@ Jalankan `npm ci` dan `npm run dev` dari akar repo. Buka jalur `/deploy/` pada a
 - 20 soal uji kompetensi dengan penjelasan setiap jawaban.
 - Progres per bab, skor terbaik, dan checklist gate tersimpan di `localStorage` perangkat.
 - Pencarian materi, daftar isi per bab, mode terang dan gelap, serta navigasi mobile dan toolbar mengambang (daftar isi, lanjut, ke atas).
-- Contoh kode untuk Foundry, Cast, Remix, Hardhat 3 Ignition, Etherscan V2, Sourcify, Wagmi 2, dan Viem 2.
+- Pilih satu jalur deploy: Foundry, Remix atau Hardhat Ignition. Cek receipt, verifikasi source, hubungkan frontend dan pantau event. Bab 20 juga memuat latihan tambahan Base Sepolia.
 
 ## Peta bab
 
@@ -64,13 +64,13 @@ Jalankan `npm ci` dan `npm run dev` dari akar repo. Buka jalur `/deploy/` pada a
 
 ## Asumsi versi
 
-- Foundry 1.x. Perintah memakai `forge script`, `forge create`, `cast`, dan `forge verify-contract`. Opsi serta perilaku resume bisa berbeda antar rilis.
-- Solidity `^0.8.24` untuk MiniVault. OpenZeppelin Contracts 5.x.
-- Hardhat 3 dengan Ignition dan `configVariable`. Hardhat 2 memiliki bentuk config yang berbeda.
+- Foundry 1.7.1 dengan `forge script`, `forge create`, `cast` dan `forge verify-contract`.
+- MiniVault: `pragma solidity ^0.8.39;`, compiler 0.8.39, `evm_version = "prague"`, optimizer 200 runs, `via_ir = false` dan OpenZeppelin Contracts 5.6.1.
+- Node.js 24 LTS dan Hardhat 3.25.0 dengan Ignition dan `configVariable`.
 - Remix IDE versi web saat docs ini ditulis. Nama menu dan environment bisa berubah.
 - Etherscan API V2 dengan satu API key untuk banyak chain, atau Sourcify tanpa API key.
-- Wagmi 2 dan Viem 2 untuk frontend. Versi mayor yang lebih baru bisa mengubah nama hook atau opsi config.
-- Jaringan latihan: Sepolia (11155111) dan Anvil (31337).
+- Next.js 16.5.3, React dan React DOM 19.3.1, wagmi 3.7.12, viem 2.58.15, `@tanstack/react-query` 5.108.9, TypeScript 6.0.3 sesuai rentang `eslint-config-next` 16.5.3.
+- Anvil (31337), Ethereum Sepolia (11155111) dan latihan tambahan Base Sepolia (84532). Cek [status jaringan](https://ethereum.org/en/developers/docs/networks/) sebelum mengirim transaksi.
 
 Kalau kamu memakai versi lain, baca dokumentasi versi tersebut. Perubahan nama opsi, hook, atau format config adalah sumber error yang paling sering.
 
@@ -79,14 +79,14 @@ Kalau kamu memakai versi lain, baca dokumentasi versi tersebut. Perubahan nama o
 - `dermaga.progress.v1`
 - `dermaga.quiz.v1`
 - `dermaga.gate.v1`
-- `dermaga.theme`
+- `bukubesar.theme`
 
 Batas lulus ujian adalah 16 dari 20.
 
 ## Struktur file
 
 - Materi ada di [src/content/deploy/](./).
-- [Logika lab](../../labs/deploy.js) dan [bank soal](../../quizzes/deploy.json) dimuat per seri.
+- [Logika lab](../../labs/deploy/index.js) dan [bank soal](../../quizzes/deploy.json) dimuat per seri.
 - Lihat [panduan proyek](../../../README.md) untuk menambah bab atau menjalankan pengujian.
 
 
@@ -96,12 +96,11 @@ Batas lulus ujian adalah 16 dari 20.
 - Hash, alamat, blok, dan gas di lab adalah simulasi yang diberi label. Kalkulator gas memakai aritmetika nyata dari input, bukan data jaringan.
 - Tidak ada private key atau API key nyata di docs ini. Placeholder seperti `<ALAMAT_KONTRAK>` dan `0xALAMAT...` harus diganti dengan hasil deploy sendiri.
 - Progres, gate, dan skor hanya tersimpan di browser ini. Menghapus data situs akan menghapusnya.
-- Font dimuat dari Google Fonts. Tanpa internet, font fallback sistem tetap terbaca.
 - Contoh kode tidak dijalankan di halaman ini. Untuk menjalankannya, buat proyek Foundry atau Next.js sendiri dan ikuti bab terkait.
 
 ## Keamanan
 
-Jangan memakai private key wallet utama untuk eksperimen. Gunakan wallet development dan test ETH yang tidak memiliki nilai uang. Faucet hanya membutuhkan alamat, tidak pernah seed phrase atau private key. Verifikasi source bukan jaminan keamanan kontrak.
+Gunakan wallet terpisah dan test ETH untuk eksperimen. Faucet bisa meminta login atau captcha. Jangan berikan seed phrase, private key atau sandi keystore. Verifikasi source tidak menjamin keamanan kontrak.
 
 ## Batas cakupan
 

@@ -1,9 +1,11 @@
-/* Delta tahap Benteng. Muat setelah semua stage sebelumnya. */
-
-@keyframes event-in {
-  from { background: var(--accent-soft); }
-  to { background: transparent; }
-}
+@import "./labs/lesson.css";
+@import "./labs/data-list.css";
+@import "./labs/terminal.css";
+@import "./labs/error-case.css";
+@import "./labs/tasks.css";
+@import "./labs/signature.css";
+@import "./labs/release.css";
+@import "./labs/hero-board.css";
 
 .sig-output p {
   margin: 0;
@@ -16,15 +18,4 @@
 
 .readout-grid dd.is-bad {
   color: var(--warn);
-}
-
-@keyframes quickbar-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }

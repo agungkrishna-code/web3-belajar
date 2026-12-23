@@ -9,7 +9,7 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 13<span class="chapter-type">TIPE</span></p>
-  <h2>Generic adalah cara menulis tipe yang mengikuti data, bukan menebaknya.</h2>
+  <h2>Mempertahankan tipe saat mengambil isi array</h2>
   <p class="chapter-lead">Fungsi yang mengembalikan bentuk sama dengan inputnya tidak perlu ditulis ulang untuk setiap tipe. Generic membuat hubungan itu eksplisit. Utility type di TypeScript memakai ide yang sama untuk membentuk tipe baru dari tipe yang sudah ada.</p>
   <ul class="goals">
     <li>Menulis generic function dengan constraint yang berguna.</li>
@@ -37,13 +37,15 @@ import Snippet from "../../components/Snippet.astro"
   const symbols = pluck([{ symbol: "ETH", decimals: 18 }], "symbol");
   // string[]
 
-  // Constraint memastikan properti yang dipakai selalu ada
-  function totalSupply<T extends { supplyWei: bigint }>(tokens: T[]): bigint {
-    return tokens.reduce((sum, token) => sum + token.supplyWei, 0n);
-  }`} />
+  function byId<T extends { id: string }>(items: T[], id: string): T | undefined {
+    return items.find(item => item.id === id);
+  }
+
+  const found = byId([{ id: "eth", decimals: 18 }], "eth");
+  console.log(found?.decimals);`} />
 </div>
 
-`K extends keyof T` berarti kunci yang dipilih harus benar-benar ada di `T`. Pemanggilan `pluck(tokens, "symbols")` akan ditolak compiler. Ini contoh pemeriksaan yang mencegah typo sebelum runtime.
+`T` mewakili tipe satu elemen. Pada `first`, hasilnya `T | undefined` karena daftar bisa kosong. `K extends keyof T` membatasi nama properti yang boleh dipilih. Coba ganti `"symbol"` menjadi `"symbols"` saat memanggil `pluck`. Compiler akan menandai salah ketik itu. `T[K]` mengambil tipe nilai properti terpilih.
 
 ### Utility type
 
@@ -57,7 +59,7 @@ import Snippet from "../../components/Snippet.astro"
       <tr><td>`Partial<T>`</td><td>Semua properti opsional</td><td>Form edit yang belum lengkap</td></tr>
       <tr><td>`Required<T>`</td><td>Semua properti wajib</td><td>Setelah validasi form</td></tr>
       <tr><td>`Pick<T, K>`</td><td>Hanya kunci terpilih</td><td>Tampilan ringkas token</td></tr>
-      <tr><td>`Omit<T, K>`</td><td>Semua kecuali kunci terpilih</td><td>Menyembunyikan field internal</td></tr>
+      <tr><td>`Omit<T, K>`</td><td>Semua kecuali kunci terpilih</td><td>Mengganti tipe jumlah saat membuat tipe respons JSON</td></tr>
       <tr><td>`Readonly<T>`</td><td>Semua properti readonly</td><td>Data yang tidak boleh diubah</td></tr>
       <tr><td>`Record<K, V>`</td><td>Object dengan kunci K dan nilai V</td><td>Map chain ke konfigurasi</td></tr>
     </tbody>
@@ -99,10 +101,10 @@ import Snippet from "../../components/Snippet.astro"
   <div class="code-head"><span>exhaustive.ts</span><button class="copy-btn" type="button" data-copy-target="code-13-exhaustive">Salin</button></div>
   <Snippet id="code-13-exhaustive" lang="ts" code={`type Payment =
     | { kind: "native"; amountWei: bigint }
-    | { kind: "token"; amountWei: bigint; token: \`0x\${string}\` };
+    | { kind: "token"; amountRaw: bigint; token: \`0x\${string}\` };
 
   function assertNever(value: never): never {
-    throw new Error(\`cabang tidak ditangani: \${JSON.stringify(value)}\`);
+    throw new Error(\`Pembayaran tidak dikenal: \${String(value)}\`);
   }
 
   function label(payment: Payment): string {
@@ -121,7 +123,7 @@ Jika nanti kamu menambah `{ kind: "credit" }`, compiler akan menolak `assertNeve
 
 ### satisfies dan as const
 
-`as const` membuat nilai menjadi readonly dan literal. `satisfies` memeriksa bahwa nilai cocok dengan tipe tanpa melebarkan tipenya. Ini berguna untuk konfigurasi yang harus valid sekaligus mempertahankan kunci literal.
+`as const` mempertahankan nilai literal dan memberi properti objek literal sifat `readonly` saat pemeriksaan tipe. `satisfies` memeriksa kecocokan dengan tipe tujuan sambil mempertahankan informasi spesifik objek. Keduanya bekerja saat pemeriksaan tipe. Data yang datang dari API tetap perlu diperiksa saat aplikasi berjalan.
 
 <div class="code-block">
   <div class="code-head"><span>config.ts</span><button class="copy-btn" type="button" data-copy-target="code-13-satisfies">Salin</button></div>

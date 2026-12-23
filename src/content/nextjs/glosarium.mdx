@@ -10,7 +10,7 @@ import Snippet from "../../components/Snippet.astro"
 <header class="chapter-head">
   <p class="chapter-mark">Referensi<span class="chapter-type">RUJUKAN</span></p>
   <h2>Glosarium dan cheatsheet.</h2>
-  <p class="chapter-lead">Tempat kembali ketika nama hook, tipe, atau state lupa. Bukan untuk dibaca sekali duduk.</p>
+  <p class="chapter-lead">Cari istilah yang muncul di wallet atau di hasil RPC. Contoh singkat memakai Wagmi 3.7.12, Viem 2.58.15 dan TanStack React Query 5.108.9.</p>
 </header>
 
 <h3>Glosarium</h3>
@@ -22,7 +22,7 @@ import Snippet from "../../components/Snippet.astro"
   </div>
   <div>
     <dt>Address</dt>
-    <dd>Identitas 20 byte di Ethereum, ditulis 42 karakter heksadesimal. Publik dan aman ditampilkan.</dd>
+    <dd>Alamat Ethereum sepanjang 20 byte, ditulis `0x` diikuti 40 digit heksadesimal. Alamat saja belum membuktikan siapa yang mengendalikan akun.</dd>
   </div>
   <div>
     <dt>Approval</dt>
@@ -42,15 +42,15 @@ import Snippet from "../../components/Snippet.astro"
   </div>
   <div>
     <dt>Connector</dt>
-    <dd>Adaptor yang menghubungkan aplikasi ke wallet, misalnya injected, MetaMask SDK, atau WalletConnect.</dd>
+    <dd>Penghubung aplikasi dengan wallet. `useConnectors` memberi pilihan yang ditemukan atau didaftarkan. `useConnection` memberi akun dan jaringan yang sedang aktif.</dd>
   </div>
   <div>
     <dt>Confirmation</dt>
-    <dd>Jumlah blok setelah blok transaksi. Semakin banyak, semakin kecil kemungkinan reorg membatalkannya.</dd>
+    <dd>Blok yang memuat transaksi dihitung sebagai konfirmasi pertama. Konfirmasi berikutnya bertambah seiring blok baru. Finalitas mengikuti aturan jaringan.</dd>
   </div>
   <div>
     <dt>Dropped</dt>
-    <dd>Transaksi yang hilang dari mempool dan tidak masuk blok. Bisa karena biaya terlalu rendah atau node membuangnya.</dd>
+    <dd>Transaksi yang dikeluarkan node dari mempool. Timeout dari satu RPC belum membuktikan transaksi hilang di seluruh jaringan.</dd>
   </div>
   <div>
     <dt>EIP-191</dt>
@@ -62,11 +62,11 @@ import Snippet from "../../components/Snippet.astro"
   </div>
   <div>
     <dt>EIP-4361</dt>
-    <dd>Sign-In with Ethereum. Format pesan login yang memuat domain, address, nonce, dan chain.</dd>
+    <dd>Sign-In with Ethereum (SIWE). Server memeriksa pesan login terhadap domain, URI, alamat, jaringan, waktu dan nonce sekali pakai sebelum membuat sesi.</dd>
   </div>
   <div>
     <dt>EIP-6963</dt>
-    <dd>Standar penemuan beberapa provider wallet di browser.</dd>
+    <dd>Standar agar beberapa wallet bisa mengumumkan provider masing-masing ke aplikasi di browser. Pengguna memilih wallet yang diinginkan.</dd>
   </div>
   <div>
     <dt>Event log</dt>
@@ -86,11 +86,11 @@ import Snippet from "../../components/Snippet.astro"
   </div>
   <div>
     <dt>Injected provider</dt>
-    <dd>Provider wallet yang disuntikkan ke `window.ethereum` oleh extension atau browser wallet.</dd>
+    <dd>Provider EIP-1193 yang tersedia lewat ekstensi atau browser wallet. `window.ethereum` saja tidak cukup untuk membedakan beberapa ekstensi.</dd>
   </div>
   <div>
-    <dt>Log</dt>
-    <dd>Lihat event log. Bisa difilter berdasarkan alamat, topik, dan rentang blok.</dd>
+    <dt>Mutation</dt>
+    <dd>Tindakan yang dipicu aplikasi, misalnya meminta koneksi atau deposit. `mutate` memulai tindakan. `mutateAsync` mengembalikan Promise yang perlu ditangani jika gagal.</dd>
   </div>
   <div>
     <dt>Mempool</dt>
@@ -130,7 +130,7 @@ import Snippet from "../../components/Snippet.astro"
   </div>
   <div>
     <dt>Simulate</dt>
-    <dd>Menjalankan panggilan terhadap state tanpa mengirim transaksi, untuk memprediksi revert dan gas.</dd>
+    <dd>Mencoba panggilan terhadap state tertentu tanpa mengirim transaksi. Estimasi gas adalah langkah tersendiri.</dd>
   </div>
   <div>
     <dt>SSR</dt>
@@ -145,8 +145,8 @@ import Snippet from "../../components/Snippet.astro"
     <dd>Jalur komunikasi ke chain: HTTP, WebSocket, fallback, atau custom provider.</dd>
   </div>
   <div>
-    <dt>Wallet client</dt>
-    <dd>Client Viem yang bisa meminta tanda tangan dan mengirim transaksi melalui wallet.</dd>
+    <dt>Wallet client dan smart wallet</dt>
+    <dd>Wallet client Viem meminta tindakan ke wallet. Smart wallet bisa memakai aturan kontrak untuk memeriksa tanda tangan (ERC-1271). Dukungan batching EIP-5792 perlu diperiksa per jaringan. ID batch berbeda dari hash transaksi.</dd>
   </div>
   <div>
     <dt>Wei</dt>
@@ -156,14 +156,17 @@ import Snippet from "../../components/Snippet.astro"
 
 ### Cheatsheet
 
+Gunakan Node.js 24 LTS. Bagian hook di bawah adalah potongan untuk komponen klien. Gunakan import, validasi, penanganan error, dan file lengkap dari bab masing-masing. Panggil fungsi permintaan wallet hanya dari handler setelah pengguna memilih tindakan.
+
 <div class="cheat-grid">
   <div>
     <h3>Instalasi</h3>
     <div class="code-block">
       <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="cheat-5-1">Salin</button></div>
-      <Snippet id="cheat-5-1" lang="bash" code={`npx create-next-app@latest jembatan-dapp
+      <Snippet id="cheat-5-1" lang="bash" code={`npx create-next-app@16.5.3 jembatan-dapp --ts --app --eslint --no-tailwind --no-src-dir --import-alias "@/*" --use-npm --yes
   cd jembatan-dapp
-  npm install wagmi viem @tanstack/react-query
+  npm install --save-exact next@16.5.3 react@19.3.1 react-dom@19.3.1 wagmi@3.7.12 viem@2.58.15 @tanstack/react-query@5.108.9
+  npm install -D --save-exact typescript@6.0.3 eslint-config-next@16.5.3
   npm run dev`} />
     </div>
   </div>
@@ -173,31 +176,38 @@ import Snippet from "../../components/Snippet.astro"
       <div class="code-head"><span>lib/wagmi.ts</span><button class="copy-btn" type="button" data-copy-target="cheat-5-2">Salin</button></div>
       <Snippet id="cheat-5-2" lang="ts" code={`import { createConfig, http } from "wagmi";
   import { sepolia, anvil } from "wagmi/chains";
-  import { injected } from "wagmi/connectors";
 
   export const config = createConfig({
-    chains: [sepolia, anvil],
-    connectors: [injected()],
+    chains: [anvil, sepolia],
+    multiInjectedProviderDiscovery: true,
     transports: {
-      [sepolia.id]: http(),
+      [sepolia.id]: http(process.env.NEXT_PUBLIC_SEPOLIA_RPC || undefined),
       [anvil.id]: http("http://127.0.0.1:8545"),
     },
     ssr: true,
-  });`} />
+  });
+
+  declare module "wagmi" {
+    interface Register { config: typeof config }
+  }`} />
     </div>
   </div>
   <div>
     <h3>Connect dan akun</h3>
     <div class="code-block">
       <div class="code-head"><span>Hook</span><button class="copy-btn" type="button" data-copy-target="cheat-5-3">Salin</button></div>
-      <Snippet id="cheat-5-3" lang="ts" code={`const { address, chainId, isConnected } = useAccount();
-  const { connect, connectors, isPending } = useConnect();
-  const { disconnect } = useDisconnect();
-  const { switchChain } = useSwitchChain();
+      <Snippet id="cheat-5-3" lang="ts" code={`const { address, chainId, connector } = useConnection();
+  const connectors = useConnectors();
+  const connect = useConnect();
+  const disconnect = useDisconnect();
+  const change = useSwitchChain();
 
-  connect({ connector: connectors[0] });
-  disconnect();
-  switchChain({ chainId: 11155111 });`} />
+  function pilih(uid: string) {
+    const selected = connectors.find((item) => item.uid === uid);
+    if (selected && !connect.isPending) connect.mutate({ connector: selected });
+  }
+  const putus = () => disconnect.mutate({ connector });
+  const pindah = () => change.mutate({ chainId: targetChain.id });`} />
     </div>
   </div>
   <div>
@@ -206,15 +216,17 @@ import Snippet from "../../components/Snippet.astro"
       <div class="code-head"><span>Hook</span><button class="copy-btn" type="button" data-copy-target="cheat-5-4">Salin</button></div>
       <Snippet id="cheat-5-4" lang="ts" code={`const balance = useBalance({
     address,
+    chainId: targetChain.id,
     query: { enabled: Boolean(address) },
   });
 
   const vault = useReadContract({
+    chainId: targetChain.id,
     address: vaultAddress,
     abi: miniVaultAbi,
     functionName: "balanceOf",
     args: address ? [address] : undefined,
-    query: { enabled: Boolean(address) },
+    query: { enabled: Boolean(address && vaultAddress) },
   });`} />
     </div>
   </div>
@@ -222,32 +234,35 @@ import Snippet from "../../components/Snippet.astro"
     <h3>Tulis dan status</h3>
     <div class="code-block">
       <div class="code-head"><span>Hook</span><button class="copy-btn" type="button" data-copy-target="cheat-5-5">Salin</button></div>
-      <Snippet id="cheat-5-5" lang="ts" code={`const { writeContract, data: hash, isPending } = useWriteContract();
-  const { data: receipt, isLoading } = useWaitForTransactionReceipt({ hash });
-
-  writeContract({
-    address: vaultAddress,
-    abi: miniVaultAbi,
-    functionName: "deposit",
-    value: parseEther("0.01"),
+      <Snippet id="cheat-5-5" lang="ts" code={`const { ready, simulation } = useDepositSimulation("0.01");
+  const write = useWriteContract();
+  const wait = useWaitForTransactionReceipt({
+    hash: write.data, chainId: targetChain.id, timeout: 120_000,
   });
 
-  // receipt?.status === "success" | "reverted"`} />
+  function setor() {
+    if (!ready || !simulation.isSuccess || simulation.isFetching) return;
+    if (write.isPending || write.data) return;
+    write.mutate(simulation.data.request);
+  }
+  // Jika wait.isError, periksa receipt langsung seperti Bab 11.`} />
     </div>
   </div>
   <div>
     <h3>Tanda tangan</h3>
     <div class="code-block">
-      <div class="code-head"><span>Hook dan server</span><button class="copy-btn" type="button" data-copy-target="cheat-5-6">Salin</button></div>
-      <Snippet id="cheat-5-6" lang="ts" code={`const { signMessageAsync } = useSignMessage();
-  const signature = await signMessageAsync({ message });
-
-  // server
-  const valid = await verifyMessage({
-    address,
-    message,
-    signature,
-  });`} />
+      <div class="code-head"><span>Handler klien untuk teks latihan</span><button class="copy-btn" type="button" data-copy-target="cheat-5-6">Salin</button></div>
+      <Snippet id="cheat-5-6" lang="ts" code={`const sign = useSignMessage();
+  async function tandaTangani(message: string) {
+    if (!address || chainId !== targetChain.id || sign.isPending) return;
+    try {
+      const signature = await sign.mutateAsync({ account: address, message });
+      return { address, message, signature };
+    } catch {
+      return undefined;
+    }
+  }
+  // Kirim hasil ke server Bab 10. Login SIWE perlu nonce dari server.`} />
     </div>
   </div>
   <div>
@@ -255,12 +270,17 @@ import Snippet from "../../components/Snippet.astro"
     <div class="code-block">
       <div class="code-head"><span>Langganan</span><button class="copy-btn" type="button" data-copy-target="cheat-5-7">Salin</button></div>
       <Snippet id="cheat-5-7" lang="ts" code={`useWatchContractEvent({
+    enabled: !!vaultAddress,
+    chainId: targetChain.id,
     address: vaultAddress,
     abi: miniVaultAbi,
     eventName: "Deposited",
+    strict: true,
     poll: true,
     onLogs(logs) {
-      console.log(logs);
+      for (const log of logs) {
+        console.log(log.args.akun, log.args.jumlah, log.removed);
+      }
     },
   });`} />
     </div>
@@ -283,11 +303,12 @@ import Snippet from "../../components/Snippet.astro"
       <Snippet id="cheat-5-9" lang="bash" code={`anvil
   # RPC http://127.0.0.1:8545
   # chain id 31337
-  # akun uji berisi 10.000 ETH
+  # Di terminal kedua, gunakan akun lokal bawaan Anvil:
 
   forge create src/MiniVault.sol:MiniVault \\
     --rpc-url http://127.0.0.1:8545 \\
-    --private-key 0xac09...ff80`} />
+    --unlocked --from 0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266 \\
+    --broadcast`} />
     </div>
   </div>
   <div>

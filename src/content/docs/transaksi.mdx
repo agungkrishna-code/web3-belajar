@@ -7,8 +7,8 @@ labs: 1
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 06</p>
-  <h2>Transaction dan block.</h2>
-  <p class="chapter-lead">Transaksi adalah instruksi bertanda tangan. Blok adalah halaman tempat instruksi itu dicatat. Di antara keduanya ada antrean, validasi, dan biaya.</p>
+  <h2>Transaksi dan blok</h2>
+  <p class="chapter-lead">Wallet sudah menampilkan hash transaksi, tetapi penerima belum melihat saldo bertambah. Gunakan hash untuk mencari hasil eksekusi di jaringan yang benar, lalu cocokkan hasilnya dengan tujuan pembayaran.</p>
   <ul class="goals">
     <li>Membaca field penting pada transaksi Ethereum.</li>
     <li>Mengikuti perjalanan transaksi dari wallet sampai blok.</li>
@@ -26,19 +26,23 @@ labs: 1
       <tr><th scope="col">Field</th><th scope="col">Artinya</th></tr>
     </thead>
     <tbody>
-      <tr><td>`from`</td><td>Alamat pengirim. Transaksi harus ditandatangani kunci privat alamat ini.</td></tr>
-      <tr><td>`to`</td><td>Alamat tujuan. Bisa wallet biasa atau kontrak. Kosong saat membuat kontrak baru.</td></tr>
+      <tr><td>`from`</td><td>Alamat pengirim yang diperoleh dari tanda tangan transaksi. Pada ERC-4337, pengirim transaksi luar bisa berupa bundler.</td></tr>
+      <tr><td>`to`</td><td>Alamat yang dipanggil langsung. Bisa berupa penerima ETH atau kontrak token. Kosong untuk transaksi pembuatan kontrak.</td></tr>
       <tr><td>`value`</td><td>Jumlah ETH yang dikirim, dalam wei. Bisa nol untuk panggilan kontrak.</td></tr>
       <tr><td>`data`</td><td>Data tambahan. Untuk kontrak, ini berisi selector fungsi dan argumen yang di-encode.</td></tr>
-      <tr><td>`nonce`</td><td>Jumlah transaksi yang sudah dikirim akun ini. Mencegah replay dan mengatur urutan.</td></tr>
-      <tr><td>`gasLimit`</td><td>Batas maksimum gas yang boleh dipakai. Sisa gas dikembalikan.</td></tr>
+      <tr><td>`nonce`</td><td>Nomor urut yang harus cocok dengan penghitung akun pengirim. Otorisasi EIP-7702 yang diproses juga menaikkan nonce akun pemberi izin.</td></tr>
+      <tr><td>`gasLimit`</td><td>Batas gas per transaksi. Pada JSON-RPC biasanya bernama `gas`.</td></tr>
       <tr><td>`maxFeePerGas`</td><td>Batas harga gas per unit untuk transaksi EIP-1559.</td></tr>
-      <tr><td>`maxPriorityFeePerGas`</td><td>Tip untuk validator agar transaksi diprioritaskan.</td></tr>
-      <tr><td>`chainId`</td><td>Identitas jaringan. Mencegah transaksi yang ditandatangani untuk satu chain dipakai di chain lain.</td></tr>
-      <tr><td>`v, r, s`</td><td>Bagian dari signature. Membuktikan transaksi dibuat oleh pemilik kunci.</td></tr>
+      <tr><td>`maxPriorityFeePerGas`</td><td>Batas tip per gas. Tip aktual bisa lebih kecil.</td></tr>
+      <tr><td>`chainId`</td><td>ID jaringan yang dituju, misalnya 1 untuk mainnet Ethereum.</td></tr>
+      <tr><td>`type`</td><td>Tipe 2 untuk biaya dinamis, tipe 3 untuk transaksi pembawa blob, tipe 4 untuk daftar otorisasi EIP-7702.</td></tr>
     </tbody>
   </table>
 </div>
+
+### Mengapa nilai ETH bisa nol?
+
+Pada transfer langsung 0,1 ETH, `to` menunjuk penerima dan `value` berisi 100.000.000.000.000.000 wei. Pada transfer langsung 5 token ERC-20, `to` menunjuk kontrak token dan `value` biasanya nol. Penerima dan jumlah token ada di data panggilan `transfer`. Jika token contoh memakai 6 desimal, 5 token ditulis sebagai 5.000.000 unit terkecil. Periksa jumlah desimal pada kontrak yang benar.
 
 ### Dari tombol sampai blok
 
@@ -47,30 +51,34 @@ labs: 1
   <li><strong>Tandatangani:</strong> wallet meminta persetujuanmu, lalu menandatangani dengan private key.</li>
   <li><strong>Kirim:</strong> transaksi mentah dikirim ke node lewat RPC, biasanya dengan `eth_sendRawTransaction`.</li>
   <li><strong>Antre:</strong> node memvalidasi dan menaruh transaksi di mempool. Harga gas terlalu rendah bisa membuatnya menunggu lama.</li>
-  <li><strong>Masuk blok:</strong> validator memilih transaksi, mengeksekusinya, dan menyebarkan blok baru.</li>
-  <li><strong>Konfirmasi:</strong> blok berikutnya menumpuk di atasnya. Setelah cukup banyak blok, biaya untuk membatalkan semakin besar.</li>
+  <li><strong>Masuk blok:</strong> validator mengusulkan blok yang memuat transaksi. Node memeriksa hasil eksekusinya.</li>
+  <li><strong>Konfirmasi:</strong> aplikasi memeriksa hasil dan mengikuti perkembangan blok sampai tingkat kepastian yang dibutuhkan.</li>
 </ol>
 
-Hash transaksi muncul segera setelah transaksi disiarkan, tetapi itu belum berarti transaksi berhasil. Hash hanya identitas. Status sebenarnya ada di <em>receipt</em>: berhasil atau gagal, berapa gas terpakai, dan log apa yang dihasilkan.
+Hash sudah bisa dihitung dari transaksi bertanda tangan sebelum disiarkan. Cari `eth_getTransactionReceipt` di jaringan yang sama. Jika hasilnya `null`, node belum punya bukti transaksi masuk blok. Transaksi mungkin masih menunggu, sudah diganti, atau tidak dikenal node itu.
+
+Pada **receipt**, `status` bernilai `0x0` untuk eksekusi gagal dan `0x1` untuk sukses. Periksa juga `blockHash`, `gasUsed`, `effectiveGasPrice`, dan `logs`. Untuk token, cocokkan log `Transfer` dari kontrak yang dimaksud dengan penerima dan jumlah. Keberhasilan panggilan saja belum membuktikan pembayaran sesuai tagihan.
+
+Pada ERC-4337, hash `UserOperation` berbeda dari hash transaksi bundler. Cari hasil operasi yang bersangkutan, misalnya lewat `eth_getUserOperationReceipt` pada layanan bundler. Transaksi luar bisa sukses saat satu operasi di dalamnya gagal.
 
 ### Blok berisi apa
 
 <ul>
-  <li><strong>Header:</strong> nomor blok, timestamp, hash blok sebelumnya, state root, transaction root, receipt root, base fee, dan field konsensus.</li>
+  <li><strong>Header blok eksekusi:</strong> antara lain nomor blok, waktu, hash blok sebelumnya, state root, transactions root, receipts root, dan base fee.</li>
   <li><strong>Daftar transaksi:</strong> transaksi yang dieksekusi dalam urutan tertentu.</li>
   <li><strong>State root:</strong> komitmen terhadap seluruh state setelah blok dieksekusi. Node menyimpan state secara terpisah; root adalah ringkasannya.</li>
-  <li><strong>Receipt:</strong> hasil eksekusi tiap transaksi, termasuk status dan log. Receipt tidak disimpan di dalam daftar transaksi, tetapi root-nya tercatat di header.</li>
+  <li><strong>Receipts root:</strong> ringkasan hasil eksekusi transaksi, termasuk status dan log. Node menghitung receipt saat menjalankan transaksi.</li>
 </ul>
 
 ### Nonce dan transaksi yang macet
 
-Nonce adalah penghitung per akun. Transaksi dengan nonce 5 tidak akan diproses sebelum nonce 4 selesai. Kalau transaksi nonce 4 macet karena gas terlalu rendah, transaksi berikutnya ikut menunggu. Solusinya bukan mengirim transaksi baru dengan nonce 6, tetapi mengganti transaksi nonce 4 dengan biaya lebih tinggi atau menunggu.
+Jika nonce EOA saat ini 4, transaksi langsung dengan nonce 5 harus menunggu hingga penghitung mencapai 5. Transaksi nomor 4 yang sudah masuk blok tetap memakai nonce itu meski eksekusinya gagal. Jika masih tertunda, cek riwayat wallet sebelum mencoba lagi. Wallet bisa menawarkan penggantian dengan nonce yang sama dan biaya lebih tinggi. Penggantian belum pasti diterima. Mengulang pembayaran dengan nonce baru bisa membuat keduanya berhasil.
 
 ### Finality dan reorg
 
-Blok terbaru bisa saja ditinggalkan kalau ada rantai lain yang lebih berat atau lebih didukung. Peristiwa ini disebut <em>reorg</em>. Di Ethereum proof of stake, finality dicapai lewat checkpoint setelah dua epoch dalam kondisi normal. Sebelum final, aplikasi biasanya menunggu beberapa konfirmasi sebelum menganggap pembayaran selesai.
+Sebelum final, jaringan bisa beralih ke cabang lain. Saat terjadi **reorg**, receipt yang tadi muncul bisa hilang atau merujuk blok berbeda. Periksa ulang hasil di rantai yang dipilih jaringan. Untuk transaksi penting, tunggu sampai blok itu termasuk dalam riwayat yang sudah mencapai finalitas.
 
-Jangan menukar barang digital hanya berdasarkan hash transaksi. Tunggu receipt berstatus berhasil dan, untuk nilai besar, tunggu finality.
+Di L2, konfirmasi awal dari pengurut transaksi belum tentu berarti dana bisa ditarik ke L1. Periksa tahap penyelesaian di [Bab 10](#layer).
 
 <div class="lab" id="lab-rantai">
   <div class="lab-head">
@@ -103,6 +111,6 @@ Jangan menukar barang digital hanya berdasarkan hash transaksi. Tunggu receipt b
   <p>Kamu mengubah data di Blok 1 tanpa menambang ulang. Apa yang terjadi pada Blok 2 dan mengapa?</p>
   <details>
     <summary>Lihat jawaban</summary>
-    <p>Hash Blok 1 berubah, sehingga field prevHash di Blok 2 tidak lagi cocok. Validasi menandai Blok 2 tidak sah, begitu juga blok setelahnya. Untuk memperbaiki, semua blok setelah perubahan harus ditambang ulang agar prevHash dan hash-nya kembali konsisten.</p>
+    <p>Lab masih menampilkan hash lama. Hasil perhitungan ulang data Blok 1 tidak cocok dengan hash tersimpan, sehingga lab menandai seluruh rangkaian mulai dari Blok 1 tidak sah. Setelah hash baru dipasang, Blok 2 harus memperbarui rujukan ke Blok 1. Tombol Tambang semua blok memperbarui seluruh rantai lokal.</p>
   </details>
 </div>

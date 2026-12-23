@@ -32,7 +32,7 @@ import Snippet from "../../components/Snippet.astro"
 <div class="code-block">
   <div class="code-head"><span>src/Counter.sol</span><button class="copy-btn" type="button" data-copy-target="code-11a">Salin</button></div>
   <Snippet id="code-11a" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   contract Counter {
       uint256 public count;
@@ -67,20 +67,17 @@ import Snippet from "../../components/Snippet.astro"
           emit CountChanged(0, msg.sender);
       }
 
-      function read() external view returns (uint256) {
-          return count;
-      }
   }`} />
 </div>
 
-`count` sudah otomatis punya getter publik, jadi `read()` sebenarnya duplikat. Saya biarkan sebagai contoh bahwa fungsi `view` bisa memberi nama yang lebih ekspresif atau melakukan perhitungan tambahan. Untuk kontrak produksi, jangan menambah permukaan API tanpa alasan.
+Jika kamu sudah membuat `src/Counter.sol` di Bab 02, gunakan file itu. `public` pada `count` membuat getter `count()` otomatis. Tambahkan pengujian di bawah ke proyek yang sama dengan mengganti isi `test/Counter.t.sol`. Jalankan `forge test --match-contract CounterTest -vvv`.
 
 ### Test yang harus ada
 
 <div class="code-block">
   <div class="code-head"><span>test/Counter.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-11b">Salin</button></div>
   <Snippet id="code-11b" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   import {Test} from "forge-std/Test.sol";
   import {Counter} from "../src/Counter.sol";
@@ -117,6 +114,16 @@ import Snippet from "../../components/Snippet.astro"
           counter.decrement();
       }
 
+      function testReset() public {
+          counter.increment();
+          vm.expectRevert(abi.encodeWithSelector(Counter.NotOwner.selector, alice));
+          vm.prank(alice);
+          counter.reset();
+          assertEq(counter.count(), 1);
+          counter.reset();
+          assertEq(counter.count(), 0);
+      }
+
       function testFuzzIncrement(uint8 kali) public {
           for (uint256 i = 0; i < kali; i++) {
               counter.increment();
@@ -132,7 +139,7 @@ Test fuzz memberi input acak ke parameter. Ini cara murah menemukan kasus batas 
 
 <ul>
   <li><strong>Counter per pengguna.</strong> Ubah state menjadi `mapping(address => uint256)`. Ini melatih mapping dan membuat increment tidak saling mengganggu.</li>
-  <li><strong>Batas maksimum.</strong> Tambahkan `require(count < MAX)` dan uji tepat di batas.</li>
+  <li><strong>Batas maksimum.</strong> Deklarasikan `error BatasTercapai();` dan periksa `if (count >= MAX) revert BatasTercapai();` sebelum menambah nilai. Uji tepat di batas.</li>
   <li><strong>Pause.</strong> Tambahkan modifier `whenNotPaused`, lalu uji bahwa increment gagal saat pause tetapi pembacaan tetap jalan.</li>
   <li><strong>Ownership dua langkah.</strong> Gunakan `Ownable2Step` dari OpenZeppelin agar salah alamat tidak langsung memindahkan kendali.</li>
   <li><strong>Frontend.</strong> Hubungkan tombol increment ke `contract.increment()` dan baca `count()` setelah transaksi dikonfirmasi.</li>

@@ -1,4 +1,9 @@
-/* Delta tahap Perkakas. Muat setelah base.css + stage-solidity.css. */
+@import "./labs/lesson.css";
+@import "./labs/event-log.css";
+@import "./labs/terminal.css";
+@import "./labs/pipeline.css";
+@import "./labs/check-row.css";
+@import "./labs/error-case.css";
 
 .hero-report {
   border: 1px solid var(--line-strong);
@@ -139,143 +144,6 @@
   gap: 7px;
 }
 
-.term {
-  margin: 18px 0;
-  border: 1px solid var(--line-strong);
-  border-radius: 3px;
-  overflow: hidden;
-  background: var(--code-bg);
-}
-
-.term-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 12px;
-  border-bottom: 1px solid #22372d;
-  background: #0b1711;
-  color: var(--code-muted);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.03em;
-}
-
-.term pre {
-  margin: 0;
-  padding: 13px 15px;
-  overflow-x: auto;
-  color: var(--code-ink);
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  line-height: 1.72;
-}
-
-.term .p {
-  color: #6fd3a6;
-}
-
-.term .ok {
-  color: #8fd8b8;
-}
-
-.term .bad {
-  color: #e8917f;
-}
-
-.term .warn {
-  color: #e5c07b;
-}
-
-.term .dim {
-  color: var(--code-muted);
-}
-
-.pipeline {
-  margin: 16px 0;
-  border: 1px solid var(--line-strong);
-  border-radius: 3px;
-  background: var(--paper);
-  overflow: hidden;
-}
-
-.pipe-step {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: center;
-  padding: 11px 13px;
-  border-top: 1px solid var(--line);
-}
-
-.pipe-step:first-child {
-  border-top: 0;
-}
-
-.pipe-dot {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border: 1px solid var(--line-strong);
-  border-radius: 50%;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-}
-
-.pipe-step strong {
-  display: block;
-  font-size: 14px;
-  line-height: 1.35;
-}
-
-.pipe-step small {
-  display: block;
-  margin-top: 2px;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-
-.pipe-state {
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.pipe-step.is-active {
-  background: var(--accent-soft);
-}
-
-.pipe-step.is-active .pipe-dot,
-.pipe-step.is-ok .pipe-dot {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.pipe-step.is-ok .pipe-state {
-  color: var(--accent);
-}
-
-.pipe-step.is-bad {
-  background: var(--warn-soft);
-}
-
-.pipe-step.is-bad .pipe-dot,
-.pipe-step.is-bad .pipe-state {
-  border-color: var(--warn);
-  color: var(--warn);
-}
-
-.pipe-step.is-idle .pipe-dot {
-  border-style: dashed;
-}
-
 .tab-list {
   display: flex;
   flex-wrap: wrap;
@@ -308,101 +176,6 @@
 
 .tab-panel[hidden] {
   display: none;
-}
-
-.config-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: 18px;
-  align-items: start;
-}
-
-.config-preview {
-  margin: 0;
-  padding: 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: 3px;
-  background: var(--code-bg);
-  color: var(--code-ink);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  line-height: 1.65;
-  white-space: pre;
-  overflow-x: auto;
-  min-height: 280px;
-}
-
-.check-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  margin: 0 0 9px;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: var(--paper);
-  font-size: 12.5px;
-  line-height: 1.45;
-  cursor: pointer;
-}
-
-.check-row:hover {
-  background: var(--surface-2);
-}
-
-.check-row input {
-  margin: 3px 0 0;
-  flex: 0 0 auto;
-  accent-color: var(--accent);
-}
-
-.check-row span {
-  min-width: 0;
-}
-
-.check-row strong {
-  display: block;
-  font-size: 12.5px;
-}
-
-.check-row small {
-  display: block;
-  margin-top: 1px;
-  color: var(--muted);
-  font-size: 10.5px;
-  line-height: 1.4;
-}
-
-.error-case {
-  margin: 0 0 12px;
-  padding: 12px 13px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: var(--paper);
-}
-
-.error-case .err-code {
-  display: block;
-  margin: 0 0 8px;
-  padding: 8px 10px;
-  border-radius: 2px;
-  background: var(--code-bg);
-  color: #e8917f;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  line-height: 1.55;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.error-case.answer-ok {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.error-case.answer-bad {
-  border-color: var(--warn);
-  background: var(--warn-soft);
 }
 
 .remix-bar {
@@ -852,75 +625,35 @@
   min-width: 0;
 }
 
-@media (max-width: 900px) {
-  .config-grid {
-      grid-template-columns: minmax(0, 1fr);
-    }
-}
-
 @media (max-width: 720px) {
-  html {
-      scroll-padding-top: 138px;
-    }
-}
-
-@media (max-width: 720px) {
-  .split-2 {
-      grid-template-columns: minmax(0, 1fr);
-    }
-}
-
-@media (max-width: 720px) {
+  .split-2,
   .invariant-metrics {
-      grid-template-columns: minmax(0, 1fr);
-    }
-}
-
-@media (max-width: 720px) {
-  .invariant-metrics > div {
-      border-left: 0;
-      border-top: 1px solid var(--line);
-    }
-}
-
-@media (max-width: 720px) {
-  .invariant-metrics > div:first-child {
-      border-top: 0;
-    }
-}
-
-@media (max-width: 720px) {
-  .report-row {
-      grid-template-columns: 18px minmax(0, 1fr);
-    }
-}
-
-@media (max-width: 720px) {
-  .report-row .r-time {
-      display: none;
-    }
-}
-
-@media (max-width: 720px) {
-  .fuzz-bars li {
-      grid-template-columns: 52px minmax(0, 1fr) 38px;
-    }
-}
-
-@media (max-width: 720px) {
-  .trace-row {
-      padding-left: var(--indent, 8px);
-      font-size: 9.5px;
-    }
-}
-
-@keyframes quickbar-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
+    grid-template-columns: minmax(0, 1fr);
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+
+  .invariant-metrics > div {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .invariant-metrics > div:first-child {
+    border-top: 0;
+  }
+
+  .report-row {
+    grid-template-columns: 18px minmax(0, 1fr);
+  }
+
+  .report-row .r-time {
+    display: none;
+  }
+
+  .fuzz-bars li {
+    grid-template-columns: 52px minmax(0, 1fr) 38px;
+  }
+
+  .trace-row {
+    padding-left: var(--indent, 8px);
+    font-size: 9.5px;
   }
 }

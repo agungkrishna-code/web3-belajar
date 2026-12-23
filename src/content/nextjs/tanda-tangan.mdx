@@ -9,8 +9,8 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 10<span class="chapter-type">PRAKTIK</span></p>
-  <h2>Signature membuktikan kunci, bukan niat baik.</h2>
-  <p class="chapter-lead">Menandatangani pesan tidak mengubah state dan tidak membutuhkan gas. Ia hanya membuktikan bahwa pemegang kunci untuk sebuah address menyetujui isi pesan tertentu. Itu berguna untuk login, izin off-chain, dan meta-transaction, asalkan server memverifikasi dan pesannya tidak bisa dipakai ulang.</p>
+  <h2>Periksa pesan yang disetujui wallet.</h2>
+  <p class="chapter-lead">Satu karakter yang berubah bisa membuat tanda tangan tidak cocok. Coba tanda tangani teks latihan, lalu periksa hasilnya di server. Setelah itu, pelajari syarat tambahan untuk login dengan Sign-In with Ethereum (SIWE).</p>
   <ul class="goals">
     <li>Menandatangani pesan dengan `useSignMessage`.</li>
     <li>Membedakan `personal_sign`, `eth_sign`, dan EIP-712.</li>
@@ -29,88 +29,98 @@ import Snippet from "../../components/Snippet.astro"
     </thead>
     <tbody>
       <tr><td>`personal_sign` (EIP-191)</td><td>Pesan teks, login sederhana, persetujuan off-chain.</td><td>Wallet menambahkan prefix sebelum menandatangani. Viem `verifyMessage` menangani prefix ini.</td></tr>
-      <tr><td>`eth_sign`</td><td>Tidak untuk aplikasi normal.</td><td>Menandatangani data mentah tanpa prefix yang aman. Banyak wallet memblokirnya. Jangan pakai.</td></tr>
-      <tr><td>EIP-712</td><td>Struktur bertipe, order, permit, dan login yang lebih kaya.</td><td>Domain memisahkan aplikasi dan chain. Lebih aman untuk data terstruktur.</td></tr>
+      <tr><td>`eth_sign`</td><td>Hindari untuk latihan ini.</td><td>Perilaku antar-wallet bisa berbeda. Tolak permintaan bila isi pesan tidak jelas.</td></tr>
+      <tr><td>EIP-712</td><td>Data bertipe seperti order atau permit.</td><td>Cek domain, penerima izin, nominal dan batas waktu. Protokol perlu mencegah pemakaian ulang.</td></tr>
     </tbody>
   </table>
 </div>
 
-### Menandatangani pesan login
+### Menandatangani teks latihan
 
-Pesan harus berisi konteks yang mencegah pemakaian ulang: domain aplikasi, chain id, address, nonce sekali pakai, waktu terbit, dan waktu kedaluwarsa. Jangan hanya menandatangani "Login". Pesan seperti itu bisa dipakai di aplikasi lain atau diulang di sesi lain.
+Contoh lokal ini meminta satu tanda tangan lalu mengirim teks dan hasilnya ke `/api/verify`. Server hanya memeriksa kecocokan. Ia tidak membuat sesi, memberi izin, atau menyimpan tanda tangan. Jalankan dengan akun uji.
 
 <div class="code-block">
-  <div class="code-head"><span>Menandatangani pesan dengan Wagmi</span><button class="copy-btn" type="button" data-copy-target="code-10-sign">Salin</button></div>
+  <div class="code-head"><span>components/sign-message.tsx</span><button class="copy-btn" type="button" data-copy-target="code-10-sign">Salin</button></div>
   <Snippet id="code-10-sign" lang="tsx" code={`"use client";
 
-  import { useAccount, useSignMessage } from "wagmi";
+  import { useState } from "react";
+  import { useConnection, useSignMessage } from "wagmi";
+  import type { Address } from "viem";
+  import { targetChain } from "@/lib/env";
 
-  export function LoginButton({ nonce }: { nonce: string }) {
-    const { address } = useAccount();
-    const { signMessageAsync, isPending, error } = useSignMessage();
+  export function SignMessage() {
+    const { address, chainId, status } = useConnection();
+    if (status !== "connected" || chainId !== targetChain.id) {
+      return <p>Hubungkan wallet ke {targetChain.name} untuk latihan tanda tangan.</p>;
+    }
+    return <Demo key={address} account={address} />;
+  }
 
-    async function login() {
-      if (!address) return;
+  function Demo({ account }: { account: Address }) {
+    const sign = useSignMessage();
+    const [busy, setBusy] = useState(false);
+    const [notice, setNotice] = useState("");
+    const message = "Latihan MiniVault di " + targetChain.name + " untuk " + account;
 
-      const message = [
-        "Jembatan ingin memverifikasi kepemilikan wallet.",
-        \`Domain: jembatan.example\`,
-        \`Address: \${address}\`,
-        \`Chain: 11155111\`,
-        \`Nonce: \${nonce}\`,
-        \`Terbit: \${new Date().toISOString()}\`,
-      ].join("\\n");
-
-      const signature = await signMessageAsync({ message });
-
-      await fetch("/api/verify", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ address, message, signature }),
-        credentials: "include",
-      });
+    async function verify() {
+      if (busy) return;
+      setBusy(true);
+      setNotice("Periksa teks di wallet.");
+      try {
+        const signature = await sign.mutateAsync({ account, message });
+        setNotice("Memeriksa tanda tangan...");
+        const response = await fetch("/api/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ address: account, message, signature }),
+        });
+        if (!response.ok) throw new Error();
+        const { valid } = await response.json();
+        setNotice(valid ? "Tanda tangan cocok. Sesi tidak dibuat." : "Tanda tangan tidak cocok.");
+      } catch {
+        setNotice("Verifikasi belum selesai. Periksa wallet dan server lokal.");
+      } finally {
+        setBusy(false);
+      }
     }
 
     return (
-      <button type="button" onClick={login} disabled={!address || isPending}>
-        {isPending ? "Menunggu tanda tangan..." : "Masuk dengan wallet"}
-      </button>
+      <div>
+        <p>{message}</p>
+        <button type="button" onClick={verify} disabled={busy}>Tanda tangani dan periksa</button>
+        <p role="status">{notice}</p>
+      </div>
     );
   }`} />
 </div>
 
-`signMessageAsync` mengembalikan signature setelah pengguna menyetujui. Signature berbentuk 65 byte heksadesimal: r, s, dan v. Ia bukan transaksi, jadi tidak ada hash transaksi dan tidak ada biaya gas. Jangan menyimpannya sebagai pengganti sesi; verifikasi dulu, lalu terbitkan cookie sesi.
+`sign.mutateAsync` memberi tanda tangan, tanpa transaksi atau biaya gas untuk teks ini. Pada akun biasa (EOA), verifikasi memeriksa tanda tangan terhadap alamat. Pada smart wallet, kontrak bisa menentukan validitas lewat ERC-1271. Pakai metode `publicClient.verifyMessage` di jaringan yang benar dan jangan mengasumsikan panjang tanda tangan semua wallet sama.
 
 ### Verifikasi di server
 
-Server harus menyimpan nonce yang diterbitkan, memeriksa apakah nonce masih berlaku, lalu memanggil `verifyMessage`. Jika valid, nonce dihapus dan sesi dibuat. Jangan memverifikasi di browser lalu mengirim boolean "valid" ke server; penyerang bisa mengirim true tanpa signature.
+Route Handler ini menetapkan jaringan dari konfigurasi lokal. Uji dengan menambahkan satu spasi ke `message` dalam `JSON.stringify` saja. Hasilnya harus `valid: false`. Kembalikan kode setelah mencoba.
 
 <div class="code-block">
   <div class="code-head"><span>app/api/verify/route.ts</span><button class="copy-btn" type="button" data-copy-target="code-10-verify">Salin</button></div>
-  <Snippet id="code-10-verify" lang="ts" code={`import { NextResponse } from "next/server";
-  import { verifyMessage, isAddress } from "viem";
+  <Snippet id="code-10-verify" lang="ts" code={`import { createPublicClient, http, isAddress, isHex } from "viem";
+  import { targetChain } from "@/lib/env";
+
+  const client = createPublicClient({ chain: targetChain, transport: http() });
 
   export async function POST(request: Request) {
-    const body = await request.json();
-    const { address, message, signature } = body;
-
-    if (!isAddress(address) || typeof message !== "string") {
-      return NextResponse.json({ error: "Input tidak valid" }, { status: 400 });
+    const body = await request.json().catch(() => null);
+    const { address, message, signature } = body ?? {};
+    if (typeof address !== "string" || !isAddress(address) ||
+        typeof message !== "string" || !message || message.length > 500 ||
+        !isHex(signature) || signature.length > 8194 || signature.length % 2 !== 0) {
+      return Response.json({ error: "Input tidak valid" }, { status: 400 });
     }
-
-    const valid = await verifyMessage({
-      address,
-      message,
-      signature,
-    });
-
-    if (!valid) {
-      return NextResponse.json({ error: "Signature tidak valid" }, { status: 401 });
+    try {
+      const valid = await client.verifyMessage({ address, message, signature });
+      return Response.json({ valid });
+    } catch {
+      return Response.json({ error: "Verifikasi tidak tersedia" }, { status: 503 });
     }
-
-    // Di produksi: cek nonce, domain, chain, dan waktu kedaluwarsa.
-    // Lalu buat sesi HttpOnly, bukan mengembalikan "loggedIn: true" saja.
-    return NextResponse.json({ ok: true });
   }`} />
 </div>
 
@@ -119,32 +129,36 @@ Server harus menyimpan nonce yang diterbitkan, memeriksa apakah nonce masih berl
   <p>Menandatangani pesan login tidak memberi izin memindahkan token. Namun signature pada payload tertentu bisa dipakai untuk permit atau order jika protokolnya mendukung. Selalu tampilkan isi yang ditandatangani, dan jangan menandatangani data yang tidak kamu pahami. Wallet drainer sering meminta signature yang terlihat tidak berbahaya.</p>
 </aside>
 
+### Apa yang berubah untuk login SIWE
+
+Pesan latihan bisa dipakai ulang. Untuk login, gunakan format EIP-4361 dan buat tantangan di server. Nonce login adalah nilai acak sekali pakai, berbeda dari penghitung transaksi akun.
+
+1. Server membuat nonce acak yang sulit ditebak, menyimpannya bersama sesi awal, domain, URI, chain ID dan batas waktu. `generateSiweNonce` dan `createSiweMessage` tersedia di `viem/siwe`.
+2. Tampilkan pesan lengkap yang berisi domain, alamat, URI, versi `1`, chain ID, nonce, waktu terbit dan kedaluwarsa. Pengguna memeriksa domain dan menandatanganinya.
+3. Server membandingkan pesan dengan tantangan yang tersimpan, termasuk URI, alamat, jaringan yang diizinkan dan waktu. Jalankan `publicClient.verifySiweMessage` dengan domain dan nonce dari server. Untuk smart wallet, gunakan jaringan yang tercantum dalam pesan setelah memeriksa jaringan itu.
+4. Setelah valid, tandai nonce terpakai secara atomik: jika dua permintaan memakai nonce yang sama, hanya satu yang boleh berhasil. Baru buat sesi terbatas dengan cookie `HttpOnly`, `Secure` dan `SameSite`. Terapkan perlindungan CSRF dan batasi laju permintaan. Jika akun berganti, periksa kembali sesi.
+
 ### EIP-712 untuk data terstruktur
 
-EIP-712 menandatangani objek bertipe dengan domain yang memuat nama aplikasi, versi, chain id, dan verifying contract. Wallet menampilkan field, bukan blob heksadesimal. Gunakan untuk order, permit, dan login yang membutuhkan struktur. Wagmi menyediakan `useSignTypedData`; Viem menyediakan `verifyTypedData` di server.
+Untuk order atau permit, `useSignTypedData` dapat meminta tanda tangan data bertipe. Berikut contoh struktur latihan. MiniVault tidak memproses izin ini. Domain dan jenis data harus cocok dengan protokol yang memeriksanya. Jangan mengganti format SIWE dengan contoh ini.
 
 <div class="code-block">
   <div class="code-head"><span>Bentuk domain EIP-712</span><button class="copy-btn" type="button" data-copy-target="code-10-712">Salin</button></div>
-  <Snippet id="code-10-712" lang="ts" code={`const domain = {
-    name: "Jembatan",
-    version: "1",
-    chainId: 11155111,
-    verifyingContract: "0xVAULT...",
-  } as const;
+  <Snippet id="code-10-712" lang="ts" code={`import type { Address } from "viem";
 
-  const types = {
-    Login: [
-      { name: "wallet", type: "address" },
-      { name: "nonce", type: "string" },
-      { name: "expiresAt", type: "uint256" },
-    ],
-  } as const;
-
-  const message = {
-    wallet: address,
-    nonce,
-    expiresAt: Math.floor(Date.now() / 1000) + 300,
-  };`} />
+  export function contohData(chainId: number, wallet: Address, nonce: string) {
+    return {
+      domain: { name: "Jembatan", version: "1", chainId },
+      primaryType: "Latihan",
+      types: {
+        Latihan: [
+          { name: "wallet", type: "address" },
+          { name: "nonce", type: "string" },
+        ],
+      },
+      message: { wallet, nonce },
+    } as const;
+  }`} />
 </div>
 
 <div class="lab" id="lab-sign">
@@ -156,7 +170,7 @@ EIP-712 menandatangani objek bertipe dengan domain yang memuat nama aplikasi, ve
   <div class="lab-body">
     <div class="field">
       <label for="sign-message">Pesan yang ditandatangani</label>
-      <textarea id="sign-message" rows="4">{"Login ke Jembatan\nDomain: jembatan.local\nChain: 11155111\nNonce: 8f31c2"}</textarea>
+      <textarea id="sign-message" rows="4">{"Latihan tanda tangan MiniVault\nSaya memeriksa teks ini di lab lokal."}</textarea>
       <p class="hint">Ubah isi pesan sebelum menandatangani jika ingin. Setelah ditandatangani, coba ubah lagi lalu verifikasi.</p>
     </div>
     <div class="sign-message" id="sign-preview" aria-live="polite"></div>
@@ -170,6 +184,6 @@ EIP-712 menandatangani objek bertipe dengan domain yang memuat nama aplikasi, ve
       <span>Signature</span>
       <div id="sign-signature"></div>
     </div>
-    <p class="lab-note">Di Ethereum, signature `personal_sign` memakai Keccak-256 dan secp256k1, bukan SHA-256 dan P-256. Yang penting untuk dipahami: verifikasi membutuhkan pesan asli, signature, dan address. Mengubah pesan membatalkan kecocokan.</p>
+    <p class="lab-note">Buka lab di localhost atau HTTPS agar Web Crypto tersedia. Kunci sementara hanya berlaku di lab. Hasilnya tidak membuktikan kepemilikan alamat Ethereum, tidak memakai SIWE dan tidak membuat sesi.</p>
   </div>
 </div>

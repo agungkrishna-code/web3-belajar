@@ -9,7 +9,7 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 07<span class="chapter-type">PRAKTIK</span></p>
-  <h2>Address adalah identitas, balance adalah potret sesaat.</h2>
+  <h2>Periksa alamat dan jaringan sebelum membaca saldo.</h2>
   <p class="chapter-lead">Setelah wallet terhubung, kamu punya address. Tetapi saldo tidak ikut terkirim bersama address. Saldo harus dibaca dari chain, bisa berubah karena transaksi orang lain, dan bisa berbeda di setiap blok. Tampilkan sebagai data yang punya waktu dan sumber.</p>
   <ul class="goals">
     <li>Menampilkan address aktif dengan format pendek dan aksi salin.</li>
@@ -21,29 +21,38 @@ import Snippet from "../../components/Snippet.astro"
 
 ### Address: panjang, mudah salah, dan publik
 
-Address Ethereum adalah 20 byte, ditulis sebagai 42 karakter heksadesimal. Ia publik dan aman ditampilkan. Yang tidak boleh ditampilkan adalah private key atau seed phrase. Untuk UI, tampilkan versi pendek `0x7a9f...4c21` dengan elemen `title` berisi alamat lengkap, dan tombol salin.
+Alamat Ethereum berukuran 20 byte. Tulisannya terdiri dari `0x` dan 40 digit heksadesimal. Alamat bersifat publik, tetapi riwayat transaksi bisa mengungkap aktivitas pemiliknya. Tampilkan versi pendek di tombol dan alamat lengkap di kartu akun.
 
-Jangan memotong address dengan asumsi jumlah karakter. Beberapa alamat bisa terlihat mirip di empat karakter terakhir. Untuk transaksi bernilai besar, tampilkan alamat lengkap atau minta pengguna memeriksa di wallet. Ini bukan paranoia; ada serangan alamat mirip yang mengandalkan mata manusia.
+Dua alamat berbeda bisa punya awalan dan akhiran yang sama. Sebelum menyetujui transaksi, cocokkan alamat lengkap di wallet dengan hasil deploy.
 
 <div class="code-block">
-  <div class="code-head"><span>Menampilkan akun aktif</span><button class="copy-btn" type="button" data-copy-target="code-07-account">Salin</button></div>
+  <div class="code-head"><span>components/account-card.tsx</span><button class="copy-btn" type="button" data-copy-target="code-07-account">Salin</button></div>
   <Snippet id="code-07-account" lang="tsx" code={`"use client";
 
-  import { useAccount, useEnsName } from "wagmi";
+  import { useState } from "react";
+  import { useConnection } from "wagmi";
 
-  export function AccountBadge() {
-    const { address, chain, isConnected } = useAccount();
-    const { data: ensName } = useEnsName({ address });
+  export function AccountCard() {
+    const { address, chain, chainId } = useConnection();
+    const [notice, setNotice] = useState({ account: "", text: "" });
+    if (!address) return <p>Belum terhubung.</p>;
 
-    if (!isConnected || !address) {
-      return <span>Belum terhubung</span>;
+    async function copy(account: string) {
+      try {
+        await navigator.clipboard.writeText(account);
+        setNotice({ account, text: "Alamat disalin." });
+      } catch {
+        setNotice({ account, text: "Pilih dan salin alamat secara manual." });
+      }
     }
 
     return (
-      <span>
-        <strong>{ensName ?? \`\${address.slice(0, 6)}...\${address.slice(-4)}\`}</strong>
-        <small>{chain?.name}</small>
-      </span>
+      <div>
+        <p>Jaringan wallet: {chain?.name ?? chainId}</p>
+        <code>{address}</code>
+        <button type="button" onClick={() => copy(address)}>Salin alamat</button>
+        <p role="status">{notice.account === address && notice.text}</p>
+      </div>
     );
   }`} />
 </div>
@@ -52,19 +61,21 @@ ENS opsional. Jangan jadikan ENS satu-satunya label; resolusi bisa gagal atau be
 
 ### Saldo native: wei di chain, ETH di layar
 
-Saldo ETH disimpan dalam wei. `useBalance` mengembalikan `value` sebagai bigint, `decimals`, `symbol`, dan `formatted`. Jangan memformat sendiri dengan pembagian floating point. Pakai `formatEther` atau field `formatted`.
+`useBalance` memberi `value` dalam wei sebagai `bigint`, serta `decimals` dan `symbol`. Untuk ETH, gunakan `formatEther(data.value)`. Tampilkan nama jaringan yang dibaca meskipun wallet sedang berada di jaringan lain.
 
 <div class="code-block">
   <div class="code-head"><span>components/balance-card.tsx</span><button class="copy-btn" type="button" data-copy-target="code-07-balance">Salin</button></div>
   <Snippet id="code-07-balance" lang="tsx" code={`"use client";
 
-  import { useAccount, useBalance } from "wagmi";
+  import { useConnection, useBalance } from "wagmi";
   import { formatEther } from "viem";
+  import { targetChain } from "@/lib/env";
 
   export function BalanceCard() {
-    const { address, chainId } = useAccount();
+    const { address } = useConnection();
     const { data, isLoading, isError, refetch, isFetching } = useBalance({
       address,
+      chainId: targetChain.id,
       query: { enabled: Boolean(address) },
     });
 
@@ -79,22 +90,22 @@ Saldo ETH disimpan dalam wei. `useBalance` mengembalikan `value` sebagai bigint,
       );
     }
 
+    if (!data) return <p>Saldo belum tersedia. Periksa koneksi RPC.</p>;
     return (
       <div>
         <p>
-          <strong>{data ? formatEther(data.value) : "0"}</strong>
-          {" "}{data?.symbol ?? "ETH"}
+          Saldo di {targetChain.name}: <strong>{formatEther(data.value)} {data.symbol}</strong>
+          {" "}({data.value.toString()} wei)
         </p>
         <button type="button" onClick={() => refetch()} disabled={isFetching}>
           {isFetching ? "Memperbarui..." : "Perbarui"}
         </button>
-        <small>Chain id {chainId}</small>
       </div>
     );
   }`} />
 </div>
 
-Query key Wagmi sudah memasukkan address dan chain id. Saat pengguna berganti akun atau chain, hook otomatis membaca ulang. Kamu tidak perlu menambahkan `address` ke dependency manual. Namun jika memakai query sendiri, lakukan itu sendiri.
+Wagmi menyertakan alamat dan chain ID di kunci cache. Perubahan akun memicu pembacaan untuk akun baru. Pada contoh ini, pilihan jaringan tujuan tetap mengikuti konfigurasi proyek di Bab 14. Tanpa hasil RPC, tampilkan pesan. Angka nol hanya benar jika RPC mengembalikan `0n`.
 
 ### Saldo wallet bukan saldo kontrak
 

@@ -9,7 +9,7 @@ import Snippet from "../../components/Snippet.astro"
 <header class="chapter-head">
   <p class="chapter-mark">Bab 19<span class="chapter-type">STANDAR</span></p>
   <h2>OpenZeppelin.</h2>
-  <p class="chapter-lead">OpenZeppelin adalah kumpulan kontrak yang sudah diaudit dan dipakai luas. Kamu tidak menyalin keamanan; kamu mewarisi kode yang sudah diuji dan bertanggung jawab atas komposisinya.</p>
+  <p class="chapter-lead">OpenZeppelin Contracts 5.6.1 menyediakan implementasi standar token dan pengaturan hak akses. Di bab ini kamu akan memisahkan wewenang penerbit token, petugas jeda, dan admin.</p>
   <ul class="goals">
     <li>Memasang dan mengimpor kontrak OpenZeppelin dengan versi terkunci.</li>
     <li>Memilih Ownable atau AccessControl.</li>
@@ -20,17 +20,18 @@ import Snippet from "../../components/Snippet.astro"
 
 ### Memasang dan mengunci versi
 
+Jika mengikuti Bab 02, cukup jalankan pemeriksaan versi. Untuk proyek baru, pilih satu cara pemasangan. Gunakan remapping Bab 02 untuk Foundry. Pada proyek npm simpan juga `package-lock.json`.
+
 <div class="code-block">
   <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-19a">Salin</button></div>
-  <Snippet id="code-19a" lang="bash" code={`# npm
-  npm install @openzeppelin/contracts@5.0.2
+  <Snippet id="code-19a" lang="bash" code={`# Foundry 1.7.1
+  forge install OpenZeppelin/openzeppelin-contracts@v5.6.1
+  forge remappings
+  git -C lib/openzeppelin-contracts describe --tags --exact-match
 
-  # foundry
-  forge install OpenZeppelin/openzeppelin-contracts@v5.0.2
-
-  # cek versi yang terpasang
-  npm ls @openzeppelin/contracts
-  git -C lib/openzeppelin-contracts describe --tags`} />
+  # Alternatif untuk proyek npm:
+  # npm install --save-exact @openzeppelin/contracts@5.6.1
+  # npm ls @openzeppelin/contracts`} />
 </div>
 
 Kunci versi. Perubahan mayor bisa mengubah nama hook, constructor, atau perilaku default. Contohnya, OpenZeppelin v5 mengganti hook `_beforeTokenTransfer` menjadi `_update` pada ERC-20 dan ERC-721, serta mewajibkan alamat awal pada constructor `Ownable`. Kode dari tutorial lama bisa gagal compile atau, lebih buruk, berperilaku berbeda.
@@ -51,7 +52,7 @@ Kunci versi. Perubahan mayor bisa mengubah nama hook, constructor, atau perilaku
 <div class="code-block">
   <div class="code-head"><span>src/Poin.sol</span><button class="copy-btn" type="button" data-copy-target="code-19b">Salin</button></div>
   <Snippet id="code-19b" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
   import {ERC20Burnable} from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol";
@@ -62,10 +63,18 @@ Kunci versi. Perubahan mayor bisa mengubah nama hook, constructor, atau perilaku
       bytes32 public constant MINTER_ROLE = keccak256("MINTER_ROLE");
       bytes32 public constant PAUSER_ROLE = keccak256("PAUSER_ROLE");
 
-      constructor(address admin) ERC20("Poin Belajar", "PBL") {
+      error PeranTidakValid();
+
+      constructor(address admin, address penerbit, address petugas)
+          ERC20("Poin Belajar", "PBL")
+      {
+          if (admin == address(0) || penerbit == address(0) || petugas == address(0)
+              || admin == penerbit || admin == petugas || penerbit == petugas) {
+              revert PeranTidakValid();
+          }
           _grantRole(DEFAULT_ADMIN_ROLE, admin);
-          _grantRole(MINTER_ROLE, admin);
-          _grantRole(PAUSER_ROLE, admin);
+          _grantRole(MINTER_ROLE, penerbit);
+          _grantRole(PAUSER_ROLE, petugas);
       }
 
       function mint(address to, uint256 amount)
@@ -92,7 +101,7 @@ Kunci versi. Perubahan mayor bisa mengubah nama hook, constructor, atau perilaku
   }`} />
 </div>
 
-Perhatikan bahwa `ERC20Pausable` di OpenZeppelin v5 meng-override `_update`, sehingga kamu harus menyebutnya di daftar override. Kalau tidak, compiler akan menolak karena ada dua implementasi `_update` yang ambigu. Ini contoh bagus bahwa komposisi bukan sekadar menempel kontrak; hook harus dipahami.
+`ERC20Pausable` memeriksa status jeda di `_update`. Uji bahwa penerbit bisa melakukan mint saat aktif, petugas bisa menjeda, lalu mint, burn dan transfer ditolak sampai jeda berakhir. Admin bisa mengubah pembagian peran setelah deploy. Periksa `hasRole` dan event pemberian serta pencabutan peran.
 
 ### SafeERC20 untuk token tidak standar
 
@@ -101,31 +110,42 @@ Sebagian token lama tidak mengembalikan `bool` dari `transfer` atau `transferFro
 <div class="code-block">
   <div class="code-head"><span>src/Kasir.sol</span><button class="copy-btn" type="button" data-copy-target="code-19c">Salin</button></div>
   <Snippet id="code-19c" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
   import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
   contract Kasir {
       using SafeERC20 for IERC20;
+      IERC20 public immutable token;
+      address public immutable toko;
+      error TujuanTidakValid();
+      error JumlahNol();
 
-      function setor(IERC20 token, uint256 jumlah) external {
-          token.safeTransferFrom(msg.sender, address(this), jumlah);
+      constructor(IERC20 aset, address penerima) {
+          if (address(aset).code.length == 0 || penerima == address(0)) {
+              revert TujuanTidakValid();
+          }
+          token = aset;
+          toko = penerima;
       }
 
-      function kirim(IERC20 token, address to, uint256 jumlah) external {
-          token.safeTransfer(to, jumlah);
+      function bayar(uint256 jumlah) external {
+          if (jumlah == 0) revert JumlahNol();
+          token.safeTransferFrom(msg.sender, toko, jumlah);
       }
   }`} />
 </div>
 
+Pembeli memberi izin terbatas kepada `Kasir` lalu memanggil `bayar`. Sumber dana selalu pemanggil dan tujuan selalu toko yang ditentukan saat deploy. `SafeERC20` menolak hasil `false` dan mendukung token lama yang berhasil tanpa data balikan. Tetap verifikasi alamat token dan perilaku biaya. Adanya kode saja tidak membuktikan kepatuhan ERC-20.
+
 ### ReentrancyGuard
 
-`nonReentrant` memakai satu slot status. Ia mencegah fungsi yang sama dipanggil ulang, tetapi tidak mencegah reentrancy lintas fungsi yang tidak memakai guard. Pasang guard pada semua fungsi yang memindahkan ETH atau memanggil kontrak eksternal, dan tetap terapkan CEI. Jangan mengandalkan guard sebagai pengganti desain yang benar.
+Pada target Prague, gunakan `ReentrancyGuardTransient` seperti di Bab 14. OpenZeppelin Contracts 5.6.1 menandai `ReentrancyGuard` berbasis storage sebagai usang. Periksa dukungan EIP-1153 pada jaringan lain. Dua fungsi dengan `nonReentrant` yang sama tidak bisa saling memanggil saat pengunci aktif. Pisahkan logika bersama ke fungsi `private` dan pertahankan urutan CEI.
 
 ### Upgradeable contracts
 
-Paket `@openzeppelin/contracts-upgradeable` menyediakan versi kontrak untuk pola proxy. Perbedaannya: constructor diganti `initialize`, dan implementasi tidak boleh memakai `immutable` untuk nilai yang perlu diubah. Kamu juga harus menjaga layout storage dan memakai `__gap` atau pola lain saat menambah variabel.
+Jika memakai proxy, periksa paket `@openzeppelin/contracts-upgradeable` dengan versi yang sesuai. Inisialisasi state proxy satu kali saat deploy, kunci inisialisasi pada implementasi dan validasi kompatibilitas layout storage sebelum upgrade. Jangan menganggap layout antarversi mayor kompatibel. Contoh di seri ini memakai deploy langsung.
 
 Upgrade membawa risiko governance: siapa yang bisa mengganti logika, berapa lama timelock, dan bagaimana pengguna diberi tahu. Kontrak immutable menghilangkan risiko ini dengan mengorbankan kemampuan memperbaiki bug. Pilih dengan sadar, bukan karena upgrade terdengar canggih.
 
@@ -146,9 +166,9 @@ Upgrade membawa risiko governance: siapa yang bisa mengganti logika, berapa lama
 
 <div class="practice">
   <span class="note-label">Latihan</span>
-  <p>Kamu butuh token dengan supply tetap, bisa dibakar, dan bisa dijeda saat darurat. Kontrak OpenZeppelin apa saja yang kamu warisi, dan hook apa yang perlu di-override?</p>
+  <p>Kamu butuh token yang hanya dicetak saat deploy, bisa dibakar, dan bisa dijeda saat darurat. Kontrak apa yang kamu warisi, dan fungsi apa yang perlu di-override?</p>
   <details>
     <summary>Lihat jawaban</summary>
-    <p>ERC20, ERC20Burnable, ERC20Capped, ERC20Pausable, dan access control untuk pauser. Supply tetap bisa dicapai dengan cap dan tanpa fungsi mint, atau dengan mint sekali di constructor. Override `_update` dan sebut ERC20, ERC20Capped, serta ERC20Pausable. Uji bahwa mint di atas cap revert, transfer saat pause revert, dan burn mengurangi supply sekaligus saldo.</p>
+    <p>Pakai `ERC20`, `ERC20Burnable`, `ERC20Pausable` dan pembatas izin jeda. Panggil `_mint` hanya di constructor. Override `_update` dengan `ERC20` dan `ERC20Pausable`, lalu panggil `super._update`. Uji bahwa jeda menahan transfer dan burn. Setelah jeda berakhir, burn mengurangi saldo sekaligus supply.</p>
   </details>
 </div>

@@ -1,0 +1,26 @@
+import { sim } from './intro.js';
+import { initStackLab } from './stack.js';
+import { initBoundaryLab } from './boundary.js';
+import { initConfigLab } from './config.js';
+import { initConnectLab } from './connect.js';
+import { initBalanceLab } from './balance.js';
+import { initReadLab } from './read.js';
+import { initWriteLab } from './write.js';
+import { initSignLab } from './sign.js';
+import { initStatusLab } from './status.js';
+import { initEventLab } from './events.js';
+import { initErrorLab } from './errors.js';
+import { initChecklist } from './checklist.js';
+
+initStackLab();
+initBoundaryLab();
+initConfigLab();
+initConnectLab(sim);
+initBalanceLab(sim);
+initReadLab(sim);
+initWriteLab(sim);
+initSignLab(sim);
+initStatusLab();
+initEventLab(sim);
+initErrorLab();
+initChecklist();

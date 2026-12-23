@@ -4,16 +4,22 @@ import series from './series.json';
 export type Question = { q: string; options: string[]; answer: number; explain: string };
 const quizzes = import.meta.glob<Question[]>('../quizzes/*.json', { eager: true, import: 'default' });
 
+export function quizFor(dir: string) {
+  const questions = quizzes[`../quizzes/${dir}.json`];
+  if (!questions?.length) throw new Error(`Bank soal src/quizzes/${dir}.json kosong atau tidak ditemukan.`);
+  return questions;
+}
+
 export async function catalog() {
   const chapters = await getCollection('chapters');
-  return series.map(info => {
-    const questions = quizzes[`../quizzes/${info.dir}.json`];
+  return series.map((info) => {
+    const questions = quizFor(info.dir);
     let count = 0;
     let labs = 0;
     const items = chapters
-      .filter(entry => entry.id.startsWith(info.dir + '/'))
+      .filter((entry) => entry.id.startsWith(info.dir + '/'))
       .sort((a, b) => a.data.order - b.data.order)
-      .map(entry => {
+      .map((entry) => {
         const id = entry.id.split('/')[1];
         const number = entry.data.tracked ? String(++count).padStart(2, '0') : id === 'mulai' ? '00' : '';
         labs += entry.data.labs;

@@ -1,222 +1,122 @@
 [
   {
-    "q": "Apa akar penyebab reentrancy pada fungsi withdraw?",
-    "options": [
-      "Saldo tidak pernah diperiksa",
-      "External call terjadi sebelum state diperbarui",
-      "Gas terlalu rendah",
-      "Fungsi tidak diberi modifier view"
-    ],
+    "q": "Vault kosong menerima setoran 3 wei lewat deposit() dan donasi langsung 2 wei. Berapa totalDeposits()?",
+    "options": ["2 wei", "3 wei", "5 wei", "0 wei"],
     "answer": 1,
-    "explain": "Penerima bisa memanggil ulang sebelum saldo dikurangi. State yang belum konsisten itulah yang dipakai ulang, bukan sekadar adanya external call."
+    "explain": "Donasi melalui receive() menambah ETH di kontrak tanpa memberi hak tarik. MiniVault hanya mencatat setoran 3 wei sebagai kewajiban."
   },
   {
-    "q": "Urutan checks-effects-interactions menempatkan transfer ETH di mana?",
-    "options": [
-      "Sebelum validasi agar gas lebih murah",
-      "Setelah semua perubahan state selesai",
-      "Di dalam constructor",
-      "Sebelum event dicatat"
-    ],
-    "answer": 1,
-    "explain": "Checks memvalidasi, effects memperbarui state, interactions baru memanggil pihak luar. Event dicatat setelah state konsisten."
+    "q": "Akun A meminta dompet kontrak B memanggil deposit() di MiniVault. Alamat mana yang memperoleh saldo?",
+    "options": ["Alamat A", "Pemilik MiniVault", "Alamat MiniVault", "Alamat B"],
+    "answer": 3,
+    "explain": "B adalah pemanggil langsung atau msg.sender di MiniVault. Setoran masuk ke balanceOf(B)."
   },
   {
-    "q": "Mengapa tx.origin tidak boleh dipakai untuk otorisasi?",
-    "options": [
-      "Nilainya selalu nol",
-      "Kontrak perantara bisa membuat wallet korban terlihat sebagai pemanggil",
-      "Hanya bekerja di testnet",
-      "Tidak bisa dibandingkan dengan address"
-    ],
-    "answer": 1,
-    "explain": "tx.origin adalah pemrakarsa transaksi. Jika korban memanggil kontrak jahat yang memanggil kontrakmu, tx.origin tetap wallet korban. Gunakan msg.sender."
-  },
-  {
-    "q": "Fungsi setOracle eksternal tanpa modifier termasuk kategori OWASP apa?",
-    "options": [
-      "SC01 Access control",
-      "SC03 Oracle manipulation",
-      "SC08 Reentrancy",
-      "SC10 Proxy"
-    ],
+    "q": "Apa yang harus sudah berubah saat MiniVault mulai mengirim ETH dalam withdraw?",
+    "options": ["Saldo pemanggil dan totalDeposits", "Hanya saldo pemanggil", "Hanya totalDeposits", "Pemilik kontrak dan status jeda"],
     "answer": 0,
-    "explain": "Akar masalahnya adalah tidak ada pembatasan siapa yang boleh memanggil. Oracle manipulation adalah dampak yang mungkin terjadi setelahnya."
+    "explain": "Pola CEI memperbarui kedua catatan sebelum interaksi keluar. Jika pengiriman gagal, MiniVault membatalkan perubahan itu."
   },
   {
-    "q": "Apa hasil uint8(300) di Solidity?",
-    "options": [
-      "300",
-      "255",
-      "44",
-      "Revert"
-    ],
+    "q": "Pengiriman ETH dalam withdraw gagal dan MiniVault menjalankan TransferFailed(). Apa hasilnya?",
+    "options": ["Saldo tetap berkurang", "Hanya totalDeposits yang pulih", "Kedua catatan pulih dan tidak ada log Withdrawn dari penarikan itu", "Penarikan tercatat sebagai donasi"],
     "answer": 2,
-    "explain": "Casting ke uint8 memotong bit di atas 8 bit. 300 modulo 256 adalah 44. Casting eksplisit tidak otomatis revert."
+    "explain": "Revert membatalkan perubahan dan log dalam panggilan itu. Biaya gas transaksi di jaringan masih bisa berlaku."
   },
   {
-    "q": "Saat pengguna menarik aset dari vault share, ke arah mana pembulatan yang aman untuk protokol?",
-    "options": [
-      "Ke atas",
-      "Ke bawah",
-      "Ke angka genap terdekat",
-      "Tidak dibulatkan"
-    ],
+    "q": "Vault aktif. Pemilik kontrak memiliki saldo 1 wei dan meminta penarikan 2 wei. Apa hasil yang diharapkan?",
+    "options": ["Pemilik menerima 2 wei", "InsufficientBalance()", "ZeroAmount()", "Pemilik menerima 1 wei secara otomatis"],
     "answer": 1,
-    "explain": "Membulatkan aset yang dibayarkan ke bawah membuat protokol tidak membayar lebih dari kewajiban. Saat mencetak share, juga bulatkan ke bawah."
+    "explain": "Hak pemilik untuk menjeda kontrak tidak menambah hak tarik. MiniVault menolak seluruh permintaan dengan InsufficientBalance() tanpa argumen."
   },
   {
-    "q": "Apa inti serangan inflasi share pertama?",
-    "options": [
-      "Mencuri private key owner",
-      "Menaikkan harga share agar korban menerima nol share",
-      "Mengubah chain ID",
-      "Memanipulasi gas price"
-    ],
-    "answer": 1,
-    "explain": "Penyerang menyetor sangat kecil lalu menyumbang aset langsung untuk menaikkan harga share. Korban yang menyetor kemudian bisa menerima nol share karena pembulatan."
+    "q": "Saat MiniVault dijeda, tindakan apa yang tetap tersedia bagi penyetor biasa?",
+    "options": ["Membaca saldo melalui balanceOf", "Membuka jeda dengan unpause", "Menyetor lewat deposit", "Menarik tepat sebesar saldo"],
+    "answer": 0,
+    "explain": "Jeda membatasi deposit dan withdraw. Pembacaan saldo tetap tersedia, sedangkan unpause hanya untuk pemilik kontrak."
   },
   {
-    "q": "Mengapa harga spot dari pool tipis berbahaya sebagai oracle?",
-    "options": [
-      "Harganya selalu lebih rendah",
-      "Bisa digeser dalam satu transaksi dengan modal sementara",
-      "Tidak bisa dibaca kontrak",
-      "Hanya tersedia di Layer 2"
-    ],
-    "answer": 1,
-    "explain": "Cadangan pool bisa diubah dengan swap besar, termasuk lewat flash loan. Harga kembali setelah transaksi, tetapi keputusan protokol sudah diambil."
+    "q": "Aplikasi tidak berhasil membaca saldo dari RPC. Informasi apa yang sebaiknya muncul?",
+    "options": ["Saldo nol yang dianggap terbaru", "Setoran terakhir dianggap hilang", "Saldo lama tanpa penanda waktu", "Saldo belum dapat dibaca dan pilihan memuat ulang"],
+    "answer": 3,
+    "explain": "Permintaan data yang gagal tidak memberi bukti bahwa saldo nol. Beri penanda waktu jika aplikasi masih menampilkan nilai terakhir."
   },
   {
-    "q": "Apa keunggulan utama TWAP dibanding harga spot?",
-    "options": [
-      "Selalu lebih akurat untuk semua aset",
-      "Lebih sulit digeser karena memakai rata-rata beberapa blok",
-      "Tidak membutuhkan likuiditas",
-      "Tidak bisa dibaca on-chain"
-    ],
-    "answer": 1,
-    "explain": "TWAP menyebarkan pengaruh harga selama jendela waktu, sehingga manipulasi satu blok tidak langsung mengubah nilai secara penuh."
+    "q": "Dalam mode bawaan Solidity 0.8.39, dua variabel uint8 berisi 250 dan 10 dijumlahkan sebagai uint8. Apa hasilnya?",
+    "options": ["4", "255", "Eksekusi dibatalkan", "260"],
+    "answer": 2,
+    "explain": "Batas uint8 adalah 255. Penjumlahan bawaan memeriksa batas tipe. Hasil 4 berlaku pada penjumlahan unchecked dalam contoh ini."
   },
   {
-    "q": "Field apa yang dipakai untuk menolak harga Chainlink yang sudah terlalu lama?",
-    "options": [
-      "roundId",
-      "updatedAt",
-      "decimals",
-      "phaseId"
-    ],
-    "answer": 1,
-    "explain": "Bandingkan block.timestamp dengan updatedAt memakai ambang staleness. Periksa juga answer positif dan answeredInRound."
+    "q": "Vault simulasi memiliki 12 unit aset dan 3 share. Berapa share utuh untuk setoran 5 unit jika hasil dibulatkan ke bawah?",
+    "options": ["1", "2", "3", "4"],
+    "answer": 0,
+    "explain": "Perhitungannya 5 × 3 / 12 = 1,25. Setelah pembulatan, penyetor menerima 1 share. MiniVault sendiri mencatat wei secara langsung."
   },
   {
-    "q": "Parameter apa yang membatasi harga terburuk pada swap?",
-    "options": [
-      "amountIn",
-      "amountOutMin",
-      "gasLimit",
-      "nonce"
-    ],
+    "q": "Harga feed sama dengan harga pembanding, tetapi umurnya 31 menit. Batas usia 30 menit. Apa keputusan sesuai kebijakan lab?",
+    "options": ["Terima karena harga sama", "Tunda keputusan sampai data baru tersedia", "Ubah waktu pembaruan menjadi waktu sekarang", "Gunakan nol sebagai harga pengganti"],
     "answer": 1,
-    "explain": "amountOutMin adalah jumlah minimum output yang mau diterima. Jika hasil eksekusi lebih rendah, transaksi revert."
+    "explain": "Usia dan selisih harga diperiksa terpisah. Kecocokan harga tidak memperbarui waktu yang dilaporkan oleh feed."
   },
   {
-    "q": "Apa definisi flash loan?",
-    "options": [
-      "Pinjaman dengan bunga rendah selama satu tahun",
-      "Pinjaman tanpa jaminan yang harus dikembalikan dalam transaksi yang sama",
-      "Pinjaman yang dijamin NFT",
-      "Transfer antar chain tanpa bridge"
-    ],
-    "answer": 1,
-    "explain": "Flash loan bersifat atomik. Jika pokok dan biaya tidak dikembalikan sebelum transaksi selesai, seluruh transaksi revert."
+    "q": "Perkiraan pertukaran 1.000 unit, toleransi 100 bps, dan tenggat masih berlaku. Berapa hasil minimum menurut lab?",
+    "options": ["900 unit", "999 unit", "1.000 unit", "990 unit"],
+    "answer": 3,
+    "explain": "100 basis poin setara 1%. Selisih maksimum 10 unit, sehingga 990 masih diterima dan 989 berada di bawah batas."
   },
   {
-    "q": "Mengapa flash loan sering muncul dalam laporan eksploit?",
-    "options": [
-      "Karena flash loan selalu melanggar hukum",
-      "Karena ia menghilangkan kendala modal pada bug yang sudah ada",
-      "Karena ia mengubah bytecode kontrak",
-      "Karena ia mematikan oracle"
-    ],
-    "answer": 1,
-    "explain": "Flash loan bukan kerentanan protokol yang diserang. Ia memperbesar dampak bug seperti oracle manipulation atau logika kolateral."
+    "q": "Dalam contoh flash loan, pokok 10.000 unit token dan biayanya 5 bps. Berapa yang harus tersedia untuk pelunasan?",
+    "options": ["10.000 unit token", "10.500 unit token", "10.005 unit token", "10.005 gwei"],
+    "answer": 2,
+    "explain": "Biaya 5 bps dari 10.000 adalah 5 unit token. Biaya jaringan dihitung terpisah dari pelunasan pokok dan biaya pinjaman."
   },
   {
-    "q": "Apa yang harus dilakukan jika ecrecover mengembalikan address(0)?",
-    "options": [
-      "Terima sebagai pemilik default",
-      "Tolak signature karena tidak valid",
-      "Ulangi transaksi dengan gas lebih tinggi",
-      "Ganti chain ID"
-    ],
+    "q": "Permit ERC-2612 sudah diterima kontrak token. Apa yang terjadi ketika deadline pesan itu lewat?",
+    "options": ["Izin belanja otomatis nol", "Sisa izin belanja dapat tetap berlaku", "Semua koneksi situs diputus", "Transfer yang sudah selesai batal"],
     "answer": 1,
-    "explain": "address(0) berarti pemulihan gagal. Tanpa pemeriksaan, fungsi bisa menganggap signature tidak valid sebagai sah. Gunakan ECDSA.recover dan tolak alamat nol."
+    "explain": "Deadline membatasi waktu penerimaan permit. Periksa allowance yang tersisa dan cabut izin yang tidak diperlukan di jaringan yang sesuai."
   },
   {
-    "q": "Apa yang harus ada di domain separator EIP-712?",
-    "options": [
-      "Hanya nama token",
-      "Nama, versi, chain ID, dan alamat verifying contract",
-      "Private key penandatangan",
-      "Saldo pengguna"
-    ],
-    "answer": 1,
-    "explain": "Domain separator mengikat tanda tangan ke aplikasi dan chain. Tanpa chain ID dan alamat kontrak, tanda tangan bisa dipakai di tempat lain."
+    "q": "Dompet meminta setApprovalForAll untuk koleksi ERC-721. Apa cakupan izin itu jika disetujui?",
+    "options": ["Semua NFT milik akun pada kontrak koleksi tersebut selama izin aktif", "Hanya NFT yang sedang ditampilkan", "Semua koleksi di semua jaringan", "Hanya akses membaca metadata"],
+    "answer": 0,
+    "explain": "Izin operator berlaku untuk token milik akun pada kontrak koleksi itu. Jika tujuannya satu NFT, periksa apakah izin per token tersedia."
   },
   {
-    "q": "Mekanisme apa yang mencegah signature dipakai dua kali?",
-    "options": [
-      "Deadline",
-      "Nonce yang bertambah dan ditandai terpakai",
-      "Gas limit",
-      "ABI encoding"
-    ],
-    "answer": 1,
-    "explain": "Deadline membatasi waktu, tetapi nonce yang mencegah replay. Simpan nonce yang sudah dipakai atau naikkan nonce per akun."
+    "q": "Dompet ERC-4337 menyebut biaya operasi disponsori. Apa yang masih perlu diperiksa?",
+    "options": ["Hanya nama sponsor", "Hanya saldo ETH", "Tujuan, nilai, izin tiap tindakan, serta syarat sponsor", "Hanya urutan operasi dalam antrean"],
+    "answer": 2,
+    "explain": "Paymaster dapat menanggung gas sesuai kebijakannya. Pengguna tetap perlu memahami tindakan yang dijalankan akun dan biaya lain yang mungkin berlaku."
   },
   {
-    "q": "Apa risiko utama paymaster pada ERC-4337?",
-    "options": [
-      "Tidak bisa membayar gas",
-      "Depositnya bisa dikuras jika validasi dan batas sponsor lemah",
-      "Menghapus private key pengguna",
-      "Mengubah chain ID"
-    ],
-    "answer": 1,
-    "explain": "Paymaster membayar gas untuk operasi yang lolos validasi. Tanpa batas per pengguna, per operasi, dan per hari, penyerang bisa menguras deposit."
+    "q": "Bridge mencatat transaksi berhasil di jaringan asal. Kapan aplikasi boleh menyatakan aset sudah diterima?",
+    "options": ["Saat dompet menampilkan perkiraan biaya", "Saat transaksi asal mendapat hash", "Begitu sequencer memberi konfirmasi awal", "Setelah penyelesaian di tujuan dikonfirmasi sesuai aturan rute"],
+    "answer": 3,
+    "explain": "Konfirmasi asal dan penerimaan di tujuan adalah tahap berbeda. Sebagian rute memerlukan waktu tunggu atau klaim tambahan."
   },
   {
-    "q": "Mengapa proxy yang bisa di-upgrade menambah risiko keamanan?",
-    "options": [
-      "Karena storage selalu kosong",
-      "Karena pemegang hak upgrade bisa mengganti logika yang menguasai dana",
-      "Karena proxy tidak bisa memakai events",
-      "Karena proxy menghapus ABI"
-    ],
+    "q": "Posisi pinjaman memiliki utang 60 dan jaminan senilai 100 dalam satuan yang sama. Nilai jaminan turun ke 80. Berapa LTV sekarang?",
+    "options": ["60%", "75%", "80%", "125%"],
     "answer": 1,
-    "explain": "Upgrade adalah access control terhadap seluruh kode. Lindungi dengan multisig dan timelock, dan pastikan initializer tidak bisa dipanggil ulang."
+    "explain": "LTV adalah utang dibagi nilai jaminan: 60 / 80 = 75%. Bandingkan dengan aturan likuidasi khusus protokol tersebut."
   },
   {
-    "q": "Apa yang dijamin IPFS dan apa yang tidak?",
-    "options": [
-      "Menjamin file tersedia selamanya",
-      "Menjamin integritas isi lewat CID, tetapi tidak menjamin ketersediaan",
-      "Menjamin data privat",
-      "Menjamin biaya penyimpanan nol"
-    ],
-    "answer": 1,
-    "explain": "CID berubah jika isi berubah, jadi integritas bisa diperiksa. Ketersediaan bergantung pada pinning dan node yang menyimpan salinan."
+    "q": "Tim ingin mencatat persyaratan pengelolaan hak akses beserta buktinya. Rujukan OWASP mana yang paling langsung membahas kontrol tersebut?",
+    "options": ["SCSVS-AUTH", "Urutan angka dalam Top 10", "Tanggal penerbitan Top 10", "Jumlah kategori risiko"],
+    "answer": 0,
+    "explain": "SCSVS-AUTH membahas kontrol akses dan autentikasi. SC01:2026 dapat dipakai sebagai label risiko terkait. Tim tetap perlu melampirkan hasil pengujian."
   },
   {
-    "q": "Kapan snapshot suara sebaiknya diambil pada DAO?",
-    "options": [
-      "Pada blok yang sama saat voting dibuka",
-      "Sebelum proposal dibuat atau pada blok lampau",
-      "Setelah proposal dieksekusi",
-      "Hanya saat quorum tercapai"
-    ],
-    "answer": 1,
-    "explain": "Snapshot pada blok lampau mencegah penyerang meminjam token, memakai hak suara, lalu mengembalikannya dalam transaksi yang sama."
+    "q": "Revisi dependensi berubah setelah pengujian. Apa yang perlu dilakukan sebelum meninjau rilis?",
+    "options": ["Pakai laporan lama karena nama paket sama", "Hapus berkas pengunci versi", "Catat hanya nama compiler", "Tinjau perubahan, kunci revisi, dan ulangi pengujian"],
+    "answer": 3,
+    "explain": "Laporan perlu merujuk pada kode, dependensi, dan pengaturan yang benar-benar diuji. Perbarui bukti jika salah satunya berubah."
+  },
+  {
+    "q": "Semua kotak laporan MiniVault sudah dicentang di lab. Apa yang bisa disimpulkan?",
+    "options": ["Kontrak siap menampung dana publik", "Aplikasi telah menjalankan audit otomatis", "Daftar latihan terisi dan bukti masih perlu ditinjau", "Versi yang akan dirilis pasti sama dengan versi yang diuji"],
+    "answer": 2,
+    "explain": "Lab merangkum pernyataan pengguna. Peninjau tetap harus memeriksa revisi, hasil uji, dan rencana pemulihan. Proyek ini khusus latihan."
   }
 ]

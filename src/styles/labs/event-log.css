@@ -1,0 +1,52 @@
+.event-log {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--paper);
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.event-log li {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 7px 10px;
+  border-top: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.event-log li:first-child {
+  border-top: 0;
+}
+
+.event-log .log-no {
+  color: var(--muted);
+}
+
+.event-log .log-ok {
+  color: var(--accent);
+}
+
+.event-log .log-bad {
+  color: var(--warn);
+}
+
+.event-log .log-event {
+  color: var(--ink);
+}
+
+.event-log-empty {
+  padding: 10px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+#unit-status.is-good { color: var(--accent); }
+
+#unit-status.is-bad { color: var(--warn); }

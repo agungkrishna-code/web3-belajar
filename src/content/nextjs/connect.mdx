@@ -9,87 +9,85 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 06<span class="chapter-type">PRAKTIK</span></p>
-  <h2>Connect adalah permintaan izin, bukan login.</h2>
-  <p class="chapter-lead">Tombol hubungkan meminta wallet mengungkapkan address dan mengizinkan aplikasi mengirim permintaan tanda tangan. Ia tidak memindahkan dana, tidak memberi akses ke kunci, dan tidak membuktikan siapa pengguna sampai ada signature yang diverifikasi.</p>
+  <h2>Biarkan pengguna memilih wallet.</h2>
+  <p class="chapter-lead">Saat dua ekstensi aktif, pengguna perlu tahu mana yang akan menerima permintaan. Tampilkan nama setiap wallet yang ditemukan. Koneksi memberi aplikasi akses ke alamat yang pengguna pilih. Untuk masuk ke akun di server, pengguna masih perlu membuktikan kendali atas alamat itu.</p>
   <ul class="goals">
     <li>Membuat tombol connect dengan connector injected.</li>
     <li>Menangani state menunggu, penolakan, dan disconnect.</li>
-    <li>Menampilkan address pendek dan aksi salin.</li>
+    <li>Menampilkan alamat pendek dan nama wallet yang terhubung.</li>
     <li>Memahami apa yang sebenarnya disetujui pengguna saat connect.</li>
   </ul>
 </header>
 
 ### Alur yang terlihat oleh pengguna
 
-Pengguna klik tombol. Aplikasi memanggil connector. Wallet menampilkan popup berisi domain, akun yang diminta, dan izin. Jika pengguna setuju, wallet mengembalikan address dan chain. Jika menolak, promise gagal dengan error yang biasanya berisi kode 4001. Setelah terhubung, aplikasi bisa membaca saldo dan meminta tanda tangan, tetapi setiap permintaan baru tetap butuh persetujuan.
+Pilih wallet, periksa domain di popup, lalu izinkan satu akun uji. Wallet bisa mengingat izin yang sudah diberikan. Saat pengguna menolak permintaan, EIP-1193 memakai kode `4001`. Untuk proyek akhir, salin file lengkap berikut.
 
 <div class="code-block">
   <div class="code-head"><span>components/connect-button.tsx</span><button class="copy-btn" type="button" data-copy-target="code-06-connect">Salin</button></div>
   <Snippet id="code-06-connect" lang="tsx" code={`"use client";
 
-  import { useAccount, useConnect, useDisconnect } from "wagmi";
-  import { injected } from "wagmi/connectors";
+  import { useConnection, useConnect, useConnectors, useDisconnect } from "wagmi";
+  import { BaseError, UserRejectedRequestError } from "viem";
 
   function shortAddress(address: string) {
     return \`\${address.slice(0, 6)}...\${address.slice(-4)}\`;
   }
 
   export function ConnectButton() {
-    const { address, isConnecting, isConnected } = useAccount();
-    const { connect, isPending, error } = useConnect();
-    const { disconnect } = useDisconnect();
-
-    if (isConnected && address) {
+    const { address, connector, status } = useConnection();
+    const connectors = useConnectors();
+    const connect = useConnect();
+    const disconnect = useDisconnect();
+    if (status === "reconnecting") return <p>Memulihkan koneksi...</p>;
+    if (status !== "connected") {
+      if (!connectors.length) return <p>Belum ada wallet. Periksa ekstensi EIP-6963.</p>;
+      const rejected = connect.error instanceof BaseError &&
+        connect.error.walk((cause) => cause instanceof UserRejectedRequestError);
       return (
-        <div className="connected">
-          <code title={address}>{shortAddress(address)}</code>
-          <button type="button" onClick={() => disconnect()}>
-            Putuskan
-          </button>
+        <div>
+          {connectors.map((item) => (
+            <button key={item.uid} type="button" disabled={connect.isPending}
+              onClick={() => connect.mutate({ connector: item })}>
+              Hubungkan {item.name}
+            </button>
+          ))}
+          {connect.isPending && <p role="status">Periksa permintaan di wallet.</p>}
+          {connect.error && <p role="status">{rejected
+            ? "Koneksi dibatalkan di wallet." : "Periksa wallet lalu coba lagi."}</p>}
         </div>
       );
     }
 
     return (
       <div>
-        <button
-          type="button"
-          onClick={() => connect({ connector: injected() })}
-          disabled={isPending || isConnecting}
-        >
-          {isPending || isConnecting ? "Menunggu wallet..." : "Hubungkan wallet"}
+        <code title={address}>{connector.name}: {shortAddress(address)}</code>
+        <button type="button" disabled={disconnect.isPending}
+          onClick={() => disconnect.mutate({ connector })}>
+          Putuskan koneksi
         </button>
-        {error ? <p role="alert">{error.message}</p> : null}
+        {disconnect.error && <p role="alert">Koneksi belum terputus.</p>}
       </div>
     );
   }`} />
 </div>
 
-Contoh di atas membuat connector saat klik. Untuk aplikasi nyata, lebih baik mengambil connector dari hasil `useConnect()` atau mendefinisikannya sekali di config. Membuat objek baru pada setiap render bisa membuat referensi tidak stabil. Gunakan connector yang sudah terdaftar.
+`useConnectors()` mengikuti pengumuman EIP-6963. Daftar bisa kosong sampai browser selesai memuat ekstensi. Pakai `connector.uid` untuk kunci React dan kirim objek yang dipilih ke `mutate`. Nama dan ikon berasal dari ekstensi, jadi periksa juga asal ekstensi yang terpasang.
+
+### Latihan tambahan: bandingkan pilihan dan koneksi
+
+Tampilkan komponen berikut di bawah tombol. Saat dua ekstensi tersedia dan kamu baru menyambungkan satu, hitung berapa pilihan dan berapa koneksi yang muncul.
 
 <div class="code-block">
-  <div class="code-head"><span>Versi yang memakai connector terdaftar</span><button class="copy-btn" type="button" data-copy-target="code-06-connector">Salin</button></div>
+  <div class="code-head"><span>components/wallet-count.tsx (opsional)</span><button class="copy-btn" type="button" data-copy-target="code-06-connector">Salin</button></div>
   <Snippet id="code-06-connector" lang="tsx" code={`"use client";
 
-  import { useConnect } from "wagmi";
+  import { useConnections, useConnectors } from "wagmi";
 
-  export function ConnectButton() {
-    const { connectors, connect, isPending, error } = useConnect();
-    const injectedConnector = connectors.find(
-      (connector) => connector.id === "injected"
-    );
-
-    return (
-      <button
-        type="button"
-        disabled={!injectedConnector || isPending}
-        onClick={() => {
-          if (injectedConnector) connect({ connector: injectedConnector });
-        }}
-      >
-        {isPending ? "Menunggu wallet..." : "Hubungkan MetaMask"}
-      </button>
-    );
+  export function WalletCount() {
+    const connectors = useConnectors();
+    const connections = useConnections();
+    return <p>Pilihan: {connectors.length}. Koneksi: {connections.length}.</p>;
   }`} />
 </div>
 
@@ -107,35 +105,38 @@ Contoh di atas membuat connector saat klik. Untuk aplikasi nyata, lebih baik men
   <div class="lab-head">
     <p class="lab-kicker">Lab 04</p>
     <h3>Simulasikan popup wallet dan pergantian akun.</h3>
-    <p>Klik hubungkan, pilih salah satu akun uji, lalu lihat bagaimana address, saldo, dan seluruh lab lain mengikuti. Coba putuskan dan sambungkan akun yang berbeda.</p>
+    <p>Pilih ekstensi simulasi, klik Hubungkan wallet, lalu pilih akun uji. Coba tolak permintaan. Setelah terhubung, ganti jaringan dan bandingkan saldo di Lab 05.</p>
   </div>
   <div class="lab-body">
+    <div class="field">
+      <label for="connect-provider">Wallet yang ditemukan (simulasi EIP-6963)</label>
+      <select id="connect-provider" data-connect-provider=""><option>MetaMask</option><option>Rabby</option></select>
+    </div>
     <div class="wallet-mini">
       <div class="wallet-mini-text"> <strong id="connect-address">Belum terhubung</strong> <span id="connect-meta">Wallet: MetaMask (simulasi) · Chain: Sepolia</span> </div>
       <button class="btn btn-primary btn-small" id="connect-btn" type="button">Hubungkan wallet</button>
     </div>
     <div class="account-picker" id="connect-accounts" hidden=""> <button class="account-btn" type="button" data-account="acc1"> <strong>Akun uji 1</strong> <span>0x7a9f...4c21 · 1.842 ETH</span> </button> <button class="account-btn" type="button" data-account="acc2"> <strong>Akun uji 2</strong> <span>0x3b2c...9e80 · 0.64 ETH</span> </button> </div>
     <div class="lab-actions" aria-label="Simulasi chain wallet"> <span class="hint">Chain wallet:</span> <button class="btn btn-quiet btn-small" type="button" data-connect-chain="11155111" aria-pressed="true">Sepolia</button> <button class="btn btn-quiet btn-small" type="button" data-connect-chain="31337" aria-pressed="false">Anvil</button> <button class="btn btn-quiet btn-small" type="button" data-connect-chain="1" aria-pressed="false">Ethereum</button> </div>
-    <div class="lab-actions"> <button class="btn btn-quiet" id="connect-disconnect" type="button" disabled="">Putuskan koneksi</button> <button class="btn btn-quiet" id="connect-account" type="button" disabled="">Ganti akun</button> </div>
+    <div class="lab-actions"> <button class="btn btn-quiet" id="connect-disconnect" type="button" disabled="">Putuskan koneksi</button> <button class="btn btn-quiet" id="connect-account" type="button" disabled="">Ganti akun</button> <button class="btn btn-quiet" data-connect-reject="" type="button" hidden="">Tolak permintaan</button> </div>
     <p class="status" id="connect-status" role="status" aria-live="polite">Belum ada koneksi. Klik hubungkan untuk memulai.</p>
-    <p class="lab-note">Popup tidak benar-benar muncul. Lab meniru tiga keadaan penting: menunggu persetujuan, pengguna menolak (lewati pemilihan), dan akun berganti. Di aplikasi nyata, ketiganya harus punya tampilan yang jelas.</p>
+    <p class="lab-note">Kedua pilihan memakai akun latihan yang sama. Lab tidak memeriksa ekstensi browser. Putuskan koneksi untuk memilih wallet lain.</p>
   </div>
 </div>
 
 ### Menangani penolakan dan ganti akun
 
-Pengguna berhak menolak. Jangan menampilkan "gagal" merah besar; itu bukan kegagalan sistem. Tampilkan pesan netral: "Koneksi dibatalkan di wallet." Untuk ganti akun, Wagmi memperbarui `useAccount` otomatis lewat event wallet. Pastikan data turunan, seperti saldo dan kontrak, memakai address terbaru sebagai query key. Jika tidak, kamu bisa menampilkan saldo akun lama di bawah address akun baru.
+Wagmi memperbarui `useConnection` saat wallet melaporkan akun baru. Sertakan alamat dan chain ID dalam kunci cache untuk saldo. Jika pengguna membatalkan koneksi, beri tahu mereka dan tunggu klik berikutnya.
 
 <div class="code-block">
-  <div class="code-head"><span>Membaca error connect dengan manusiawi</span><button class="copy-btn" type="button" data-copy-target="code-06-errors">Salin</button></div>
-  <Snippet id="code-06-errors" lang="tsx" code={`function connectErrorMessage(error: unknown) {
-    const message = error instanceof Error ? error.message : "";
+  <div class="code-head"><span>lib/connect-error.ts (opsional)</span><button class="copy-btn" type="button" data-copy-target="code-06-errors">Salin</button></div>
+  <Snippet id="code-06-errors" lang="ts" code={`import { BaseError, UserRejectedRequestError } from "viem";
 
-    if (message.includes("User rejected")) {
+  export function connectErrorMessage(error: unknown) {
+    const rejected = error instanceof BaseError
+      && error.walk((cause) => cause instanceof UserRejectedRequestError);
+    if (rejected || (typeof error === "object" && error && "code" in error && error.code === 4001)) {
       return "Koneksi dibatalkan di wallet.";
-    }
-    if (message.includes("No injected provider")) {
-      return "MetaMask tidak terdeteksi. Pasang extension atau buka di browser wallet.";
     }
     return "Wallet tidak bisa dihubungkan. Coba lagi.";
   }`} />

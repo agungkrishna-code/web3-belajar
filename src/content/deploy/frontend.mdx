@@ -9,8 +9,8 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 15<span class="chapter-type">PRAKTIK</span></p>
-  <h2>Frontend tidak boleh menebak chain.</h2>
-  <p class="chapter-lead">Aplikasi yang terhubung ke Sepolia harus tahu chain ID, RPC, alamat kontrak, dan ABI. Kalau salah satu berbeda, pengguna bisa melihat data kosong, mengirim ke alamat yang tidak ada, atau menandatangani transaksi di jaringan yang salah. Konfigurasi chain adalah bagian dari keamanan, bukan hanya convenience.</p>
+  <h2>Cocokkan jaringan wallet dan alamat MiniVault.</h2>
+  <p class="chapter-lead">Frontend bisa membaca total deposit di Sepolia saat wallet masih di mainnet. Sebelum membuka permintaan tanda tangan, periksa akun dan jaringan dari koneksi wallet. Biarkan pengguna membaca data publik meski belum menghubungkan wallet.</p>
   <ul class="goals">
     <li>Mengonfigurasi Wagmi untuk Sepolia dengan transport yang jelas.</li>
     <li>Mendeteksi chain wallet yang salah dan meminta switch.</li>
@@ -21,7 +21,7 @@ import Snippet from "../../components/Snippet.astro"
 
 ### Config Wagmi untuk Sepolia
 
-Contoh memakai Wagmi 2 dan Viem 2. Kalau kamu memasang versi mayor yang lebih baru, periksa panduan migrasinya. Nama hook dan opsi transport bisa berubah.
+Lanjutkan [proyek Next.js](../nextjs/#proyek) dengan Node.js 24 LTS, Next.js 16.5.3, React dan React DOM 19.3.1, wagmi 3.7.12, viem 2.58.15 dan `@tanstack/react-query` 5.108.9. Gunakan TypeScript 6.0.3 agar sesuai dengan `eslint-config-next` 16.5.3. Pertahankan `WagmiProvider` dan `QueryClientProvider` dari [bab provider](../nextjs/#batas). Konfigurasi ini membatasi aplikasi latihan ke Ethereum Sepolia.
 
 <div class="code-block">
   <div class="code-head"><span>lib/wagmi.ts</span><button class="copy-btn" type="button" data-copy-target="code-15-config">Salin</button></div>
@@ -30,7 +30,7 @@ Contoh memakai Wagmi 2 dan Viem 2. Kalau kamu memasang versi mayor yang lebih ba
   import { injected } from "wagmi/connectors";
 
   const rpcUrl =
-    process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL ??
+    process.env.NEXT_PUBLIC_SEPOLIA_RPC ||
     "https://ethereum-sepolia-rpc.publicnode.com";
 
   export const config = createConfig({
@@ -43,23 +43,24 @@ Contoh memakai Wagmi 2 dan Viem 2. Kalau kamu memasang versi mayor yang lebih ba
   });`} />
 </div>
 
-Kalau `NEXT_PUBLIC_SEPOLIA_RPC_URL` berisi API key berkuota, key itu akan terlihat di browser. Untuk aplikasi publik, pakai endpoint yang memang untuk klien, key yang dibatasi domain, atau proxy server. Jangan menaruh key rahasia di variabel publik hanya karena lebih mudah.
+Gunakan URL yang boleh dilihat publik. Jika perlu RPC berkunci rahasia, simpan kunci di server, batasi metode dan kuota. Situs statis memerlukan layanan server terpisah untuk itu.
 
 ### Mendeteksi chain yang salah
 
-Wallet bisa berada di mainnet saat aplikasi mengharapkan Sepolia. Jangan mengirim transaksi dan berharap wallet memilih chain yang benar. Bandingkan `useChainId()` dengan chain target, tampilkan peringatan, dan sediakan tombol switch.
+Untuk migrasi ke Wagmi v3, ganti hook `useAccount` lama dengan `useConnection`. Ambil daftar konektor dari `useConnectors()` dan panggil `connect.mutate({ connector })`. Gunakan `mutate` atau `mutateAsync` juga saat mengganti chain dan menulis kontrak. `useChainId()` mengikuti konfigurasi aplikasi dan bisa tetap menunjukkan chain yang didukung saat wallet berada di jaringan lain. Periksa `chainId` dari `useConnection()` untuk mengetahui pilihan wallet.
 
 <div class="code-block">
   <div class="code-head"><span>components/network-guard.tsx</span><button class="copy-btn" type="button" data-copy-target="code-15-switch">Salin</button></div>
   <Snippet id="code-15-switch" lang="tsx" code={`"use client";
 
   import { sepolia } from "wagmi/chains";
-  import { useChainId, useSwitchChain } from "wagmi";
+  import { useConnection, useSwitchChain } from "wagmi";
 
   export function NetworkGuard() {
-    const chainId = useChainId();
-    const { switchChain, isPending } = useSwitchChain();
+    const { chainId, status } = useConnection();
+    const change = useSwitchChain();
 
+    if (status !== "connected") return <p>Hubungkan wallet untuk bertransaksi.</p>;
     if (chainId === sepolia.id) return null;
 
     return (
@@ -67,28 +68,45 @@ Wallet bisa berada di mainnet saat aplikasi mengharapkan Sepolia. Jangan mengiri
         <p>Wallet berada di chain {chainId}. Aplikasi ini hanya mendukung Sepolia.</p>
         <button
           type="button"
-          disabled={isPending}
-          onClick={() => switchChain({ chainId: sepolia.id })}
+          disabled={change.isPending}
+          onClick={() => change.mutate({ chainId: sepolia.id })}
         >
-          {isPending ? "Menunggu wallet..." : "Pindah ke Sepolia"}
+          {change.isPending ? "Menunggu wallet..." : "Pindah ke Sepolia"}
         </button>
+        {change.isError && <p>Pilih Ethereum Sepolia di wallet lalu cek kembali.</p>}
       </div>
     );
   }`} />
 </div>
 
-Kalau wallet belum mengenal Sepolia, pengguna mungkin perlu menambahkan chain. Viem menyediakan aksi `addChain` pada wallet client. Jangan memaksa; tampilkan instruksi dan tangani penolakan sebagai keadaan normal.
+Letakkan `NetworkGuard` di dekat tombol koneksi. Komponen ini hanya memberi peringatan. Fungsi tulis tetap perlu memeriksa chain sendiri. Jika jaringan belum dikenal, tawarkan penambahan lewat Viem atas permintaan pengguna. Setelah itu periksa kembali chain aktif.
 
 <div class="code-block">
   <div class="code-head"><span>Menambahkan chain jika belum ada</span><button class="copy-btn" type="button" data-copy-target="code-15-add">Salin</button></div>
-  <Snippet id="code-15-add" lang="tsx" code={`import { sepolia } from "viem/chains";
+  <Snippet id="code-15-add" lang="tsx" code={`"use client";
+
+  import { sepolia } from "viem/chains";
   import { useWalletClient } from "wagmi";
+  import { useMutation } from "@tanstack/react-query";
 
-  const { data: walletClient } = useWalletClient();
-
-  async function addSepolia() {
-    if (!walletClient) return;
-    await walletClient.addChain({ chain: sepolia });
+  export function AddSepolia() {
+    const client = useWalletClient();
+    const add = useMutation({
+      mutationFn: async () => {
+        if (!client.data) throw new Error("Wallet belum terhubung");
+        await client.data.addChain({ chain: sepolia });
+      },
+      retry: false
+    });
+    return (
+      <div>
+        <button type="button" disabled={!client.data || add.isPending}
+          onClick={() => add.mutate()}>Tambahkan Sepolia</button>
+        <p role="status">{add.isError || client.isError ? "Pilih jaringan di wallet."
+          : add.isSuccess ? "Periksa jaringan aktif di wallet."
+          : add.isPending ? "Periksa permintaan di wallet." : null}</p>
+      </div>
+    );
   }`} />
 </div>
 
@@ -98,19 +116,15 @@ Kalau wallet belum mengenal Sepolia, pengguna mungkin perlu menambahkan chain. V
   <div class="code-head"><span>.env.local</span><button class="copy-btn" type="button" data-copy-target="code-15-env">Salin</button></div>
   <Snippet id="code-15-env" lang="bash" code={`# Aman terlihat di browser
   NEXT_PUBLIC_CHAIN_ID=11155111
-  NEXT_PUBLIC_MINI_VAULT_ADDRESS=0xALAMAT_KONTRAK_SEPOLIA
-  NEXT_PUBLIC_SEPOLIA_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
-
-  # Jangan beri prefix NEXT_PUBLIC_
-  # SEPOLIA_DEPLOYER_PRIVATE_KEY=...
-  # ETHERSCAN_API_KEY=...`} />
+  NEXT_PUBLIC_SEPOLIA_VAULT=GANTI_DENGAN_ALAMAT_DARI_RECEIPT
+  NEXT_PUBLIC_SEPOLIA_RPC=https://ethereum-sepolia-rpc.publicnode.com`} />
 </div>
 
 Alamat kontrak dan chain ID boleh publik. Private key deployer tidak pernah masuk ke frontend. API key Etherscan untuk verifikasi juga tidak. Kalau aplikasi membutuhkan API key untuk membaca data, buat route server yang memproksikan request, lalu batasi key itu ke domain dan kuota.
 
 ### Deploy frontend
 
-Vercel, Netlify, Cloudflare Pages, atau hosting statis lain bisa menayangkan frontend. Yang perlu diperhatikan: environment variable harus diisi di platform, build harus memakai alamat kontrak yang benar, dan redeploy diperlukan saat alamat berubah. Jangan mengandalkan cache lama setelah deploy ulang kontrak.
+Isi variabel publik di lingkungan tujuan sebelum build. Jalankan `npm run build` dan periksa hasilnya lewat `npm run start` pada proyek Next.js dengan server. Jika memakai ekspor statis, sajikan folder `out/` dan pastikan fitur yang dibutuhkan bisa berjalan tanpa server Next.js. Setiap perubahan alamat publik perlu build baru. Buka URL rilis dari profil browser lain dan cocokkan alamat dengan manifest.
 
 <ul>
   <li>Simpan alamat kontrak di satu modul konfigurasi, bukan tersebar di komponen.</li>
@@ -129,12 +143,12 @@ Vercel, Netlify, Cloudflare Pages, atau hosting statis lain bisa menayangkan fro
   <div class="lab-head">
     <p class="lab-kicker">Lab 10</p>
     <h3>Cocokkan chain wallet dengan chain aplikasi.</h3>
-    <p>Pilih chain wallet dan chain yang diharapkan aplikasi. Lab menunjukkan apakah transaksi aman dikirim, dan apa yang harus dilakukan jika tidak cocok.</p>
+    <p>Bandingkan jaringan wallet dengan target aplikasi. Kecocokan chain hanya satu syarat. Lab tidak memeriksa alamat kontrak atau saldo dan tidak membuka wallet.</p>
   </div>
   <div class="lab-body">
     <div class="field-row">
-      <div class="field"> <label for="wallet-chain">Chain di wallet</label> <select id="wallet-chain"> <option value="11155111">Sepolia (11155111)</option> <option value="1">Ethereum Mainnet (1)</option> <option value="31337">Anvil (31337)</option> </select> </div>
-      <div class="field"> <label for="app-chain">Chain yang diharapkan aplikasi</label> <select id="app-chain"> <option value="11155111">Sepolia (11155111)</option> <option value="1">Ethereum Mainnet (1)</option> <option value="31337">Anvil (31337)</option> </select> </div>
+      <div class="field"> <label for="wallet-chain">Chain di wallet</label> <select id="wallet-chain"> <option value="11155111">Sepolia (11155111)</option> <option value="84532">Base Sepolia (84532)</option> <option value="1">Ethereum Mainnet (1)</option> <option value="31337">Anvil (31337)</option> </select> </div>
+      <div class="field"> <label for="app-chain">Chain yang diharapkan aplikasi</label> <select id="app-chain"> <option value="11155111">Sepolia (11155111)</option> <option value="84532">Base Sepolia (84532)</option> <option value="1">Ethereum Mainnet (1)</option> <option value="31337">Anvil (31337)</option> </select> </div>
     </div>
     <div class="chain-switcher">
       <div class="chain-card" id="wallet-chain-card"><strong>Wallet</strong><span>Sepolia, chain 11155111</span></div>
@@ -142,6 +156,6 @@ Vercel, Netlify, Cloudflare Pages, atau hosting statis lain bisa menayangkan fro
     </div>
     <div class="lab-actions"> <button class="btn btn-primary" id="chain-check" type="button">Periksa konfigurasi</button> <button class="btn btn-quiet" id="chain-switch" type="button">Minta wallet pindah</button> </div>
     <p class="status" id="chain-status" role="status" aria-live="polite">Pilih chain lalu periksa.</p>
-    <p class="lab-note">Transaksi yang dikirim di chain salah bisa memanggil alamat yang tidak ada atau kontrak lain. Selalu bandingkan chain ID, bukan nama jaringan yang tampil di wallet.</p>
+    <p class="lab-note">Di Wagmi v3, sisi wallet mewakili `useConnection().chainId`. Tombol pindah meniru `useSwitchChain` dengan `mutate`. Jika pengguna menolak permintaan, pertahankan jaringan lama dan blokir fungsi tulis.</p>
   </div>
 </div>

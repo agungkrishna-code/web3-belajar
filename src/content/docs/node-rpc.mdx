@@ -10,20 +10,20 @@ import Snippet from "../../components/Snippet.astro"
 <header class="chapter-head">
   <p class="chapter-mark">Bab 09</p>
   <h2>Node dan RPC.</h2>
-  <p class="chapter-lead">Node adalah komputer yang menjalankan aturan jaringan. RPC adalah pintu untuk bertanya dan mengirim. Wallet memegang kunci; node tidak.</p>
+  <p class="chapter-lead">Untuk membaca saldo ETH, aplikasi cukup meminta data ke node. Untuk mengirim ETH dari akunmu, aplikasi perlu meminta otorisasi lewat wallet.</p>
   <ul class="goals">
     <li>Membedakan full node, archive node, light client, dan validator.</li>
     <li>Membaca struktur request JSON-RPC.</li>
     <li>Membedakan operasi baca dan operasi tulis.</li>
-    <li>Memahami kenapa node tidak bisa menandatangani untukmu.</li>
+    <li>Menentukan apakah permintaan ditujukan ke wallet, node, atau bundler.</li>
   </ul>
 </header>
 
 ### Node, client, dan validator
 
-<strong>Node</strong> adalah komputer yang menjalankan perangkat lunak client Ethereum, misalnya Geth, Nethermind, Besu, Erigon, atau Reth. Full node memvalidasi blok dan menyimpan state terkini. Archive node menyimpan seluruh riwayat state. Light client mengandalkan bukti dan node lain untuk menghemat ruang.
+Sebuah full node Ethereum menjalankan **klien eksekusi** untuk memeriksa transaksi dan memperbarui state, serta **klien konsensus** untuk mengikuti blok dan suara validator. Contoh pasangannya adalah Geth dan Lighthouse. Operator bisa menambahkan perangkat lunak validator jika ikut staking.
 
-<strong>Validator</strong> adalah peran yang mengusulkan dan mengesahkan blok. Satu validator biasanya berjalan di atas node, tetapi tidak semua node adalah validator. Menjalankan node sendiri meningkatkan privasi dan kemampuan memverifikasi, meskipun tidak memberi imbalan staking.
+Full node memeriksa blok dan menyimpan state terkini. Jika kamu perlu menanyakan saldo pada blok yang sangat lama, gunakan **archive node** yang menyimpan riwayat state untuk rentang itu. **Light client** mengandalkan ringkasan dan bukti dari node lain untuk mengurangi kebutuhan penyimpanan.
 
 ### RPC: bahasa antara aplikasi dan node
 
@@ -50,10 +50,10 @@ Kamu bisa memakai node sendiri, node publik, atau penyedia RPC seperti Alchemy, 
       <tr><th scope="col">Method</th><th scope="col">Jenis</th><th scope="col">Kegunaan</th></tr>
     </thead>
     <tbody>
-      <tr><td>`eth_chainId`</td><td>Baca</td><td>Mengembalikan ID chain, misalnya Sepolia 11155111.</td></tr>
+      <tr><td>`eth_chainId`</td><td>Baca</td><td>Mengembalikan ID jaringan dalam heksadesimal. Sepolia: `0xaa36a7` atau 11155111 dalam desimal.</td></tr>
       <tr><td>`eth_blockNumber`</td><td>Baca</td><td>Nomor blok terbaru yang diketahui node.</td></tr>
-      <tr><td>`eth_getBalance`</td><td>Baca</td><td>Saldo alamat dalam wei.</td></tr>
-      <tr><td>`eth_call`</td><td>Baca</td><td>Menjalankan fungsi kontrak tanpa transaksi dan tanpa gas.</td></tr>
+      <tr><td>`eth_getBalance`</td><td>Baca</td><td>Saldo ETH dalam wei pada blok pilihan. Untuk token, panggil fungsi `balanceOf` pada kontrak token.</td></tr>
+      <tr><td>`eth_call`</td><td>Baca</td><td>Menyimulasikan panggilan tanpa menyimpan perubahan. Node tetap menghitung gas, pemanggil tidak membayar biaya jaringan.</td></tr>
       <tr><td>`eth_estimateGas`</td><td>Baca</td><td>Memperkirakan gas yang dibutuhkan sebuah panggilan.</td></tr>
       <tr><td>`eth_sendRawTransaction`</td><td>Tulis</td><td>Menyiarkan transaksi yang sudah ditandatangani.</td></tr>
       <tr><td>`eth_getTransactionReceipt`</td><td>Baca</td><td>Mengambil status dan gas terpakai setelah transaksi masuk blok.</td></tr>
@@ -64,18 +64,18 @@ Kamu bisa memakai node sendiri, node publik, atau penyedia RPC seperti Alchemy, 
 
 ### Siapa yang menandatangani?
 
-Node RPC tidak memegang private key-mu. Saat kamu memakai MetaMask, wallet membangun transaksi, meminta persetujuan, menandatangani, lalu mengirim transaksi mentah ke RPC. Library seperti ethers atau viem membungkus proses ini, tetapi prinsipnya tetap: kunci tidak pernah dikirim ke node.
+Saat aplikasi meminta `eth_sendTransaction` lewat penyedia wallet (EIP-1193), wallet mengurus persetujuan dan pengiriman. Untuk transaksi langsung EOA, wallet bisa menyiarkan hasil bertanda tangan melalui `eth_sendRawTransaction`. Node publik tidak memerlukan kunci privatmu.
 
-Itulah sebabnya `eth_sendTransaction` sering hanya berfungsi di wallet yang mengelola akun. Node publik menolaknya karena tidak punya kunci. Untuk aplikasi produksi, alur yang lebih umum adalah membangun transaksi, meminta wallet menandatangani, lalu mengirim hasilnya lewat `eth_sendRawTransaction`.
+Untuk ERC-4337, wallet dapat mengirim `eth_sendUserOperation` ke bundler. Metode ini memerlukan layanan yang mendukungnya. Perhatikan juga blok acuan: `latest` berarti blok terkini menurut node, sementara `finalized` mengacu pada blok terakhir yang sudah final. Kedua kueri bisa memberi saldo berbeda.
 
 <div class="lab" id="lab-rpc">
   <div class="lab-head">
     <p class="lab-kicker">Lab 08</p>
     <h3>Bentuk request dan respons RPC</h3>
-    <p>Pilih method, lihat request JSON, lalu jalankan simulasi. Respons di bawah adalah contoh, bukan data live dari jaringan.</p>
+    <p>Jalankan simulasi Sepolia. Bandingkan saldo pada blok terbaru dan blok final, lalu coba baca receipt yang masih tertunda. Semua respons memakai data contoh di browser.</p>
   </div>
   <div class="lab-body">
-    <div class="field"> <label for="rpc-method">Method</label> <select id="rpc-method"> <option value="chainId">eth&#95;chainId</option> <option value="blockNumber">eth&#95;blockNumber</option> <option value="getBalance">eth&#95;getBalance</option> <option value="sendTransaction">eth&#95;sendTransaction</option> </select> </div>
+    <div class="field"> <label for="rpc-method">Metode RPC</label> <select id="rpc-method"> <option value="chainId">eth&#95;chainId</option> <option value="blockNumber">eth&#95;blockNumber</option> <option value="getBalance">eth&#95;getBalance</option> <option value="sendTransaction">eth&#95;sendTransaction</option> <option value="receipt">eth&#95;getTransactionReceipt</option> </select> </div>
     <div id="rpc-params"></div>
     <p class="field-label">Request</p>
     <pre class="readout" id="rpc-request">{""}</pre>
@@ -90,19 +90,19 @@ Itulah sebabnya `eth_sendTransaction` sering hanya berfungsi di wallet yang meng
 
 <ul>
   <li><strong>4001:</strong> pengguna menolak permintaan di wallet. Ini bukan bug aplikasi.</li>
-  <li><strong>-32002:</strong> permintaan sudah menunggu di wallet, biasanya popup sebelumnya belum ditutup.</li>
+  <li><strong>-32002:</strong> sumber daya tidak tersedia. Beberapa wallet memakai kode ini saat permintaan sebelumnya masih terbuka. Periksa pesan penyedia sebelum mengulang.</li>
   <li><strong>-32602:</strong> parameter tidak valid, misalnya alamat atau jumlah argumen salah.</li>
-  <li><strong>-32000:</strong> eksekusi kontrak gagal, sering disertai alasan revert.</li>
-  <li><strong>429:</strong> terlalu banyak permintaan ke penyedia RPC. Butuh backoff atau kuota lebih besar.</li>
+  <li><strong>-32000:</strong> periksa keterangan dari node. Kode ini bisa muncul untuk masukan tidak valid atau masalah eksekusi, tergantung penyedia.</li>
+  <li><strong>HTTP 429:</strong> penyedia membatasi laju permintaan. Tunggu sesuai petunjuk penyedia dan kurangi frekuensi pembacaan.</li>
 </ul>
 
 Jangan menampilkan pesan error mentah ke pengguna tanpa konteks. Terjemahkan menjadi kalimat yang menjelaskan apa yang terjadi dan apa yang bisa dilakukan.
 
 <div class="practice">
   <span class="note-label">Latihan</span>
-  <p>Kenapa aplikasi Web3 tetap membutuhkan wallet meskipun sudah terhubung ke node RPC yang bisa membaca seluruh blockchain?</p>
+  <p>Apakah halaman yang hanya menampilkan saldo alamat publik perlu meminta koneksi wallet?</p>
   <details>
     <summary>Lihat jawaban</summary>
-    <p>Karena membaca state tidak sama dengan mengotorisasi perubahan. Node bisa membaca saldo dan mengeksekusi panggilan baca, tetapi tidak memegang private key pengguna. Untuk mengubah state, transaksi harus ditandatangani wallet. Node hanya memvalidasi dan menyiarkan transaksi yang sudah sah.</p>
+    <p>Tidak. Jika alamat dan jaringan sudah diketahui, aplikasi cukup meminta saldo ke node. Penyedia RPC bisa melihat alamat yang ditanyakan. Jelaskan hal ini jika pengguna memasukkan alamat pribadi.</p>
   </details>
 </div>

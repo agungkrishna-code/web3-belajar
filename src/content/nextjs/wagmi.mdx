@@ -18,7 +18,7 @@ import Snippet from "../../components/Snippet.astro"
   </ul>
 </header>
 
-### Dua lapisan, satu tujuan
+### Memilih hook Wagmi atau client Viem
 
 Viem adalah library TypeScript untuk Ethereum. Ia meng-encode ABI, mengirim JSON-RPC, membaca receipt, dan mengembalikan hasil bertipe. Ia tidak tahu apa-apa tentang React. Wagmi adalah lapisan React di atas Viem: ia menyimpan koneksi wallet, menyediakan hook, dan memakai TanStack Query untuk cache.
 
@@ -29,7 +29,7 @@ Viem adalah library TypeScript untuk Ethereum. Ia meng-encode ABI, mengirim JSON
       <tr><th scope="col">Kebutuhan</th><th scope="col">Pakai</th><th scope="col">Contoh</th></tr>
     </thead>
     <tbody>
-      <tr><td>Menampilkan akun aktif di komponen</td><td>Wagmi</td><td>`useAccount()`</td></tr>
+      <tr><td>Menampilkan akun aktif di komponen</td><td>Wagmi</td><td>`useConnection()`</td></tr>
       <tr><td>Membaca fungsi view dan refetch otomatis</td><td>Wagmi</td><td>`useReadContract()`</td></tr>
       <tr><td>Mengirim transaksi dan menunggu receipt</td><td>Wagmi</td><td>`useWriteContract()`, `useWaitForTransactionReceipt()`</td></tr>
       <tr><td>Memanggil RPC di luar React atau di server</td><td>Viem</td><td>`createPublicClient()`</td></tr>
@@ -46,15 +46,13 @@ Satu file config menyimpan daftar chain, transport RPC, dan connector. Semua hoo
 <div class="code-block">
   <div class="code-head"><span>lib/wagmi.ts</span><button class="copy-btn" type="button" data-copy-target="code-04-config">Salin</button></div>
   <Snippet id="code-04-config" lang="ts" code={`import { createConfig, http } from "wagmi";
-  import { mainnet, sepolia, anvil } from "wagmi/chains";
-  import { injected } from "wagmi/connectors";
+  import { sepolia, anvil } from "wagmi/chains";
 
   export const config = createConfig({
-    chains: [sepolia, mainnet, anvil],
-    connectors: [injected()],
+    chains: [anvil, sepolia],
+    multiInjectedProviderDiscovery: true,
     transports: {
-      [sepolia.id]: http(),
-      [mainnet.id]: http(),
+      [sepolia.id]: http(process.env.NEXT_PUBLIC_SEPOLIA_RPC || undefined),
       [anvil.id]: http("http://127.0.0.1:8545"),
     },
     ssr: true,
@@ -72,8 +70,9 @@ Blok `declare module "wagmi"` mendaftarkan tipe config. Tanpa itu, TypeScript ti
 ### Hook yang akan sering kamu pakai
 
 <div class="hook-list">
-  <div>`useAccount`<span>Address, chain, connector, dan status koneksi.</span></div>
-  <div>`useConnect`<span>Daftar connector dan fungsi connect.</span></div>
+  <div>`useConnection`<span>Alamat, chain, connector, dan status koneksi aktif.</span></div>
+  <div>`useConnectors`<span>Pilihan wallet yang ditemukan atau didaftarkan.</span></div>
+  <div>`useConnect`<span>Meminta izin akun lewat `connect.mutate` setelah klik.</span></div>
   <div>`useDisconnect`<span>Memutuskan koneksi dari sisi aplikasi.</span></div>
   <div>`useBalance`<span>Saldo native token untuk address tertentu.</span></div>
   <div>`useReadContract`<span>Memanggil fungsi view dengan ABI dan argumen.</span></div>
@@ -83,6 +82,12 @@ Blok `declare module "wagmi"` mendaftarkan tipe config. Tanpa itu, TypeScript ti
   <div>`useSwitchChain`<span>Meminta wallet berpindah chain.</span></div>
   <div>`useWatchContractEvent`<span>Berlangganan event baru dari kontrak.</span></div>
 </div>
+
+### Membaca data dan meminta tindakan
+
+`useBalance()` mengembalikan query. Saat alamat berganti, Wagmi bisa mengambil data baru. Untuk tindakan yang pengguna pilih sendiri, pakai mutation. Contohnya, simpan `const connect = useConnect()` di awal komponen dan panggil `connect.mutate({ connector })` di handler klik. Pantau `isPending`, `data` dan `error`. Gunakan `mutateAsync` dengan `await` dan `try/catch` saat langkah berikutnya membutuhkan hasilnya. Jangan memicu permintaan wallet saat render.
+
+`useConnections()` memberi daftar koneksi aktif. `useChains()` memberi daftar jaringan pada config. Keduanya berbeda dari daftar wallet yang bisa dipilih. `multiInjectedProviderDiscovery` mengaktifkan penemuan EIP-6963 tanpa paket SDK tambahan.
 
 ### Saat hook belum cukup
 
@@ -96,19 +101,20 @@ Kadang kamu butuh client mentah: memanggil beberapa fungsi sekaligus, membaca lo
   import { parseAbiItem } from "viem";
 
   const depositedEvent = parseAbiItem(
-    "event Deposited(address indexed user, uint256 amount)"
+    "event Deposited(address indexed akun, uint256 jumlah)"
   );
 
-  export function useHistoricalDeposits(address: \`0x\${string}\`) {
-    const publicClient = usePublicClient();
+  export function useHistoricalDeposits(address: \`0x\${string}\`, chainId: 31337 | 11155111) {
+    const publicClient = usePublicClient({ chainId });
 
     return async () => {
-      if (!publicClient) return [];
+      if (!publicClient) throw new Error("RPC belum siap.");
+      const tip = await publicClient.getBlockNumber();
       return publicClient.getLogs({
         address,
         event: depositedEvent,
-        fromBlock: 0n,
-        toBlock: "latest",
+        fromBlock: tip > 99n ? tip - 99n : 0n,
+        toBlock: tip,
       });
     };
   }`} />
@@ -134,4 +140,4 @@ Chain tidak mengenal angka desimal. Saldo 0.01 ETH dikirim sebagai `100000000000
   const tampil = formatUnits(usdc, 6);    // "1.25"`} />
 </div>
 
-Untuk input pengguna, validasi string sebelum `parseEther`. String kosong, koma desimal, dan nominal negatif akan melempar error. Tampilkan pesan yang menunjuk input, bukan stack trace.
+Validasi teks sebelum `parseEther`. Untuk deposit, tolak nilai negatif, nol, input kosong dan pecahan lebih dari 18 digit. Fungsi konversi bisa menerima angka negatif atau membulatkan pecahan. Bab 09 memeriksa nominal sebelum memanggilnya.

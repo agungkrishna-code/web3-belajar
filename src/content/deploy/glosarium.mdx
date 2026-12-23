@@ -126,7 +126,31 @@ import Snippet from "../../components/Snippet.astro"
   </div>
   <div>
     <dt>Owner</dt>
-    <dd>Alamat yang memegang hak admin pada kontrak.</dd>
+    <dd>Akun dengan hak admin. Pada MiniVault, `owner()` mengembalikan alamat yang bisa memanggil `pause()` dan `unpause()`.</dd>
+  </div>
+  <div>
+    <dt>Dry run</dt>
+    <dd>Menjalankan simulasi memakai pengirim dan jaringan tujuan tanpa broadcast. Periksa kembali nonce dan saldo sebelum mengirim.</dd>
+  </div>
+  <div>
+    <dt>Target EVM</dt>
+    <dd>Aturan mesin virtual yang dipakai compiler saat menghasilkan kode. Contoh ini memilih `prague` di solc 0.8.39.</dd>
+  </div>
+  <div>
+    <dt>L2 dan rollup</dt>
+    <dd>Jaringan lapis kedua yang memproses transaksi sendiri dan memakai Ethereum untuk penyelesaian. Base Sepolia memakai chain ID 84532.</dd>
+  </div>
+  <div>
+    <dt>Calldata dan value</dt>
+    <dd>Calldata membawa selector dan argumen. Value adalah ETH yang ikut dikirim dalam satuan wei. MiniVault memakai value untuk `deposit()`.</dd>
+  </div>
+  <div>
+    <dt>Reorg</dt>
+    <dd>Perubahan rangkaian blok yang diikuti node. Pantau hash blok untuk mengetahui apakah receipt dan log lama masih berlaku.</dd>
+  </div>
+  <div>
+    <dt>Pemantauan</dt>
+    <dd>Pemeriksaan berkala atas kesehatan RPC, log dan state. Contohnya, cocokkan `OwnershipTransferred` dengan hasil `owner()`.</dd>
   </div>
 </dl>
 
@@ -152,35 +176,30 @@ import Snippet from "../../components/Snippet.astro"
       <div class="code-head"><span>Cast</span><button class="copy-btn" type="button" data-copy-target="cheat-2">Salin</button></div>
       <Snippet id="cheat-2" lang="bash" code={`cast chain-id --rpc-url sepolia
   cast block-number --rpc-url sepolia
-  cast balance 0xALAMAT --rpc-url sepolia --ether
-  cast code 0xALAMAT --rpc-url sepolia
-  cast nonce 0xALAMAT --rpc-url sepolia`} />
+  cast balance "$DEV_ADDRESS" --rpc-url sepolia --ether
+  cast code "$VAULT" --rpc-url sepolia
+  cast nonce "$DEV_ADDRESS" --rpc-url sepolia`} />
     </div>
   </div>
   <div>
     <h3>Deploy Foundry</h3>
     <div class="code-block">
       <div class="code-head"><span>Script</span><button class="copy-btn" type="button" data-copy-target="cheat-3">Salin</button></div>
-      <Snippet id="cheat-3" lang="bash" code={`forge script script/Deploy.s.sol:Deploy \\
-    --rpc-url sepolia -vvv
-
-  forge script script/Deploy.s.sol:Deploy \\
-    --rpc-url sepolia \\
-    --account deployer-dev \\
-    --broadcast \\
-    --verify`} />
+      <Snippet id="cheat-3" lang="bash" code={`forge test -vvv
+  forge script script/DeployMiniVault.s.sol:DeployMiniVault \\
+    --rpc-url sepolia --sender "$DEV_ADDRESS" -vvv
+  # Simulasi saja. Untuk broadcast, ikuti Bab 07.`} />
     </div>
   </div>
   <div>
     <h3>Verifikasi</h3>
     <div class="code-block">
       <div class="code-head"><span>Etherscan dan Sourcify</span><button class="copy-btn" type="button" data-copy-target="cheat-4">Salin</button></div>
-      <Snippet id="cheat-4" lang="bash" code={`forge verify-contract 0xALAMAT \\
+      <Snippet id="cheat-4" lang="bash" code={`forge verify-contract "$VAULT" \\
     src/MiniVault.sol:MiniVault \\
-    --chain sepolia --watch \\
-    --etherscan-api-key "$ETHERSCAN_API_KEY"
+    --chain sepolia --verifier etherscan --watch
 
-  forge verify-contract 0xALAMAT \\
+  forge verify-contract "$VAULT" \\
     src/MiniVault.sol:MiniVault \\
     --chain sepolia --verifier sourcify --watch`} />
     </div>
@@ -189,10 +208,10 @@ import Snippet from "../../components/Snippet.astro"
     <h3>Gas</h3>
     <div class="code-block">
       <div class="code-head"><span>Rumus</span><button class="copy-btn" type="button" data-copy-target="cheat-5">Salin</button></div>
-      <Snippet id="cheat-5" lang="text" code={`maxFeePerGas = baseFee + priorityFee
+      <Snippet id="cheat-5" lang="text" code={`effectiveGasPrice = min(maxFeePerGas, baseFee + maxPriorityFeePerGas)
   biaya maksimum = gasLimit * maxFeePerGas
   biaya efektif = gasUsed * effectiveGasPrice
-  refund = (gasLimit - gasUsed) * effectiveGasPrice
+  sisa anggaran = biaya maksimum - biaya efektif
 
   1 ETH = 10^18 wei
   1 gwei = 10^9 wei`} />
@@ -216,7 +235,8 @@ import Snippet from "../../components/Snippet.astro"
   insufficient funds           -> saldo kurang untuk nilai + gas
   nonce too low                -> nonce sudah dipakai
   replacement underpriced      -> fee pengganti terlalu rendah
-  execution reverted           -> kontrak menolak, gas tetap dibayar
+  simulasi revert              -> tanpa biaya gas
+  receipt status 0x0           -> eksekusi gagal, gas terpakai
   429 Too Many Requests        -> kuota RPC
   contract code size exceeds   -> runtime code terlalu besar
   call revert exception        -> alamat, chain, atau ABI salah`} />
@@ -226,16 +246,14 @@ import Snippet from "../../components/Snippet.astro"
     <h3>Frontend</h3>
     <div class="code-block">
       <div class="code-head"><span>Wagmi dan Viem</span><button class="copy-btn" type="button" data-copy-target="cheat-8">Salin</button></div>
-      <Snippet id="cheat-8" lang="ts" code={`createConfig({
-    chains: [sepolia],
-    connectors: [injected()],
-    transports: { [sepolia.id]: http(rpcUrl) },
-    ssr: true
-  });
-
-  useReadContract({ address, abi, functionName, args });
-  useWriteContract();
-  useWaitForTransactionReceipt({ hash });`} />
+      <Snippet id="cheat-8" lang="text" code={`Wagmi v3 (di dalam komponen atau custom hook)
+  useConnection()                  akun dan chainId wallet
+  useConnectors()                  daftar konektor
+  useSwitchChain().mutate          minta pindah chain
+  useReadContract()                baca saldo, termasuk 0n
+  useSimulateContract()            cek panggilan dari akun aktif
+  useWriteContract().mutate        kirim request hasil simulasi
+  useWaitForTransactionReceipt()   periksa receipt atau error`} />
     </div>
   </div>
 </div>

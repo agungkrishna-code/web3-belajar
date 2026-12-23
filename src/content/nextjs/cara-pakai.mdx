@@ -6,7 +6,7 @@ kind: "home-block"
 tracked: false
 ---
 
-<h2>Frontend Web3 adalah frontend biasa dengan satu sumber state yang tidak bisa dimanipulasi.</h2>
+<h2>Bedakan data wallet, data jaringan dan tampilan.</h2>
 
 <p class="block-lead">React mengatur tampilan. Wagmi mengubah state wallet dan chain menjadi hook. Viem meng-encode panggilan, membaca chain, dan mengembalikan tipe. MetaMask memegang kunci dan meminta persetujuan. Kontrak menegakkan aturan. Tidak ada satu lapisan pun yang boleh dipercaya untuk semuanya.</p>
 
@@ -32,14 +32,14 @@ tracked: false
   <p class="diagram-caption">Wagmi tidak berbicara langsung ke kontrak. Ia memakai Viem untuk menyusun request, wallet untuk menandatangani, dan RPC untuk meneruskan. Membaca kontrak tidak memerlukan tanda tangan.</p>
 </div>
 
-<div class="file-tree">{"jembatan-dapp/               proyek Next.js yang kamu buat sendiri\n|-- app/\n|   |-- layout.tsx         server component\n|   |-- providers.tsx      client component\n|   `-- page.tsx           halaman dApp\n|-- components/\n|   |-- connect-button.tsx\n|   |-- balance-card.tsx\n|   |-- vault-panel.tsx\n|   `-- event-feed.tsx\n|-- lib/\n|   |-- wagmi.ts           config chain dan connector\n|   |-- contract.ts        address dan ABI\n|   `-- format.ts\n|-- .env.local             jangan di-commit\n`-- package.json\n\nweb3-belajar/src/content/nextjs/       docs yang sedang kamu baca"}</div>
+<div class="file-tree">{"jembatan-dapp/               proyek Next.js terpisah\n|-- app/                   halaman, layout, provider dan route verifikasi\n|-- components/            wallet, saldo, deposit, status dan event\n|-- contracts/             alamat per jaringan dan ABI\n|-- hooks/                 simulasi deposit\n|-- lib/                   env, config Wagmi dan pesan error\n|-- .env.local             jangan di-commit\n`-- package.json\n\nweb3-belajar/src/content/nextjs/       materi yang sedang kamu baca"}</div>
 
 ### Setelah selesai, kamu bisa:
 
 <ul class="outcomes">
   <li>Membuat proyek Next.js dengan TypeScript dan memasang Wagmi, Viem, serta TanStack Query.</li>
   <li>Menjelaskan mengapa provider wallet harus berada di client component.</li>
-  <li>Mengonfigurasi chain, transport RPC, dan connector MetaMask.</li>
+  <li>Mengonfigurasi jaringan latihan, transport RPC dan penemuan wallet lewat EIP-6963.</li>
   <li>Menghubungkan wallet, menampilkan address, dan menangani disconnect serta ganti akun.</li>
   <li>Membaca saldo ETH dan data kontrak dengan hook Wagmi.</li>
   <li>Mengirim transaksi, menampilkan hash, dan menunggu receipt.</li>
@@ -55,16 +55,16 @@ tracked: false
 
 <div class="grid-3">
   <div>
-    <h4>Next.js App Router</h4>
-    <p>Contoh memakai folder `app/`, React Server Component default, dan `"use client"` hanya di komponen yang memakai hook. Page Router tidak dibahas mendalam, tetapi konsep provider dan hook tetap sama.</p>
+    <h4>Next.js 16.5.3</h4>
+    <p>Pakai Node.js 24 LTS, `create-next-app@16.5.3`, React dan React DOM 19.3.1, TypeScript 6.0.3 serta ESLint CLI. Contoh memakai App Router di `app/`.</p>
   </div>
   <div>
-    <h4>Wagmi 2 dan Viem 2</h4>
-    <p>API yang dipakai adalah `createConfig`, `useAccount`, `useReadContract`, `useWriteContract`, dan `useWatchContractEvent`. Nama hook bisa berubah di versi mayor berikutnya; periksa dokumentasi versi yang kamu pasang.</p>
+    <h4>Wagmi 3.7.12 dan Viem 2.58.15</h4>
+    <p>TanStack React Query 5.108.9 mengelola cache. Baca akun dengan `useConnection`, tampilkan `useConnectors` dan panggil `mutate` atau `mutateAsync` saat pengguna memilih tindakan.</p>
   </div>
   <div>
     <h4>MetaMask dan Anvil</h4>
-    <p>MetaMask dipakai sebagai wallet injected. Anvil dipakai untuk latihan lokal. Sepolia dipakai untuk testnet. Jangan memakai private key Anvil di mainnet karena kuncinya publik.</p>
+    <p>Pilih MetaMask atau ekstensi EIP-6963 lain. Uji di Anvil (31337), lalu gunakan akun terpisah untuk Sepolia (11155111). Kunci bawaan Anvil diketahui umum.</p>
   </div>
 </div>
 

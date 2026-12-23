@@ -6,9 +6,9 @@ kind: "home-block"
 tracked: false
 ---
 
-<h2>Alat bekerja paling baik saat kamu tahu apa yang tidak ia buktikan.</h2>
+<h2>Peralatan untuk latihan lokal</h2>
 
-<p class="block-lead">Foundry membuat kompilasi, test, dan deploy cepat. Remix menghapus hambatan instalasi. OpenZeppelin memberi komponen yang sudah diperiksa banyak orang. Tidak satu pun dari ketiganya menjamin kontrakmu aman.</p>
+<p class="block-lead">Kamu bisa menyelesaikan lab dan kuis tanpa instalasi. Untuk menjalankan kode Solidity, buat proyek terpisah di Bab 02. Setelah compiler dan dependensi tersedia, coba `forge test --offline`. Latihan Remix web, CI, Sepolia dan fork memakai internet.</p>
 
 <ul class="usage-list">
   <li>
@@ -21,7 +21,7 @@ tracked: false
   </li>
   <li>
     <h3>OpenZeppelin untuk komponen standar</h3>
-    <p>ERC-20, ERC-721, access control, pausable, dan reentrancy guard yang sudah diaudit. Pakai sebagai dependency bertag, bukan salinan lepas dari internet.</p>
+    <p>MiniVault memakai `Ownable` untuk menentukan siapa yang boleh menjeda transaksi. Kamu tetap perlu menguji efek jeda pada setoran dan penarikan.</p>
   </li>
 </ul>
 
@@ -36,12 +36,12 @@ tracked: false
       <tr><td>anvil</td><td>Node lokal dengan akun uji</td><td>Chain id, state, dan fork</td></tr>
       <tr><td>cast</td><td>Baca dan tulis ke chain dari terminal</td><td>Call, send, ABI, dan keystore</td></tr>
       <tr><td>Remix</td><td>IDE browser dan debugger</td><td>Environment, deploy, dan step debug</td></tr>
-      <tr><td>OpenZeppelin</td><td>Library kontrak teraudit</td><td>Komposisi, hook, dan versi</td></tr>
+      <tr><td>OpenZeppelin</td><td>Pustaka kontrak Solidity</td><td>Komposisi, hook, dan versi</td></tr>
     </tbody>
   </table>
 </div>
 
-<div class="file-tree">{"web3-belajar/src/\n|-- content/tools/      materi dan contoh kode\n|-- labs/tools.js       logika lab\n`-- quizzes/tools.json   bank soal\n\nproyek-latihan/          dibuat sendiri saat Bab 02, di luar folder docs\n|-- foundry.toml\n|-- remappings.txt\n|-- .env                 jangan di-commit\n|-- src/\n|   |-- Counter.sol\n|   `-- MiniVault.sol\n|-- test/\n|   |-- Counter.t.sol\n|   `-- MiniVault.invariant.t.sol\n|-- script/\n|   `-- DeployMiniVault.s.sol\n`-- lib/\n    |-- forge-std/\n    `-- openzeppelin-contracts/"}</div>
+<div class="file-tree">{"web3-belajar/src/\n|-- content/tools/      materi dan contoh kode\n|-- labs/tools/         logika lab per modul\n`-- quizzes/tools.json   bank soal\n\nproyek-latihan/          dibuat sendiri saat Bab 02, di luar folder docs\n|-- foundry.toml\n|-- remappings.txt\n|-- .env                 jangan di-commit\n|-- src/\n|   |-- Counter.sol\n|   `-- MiniVault.sol\n|-- test/\n|   |-- Counter.t.sol\n|   `-- MiniVault.invariant.t.sol\n|-- script/\n|   `-- DeployMiniVault.s.sol\n`-- lib/\n    |-- forge-std/\n    `-- openzeppelin-contracts/"}</div>
 
 ### Setelah selesai, kamu bisa:
 
@@ -69,16 +69,16 @@ tracked: false
 
 <div class="grid-3">
   <div>
-    <h4>Foundry 1.x</h4>
-    <p>Perintah di docs ini mengikuti Foundry 1.x. Jalankan `forge --version` dan baca changelog saat memperbarui.</p>
+    <h4>Foundry 1.7.1</h4>
+    <p>Periksa `forge --version`. Pustaka test `forge-std` punya versi sendiri, yaitu `v1.18.0` untuk latihan ini.</p>
   </div>
   <div>
-    <h4>Solidity 0.8.24+</h4>
-    <p>Contoh memakai `pragma solidity ^0.8.24`. Compiler dipilih otomatis dari pragma, atau dipin di foundry.toml.</p>
+    <h4>Solidity 0.8.39</h4>
+    <p>`pragma solidity ^0.8.39` mengizinkan versi mulai 0.8.39 hingga sebelum 0.9.0. Kita memilih `solc = "0.8.39"` dan `evm_version = "prague"` di `foundry.toml`.</p>
   </div>
   <div>
-    <h4>OpenZeppelin 5.x</h4>
-    <p>Contoh mengasumsikan seri 5.x. `Ownable` butuh alamat awal, dan hook token memakai `_update`.</p>
+    <h4>OpenZeppelin Contracts 5.6.1</h4>
+    <p>Pasang tag `v5.6.1` di Bab 06. `Ownable` membutuhkan alamat pemilik awal. Ekstensi token memakai `_update`.</p>
   </div>
 </div>
 

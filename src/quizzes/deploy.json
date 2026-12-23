@@ -1,222 +1,122 @@
 [
   {
-    "q": "Berapa chain ID Sepolia?",
-    "options": [
-      "1",
-      "11155111",
-      "31337",
-      "421614"
-    ],
+    "q": "RPC menjawab eth_chainId dengan 0xaa36a7. Jaringan mana yang sesuai?",
+    "options": ["Anvil (31337)", "Ethereum Sepolia (11155111)", "Base Sepolia (84532)", "Ethereum Mainnet (1)"],
     "answer": 1,
-    "explain": "Sepolia memakai 11155111, atau 0xaa36a7 dalam heksadesimal. Mainnet 1, Anvil 31337, Arbitrum Sepolia 421614."
+    "explain": "0xaa36a7 sama dengan 11155111. Cocokkan juga jaringan wallet dengan target aplikasi."
   },
   {
-    "q": "Testnet mana yang direkomendasikan ethereum.org untuk pengembangan aplikasi?",
-    "options": [
-      "Hoodi",
-      "Sepolia",
-      "Holesky",
-      "Ropsten"
-    ],
-    "answer": 1,
-    "explain": "Sepolia adalah rekomendasi default untuk kontrak dan aplikasi. Hoodi dipakai untuk pengujian validator dan upgrade protokol. Holesky sudah dipensiunkan pada 2025."
-  },
-  {
-    "q": "Apa yang dikirim saat men-deploy kontrak?",
-    "options": [
-      "Folder proyek dan package.json",
-      "Transaksi dengan init code dan argumen constructor",
-      "File Solidity ke explorer",
-      "Private key ke RPC"
-    ],
-    "answer": 1,
-    "explain": "Deploy adalah transaksi dengan to kosong dan data berisi init code serta argumen constructor. Source tidak ikut kecuali kamu mengirimnya saat verifikasi."
-  },
-  {
-    "q": "Dengan CREATE, alamat kontrak bergantung pada apa?",
-    "options": [
-      "Nama kontrak dan compiler",
-      "Alamat deployer dan nonce",
-      "Saldo wallet dan chain ID",
-      "Hash source dan ABI"
-    ],
-    "answer": 1,
-    "explain": "CREATE menghitung alamat dari alamat pengirim dan nonce. Karena itu transaksi lain sebelum deploy bisa mengubah alamat."
-  },
-  {
-    "q": "Data apa yang boleh dimasukkan ke halaman faucet?",
-    "options": [
-      "Seed phrase",
-      "Private key",
-      "Alamat wallet",
-      "Password keystore"
-    ],
+    "q": "Kamu ingin menguji dApp di testnet publik Ethereum L1. Jaringan mana yang direkomendasikan ethereum.org untuk aplikasi?",
+    "options": ["Hoodi", "Anvil", "Sepolia", "Base Sepolia"],
     "answer": 2,
-    "explain": "Faucet hanya membutuhkan alamat. Situs yang meminta seed atau private key adalah penipuan."
+    "explain": "Sepolia dipakai untuk aplikasi dan kontrak. Hoodi berfokus pada validator dan pengujian protokol. Anvil berjalan lokal, sedangkan Base Sepolia adalah L2."
   },
   {
-    "q": "Apa pekerjaan utama RPC provider?",
-    "options": [
-      "Menyimpan private key pengguna",
-      "Menyediakan endpoint ke node yang membaca dan mengirim transaksi",
-      "Menjamin kontrak bebas bug",
-      "Menggantikan wallet"
-    ],
-    "answer": 1,
-    "explain": "Provider menjalankan atau meneruskan request ke node. Ia tidak memegang kunci pengguna dan tidak menjamin keamanan kontrak."
+    "q": "Saat membuat MiniVault langsung dari wallet, apa isi transaksi deploy?",
+    "options": ["Tujuan kosong, data berisi kode pembuatan tanpa argumen tambahan", "Tujuan alamat owner, data berisi ABI", "Tujuan explorer, data berisi source Solidity", "Tujuan kosong, data berisi alamat owner saja"],
+    "answer": 0,
+    "explain": "MiniVault memakai constructor tanpa argumen. Ownable(msg.sender) menetapkan pengirim sebagai owner awal. Periksa hasilnya lewat owner()."
   },
   {
-    "q": "Mengapa API key RPC tidak boleh memakai prefix NEXT_PUBLIC_?",
-    "options": [
-      "Agar build lebih cepat",
-      "Karena nilai itu masuk ke bundle browser dan bisa dibaca siapa saja",
-      "Karena Next.js tidak mendukung https",
-      "Karena API key tidak dibutuhkan di frontend"
-    ],
-    "answer": 1,
-    "explain": "Variabel NEXT_PUBLIC_ dikirim ke browser. API key berkuota harus tetap di server, diproksikan, atau dibatasi ketat."
+    "q": "Dua deploy langsung memakai akun dan nonce yang sama pada dua chain berbeda. Apa yang bisa terjadi?",
+    "options": ["Saldo kedua kontrak otomatis sama", "Keduanya berbagi storage", "Deploy kedua pasti gagal", "Alamat bisa sama, tetapi setiap chain punya state sendiri"],
+    "answer": 3,
+    "explain": "Alamat CREATE bergantung pada alamat pembuat dan nonce. Simpan chain ID bersama alamat agar frontend membaca deployment yang tepat."
   },
   {
-    "q": "Apa yang harus dilakukan jika file .env pernah masuk commit?",
-    "options": [
-      "Cukup hapus filenya di commit berikutnya",
-      "Anggap secret bocor, buat akun baru, dan putar key",
-      "Ganti nama file menjadi .env.local",
-      "Abaikan karena testnet"
-    ],
-    "answer": 1,
-    "explain": "Riwayat git masih menyimpan secret. Hapus file saja tidak cukup. Buat key baru dan hentikan pemakaian yang lama."
-  },
-  {
-    "q": "cast chain-id mengembalikan 1 saat kamu memakai alias sepolia. Apa artinya?",
-    "options": [
-      "Sepolia sedang down",
-      "Endpoint atau alias menunjuk mainnet, bukan Sepolia",
-      "Wallet belum terhubung",
-      "Kontrak belum terverifikasi"
-    ],
-    "answer": 1,
-    "explain": "Chain ID adalah bukti endpoint. Jika hasilnya 1, kamu terhubung ke mainnet. Jangan broadcast sebelum memperbaikinya."
-  },
-  {
-    "q": "Mengapa dry run sebelum --broadcast penting?",
-    "options": [
-      "Agar gas menjadi nol",
-      "Untuk melihat dampak script terhadap state tanpa mengirim transaksi",
-      "Untuk menandatangani tanpa wallet",
-      "Untuk menghapus kebutuhan verifikasi"
-    ],
-    "answer": 1,
-    "explain": "Dry run mengeksekusi script terhadap state terkini tanpa mengirim transaksi. Kamu bisa menemukan constructor atau argumen yang salah lebih awal."
-  },
-  {
-    "q": "Apa bedanya gas limit dan gas used?",
-    "options": [
-      "Keduanya selalu sama",
-      "Gas limit adalah batas, gas used adalah pemakaian nyata",
-      "Gas used adalah harga per gas",
-      "Gas limit hanya ada di mainnet"
-    ],
-    "answer": 1,
-    "explain": "Gas limit adalah batas maksimum. Gas used adalah yang benar-benar dipakai. Sisa gas dikembalikan."
-  },
-  {
-    "q": "Dengan gas limit 250.000 dan max fee 3 gwei, berapa biaya maksimum?",
-    "options": [
-      "0,000075 ETH",
-      "0,00075 ETH",
-      "0,0075 ETH",
-      "0,075 ETH"
-    ],
-    "answer": 1,
-    "explain": "250.000 x 3 gwei = 750.000 gwei = 0,00075 ETH. Ini biaya maksimum, bukan selalu biaya yang dibayar."
-  },
-  {
-    "q": "Receipt dengan status 0x0 berarti apa?",
-    "options": [
-      "Transaksi belum dikirim",
-      "Wallet menolak tanda tangan",
-      "Transaksi masuk blok tetapi eksekusi gagal; gas tetap dibayar",
-      "Kontrak belum terverifikasi"
-    ],
+    "q": "Faucet menolak akun latihan baru karena belum punya aktivitas mainnet. Apa langkah yang tepat?",
+    "options": ["Pakai seed wallet utama", "Isi akun latihan dengan uang sungguhan", "Cari faucet lain dari daftar ethereum.org atau berlatih di Anvil", "Buat banyak akun untuk menghindari batas"],
     "answer": 2,
-    "explain": "Status 0x0 adalah revert. Transaksi ada di blok, state tidak berubah, tetapi gas sudah dikonsumsi."
+    "explain": "Syarat tiap faucet berbeda. Berikan hanya alamat publik yang sesuai untuk menerima dana uji. Jangan bagikan kunci atau membeli test ETH."
   },
   {
-    "q": "Apa bedanya mined dan finalized?",
-    "options": [
-      "Mined berarti sudah final",
-      "Mined masuk blok; finalized berarti sudah melewati finality dan kecil kemungkinan diganti",
-      "Finalized hanya berlaku di testnet",
-      "Keduanya sama saja"
-    ],
-    "answer": 1,
-    "explain": "Mined berarti masuk blok. Finality protokol datang setelah checkpoint, sekitar dua epoch pada kondisi normal. Reorg bisa terjadi sebelum final."
+    "q": "Endpoint bernama sepolia mengembalikan chain ID 1. Apa tindakan pertama?",
+    "options": ["Hentikan pengiriman dan periksa URL serta alias RPC", "Lanjutkan karena alias sudah benar", "Tambahkan gas limit", "Ganti versi compiler"],
+    "answer": 0,
+    "explain": "Angka 1 menunjukkan Ethereum Mainnet. Cocokkan jawaban dari RPC tepercaya dengan chain ID 11155111 sebelum melanjutkan."
   },
   {
-    "q": "Apa yang dicocokkan saat verifikasi kontrak?",
-    "options": [
-      "Nama token dan harga",
-      "Source, compiler, optimizer, constructor args, dan pengaturan lain dengan bytecode",
-      "Saldo wallet deployer",
-      "Jumlah transaksi di mempool"
-    ],
+    "q": "Nilai mana yang boleh muncul di bundle frontend Next.js?",
+    "options": ["Kunci verifikasi Etherscan", "Alamat MiniVault Sepolia yang sudah diperiksa", "Sandi keystore", "Private key akun latihan"],
     "answer": 1,
-    "explain": "Verifier mengompilasi source dengan pengaturan yang dikirim, lalu membandingkan bytecode. Satu perbedaan bisa membuat verifikasi gagal."
+    "explain": "Alamat kontrak bersifat publik. Next.js menyisipkan variabel NEXT_PUBLIC_ yang dirujuk langsung oleh kode klien saat build. Buat build baru saat alamat berubah."
   },
   {
-    "q": "Apakah kontrak terverifikasi otomatis aman?",
-    "options": [
-      "Ya, karena source sudah dibaca publik",
-      "Tidak; source bisa tetap memiliki bug atau hak admin berbahaya",
-      "Ya, jika memakai OpenZeppelin",
-      "Ya, jika sudah ada di Sepolia"
-    ],
-    "answer": 1,
-    "explain": "Verifikasi hanya membuktikan kecocokan source dan bytecode. Ia tidak melakukan audit dan tidak menghilangkan kekuatan owner."
+    "q": "Keystore memuat akun deployer-dev. Bagaimana menyimulasikan deploy dengan akun yang tepat di Foundry?",
+    "options": ["Tambahkan --broadcast dan tunggu hasil", "Gunakan alamat kontrak lama sebagai pengirim", "Gunakan --resume agar script disimulasikan ulang", "Cocokkan alamat keystore lalu pakai --sender dengan alamat itu tanpa --broadcast"],
+    "answer": 3,
+    "explain": "Dry run memakai alamat pengirim untuk menghitung nonce, alamat kontrak dan owner awal. --resume melanjutkan catatan pengiriman tanpa simulasi ulang."
   },
   {
-    "q": "Pada Etherscan API V2, parameter apa yang memilih chain?",
-    "options": [
-      "network",
-      "chainid",
-      "rpc",
-      "explorer"
-    ],
+    "q": "Remix menampilkan MiniVault di Remix VM setelah menguji fork Sepolia. Mengapa explorer publik belum menampilkan deployment itu?",
+    "options": ["Verifier belum menerima ABI", "Perubahan hanya terjadi pada simulasi", "Owner belum memanggil pause()", "Frontend masih memakai cache"],
     "answer": 1,
-    "explain": "Etherscan V2 memakai satu API key dan parameter chainid. Sepolia memakai 11155111."
+    "explain": "Web IDE bisa menjalankan chain lokal. Untuk transaksi di Sepolia, pilih Browser Extension, periksa jaringan serta akun, lalu periksa hash di explorer setelah pengiriman."
   },
   {
-    "q": "Wallet berada di mainnet, aplikasi mengharapkan Sepolia. Apa yang harus dilakukan?",
-    "options": [
-      "Kirim transaksi karena alamat sama",
-      "Bandingkan chain ID, tampilkan peringatan, dan minta switch",
-      "Ganti alamat kontrak otomatis",
-      "Matikan validasi agar transaksi lewat"
-    ],
-    "answer": 1,
-    "explain": "Transaksi harus dikirim di chain yang benar. Tampilkan peringatan dan gunakan useSwitchChain, lalu tangani penolakan."
+    "q": "Hardhat Ignition berhasil membuat kontrak, tetapi verifikasi gagal. Receipt sukses dan kode ada di alamat itu. Apa langkah berikutnya?",
+    "options": ["Hapus folder deployment", "Buat deployment baru dengan nonce berikutnya", "Periksa konfigurasi verifier dan ulangi verifikasi dari ID deployment", "Kirim ETH ke alamat kontrak"],
+    "answer": 2,
+    "explain": "Pertahankan jurnal dan artefak. Setelah memperbaiki penyebabnya, gunakan npx hardhat ignition verify chain-11155111 untuk deployment Sepolia dengan ID bawaan."
   },
   {
-    "q": "Pesan User rejected the request berarti apa?",
-    "options": [
-      "Transaksi revert dan gas dibayar",
-      "Pengguna menolak di wallet; tidak ada transaksi dan tidak ada gas",
-      "RPC kehabisan kuota",
-      "Kontrak belum diverifikasi"
-    ],
-    "answer": 1,
-    "explain": "Penolakan terjadi sebelum transaksi dikirim. Tidak ada hash dan tidak ada biaya. UI cukup berhenti dan menawarkan coba lagi."
+    "q": "Gas limit 250.000, max fee 5 gwei, base fee 2 gwei, batas tip 1 gwei dan gas used 180.000. Berapa biaya efektif transaksi biasa di Ethereum Sepolia?",
+    "options": ["0,00054 ETH", "0,00075 ETH", "0,0009 ETH", "0,00125 ETH"],
+    "answer": 0,
+    "explain": "Harga efektif adalah min(5, 2 + 1) = 3 gwei. Pemakaian 180.000 gas menghasilkan biaya 540.000 gwei. Batas maksimumnya 250.000 × 5 gwei."
   },
   {
-    "q": "Pesan nonce too low paling mungkin disebabkan oleh apa?",
-    "options": [
-      "Saldo test ETH kurang",
-      "Transaksi lain sudah memakai nonce tersebut",
-      "ABI salah",
-      "Verifikasi Etherscan gagal"
-    ],
+    "q": "Simulasi withdraw menghasilkan InsufficientBalance() sebelum wallet terbuka. Apa yang harus dilakukan?",
+    "options": ["Tunggu receipt gagal", "Bayar gas dengan menaikkan tip", "Tambahkan value ke withdraw", "Periksa balanceOf akun dan kurangi jumlah dalam wei"],
+    "answer": 3,
+    "explain": "Simulasi tidak mengirim transaksi. MiniVault memeriksa saldo setoran akun yang memanggil withdraw. Tidak ada hash atau biaya gas untuk simulasi ini."
+  },
+  {
+    "q": "Receipt transaksi yang masuk blok menunjukkan status 0x0. Apa akibatnya?",
+    "options": ["Wallet belum meminta tanda tangan", "Transaksi masih pending", "Eksekusi gagal, perubahan kontrak dibatalkan dan gas terpakai tetap dibayar", "Status itu hanya berarti source belum diverifikasi"],
+    "answer": 2,
+    "explain": "Kegagalan bisa terjadi karena revert atau kehabisan gas. Nonce pengirim tetap terpakai. Periksa penyebabnya sebelum mencoba lagi."
+  },
+  {
+    "q": "Receipt sukses sudah mendapat dua konfirmasi. Bagaimana memastikan bloknya final di Ethereum?",
+    "options": ["Cek blok finalized dan cocokkan hash blok transaksi dengan rantai terkini", "Anggap dua konfirmasi selalu final", "Tunggu tepat 12 detik", "Lihat apakah ABI muncul di explorer"],
+    "answer": 0,
+    "explain": "Jumlah konfirmasi adalah ukuran kedalaman blok. Jika blok finalized sudah mencapai nomor blok transaksi, pastikan hash blok pada nomor itu masih cocok dengan receipt."
+  },
+  {
+    "q": "Pengaturan mana yang sesuai dengan artefak MiniVault dalam latihan?",
+    "options": ["Solc 0.8.39, prague, optimizer mati", "Solc 0.8.39, prague, optimizer 200 runs, viaIR mati, tanpa argumen constructor", "Solc 0.8.39 dengan alamat deployer sebagai argumen", "Versi apa saja yang diterima pragma"],
     "answer": 1,
-    "explain": "Nonce adalah urutan transaksi. Jika sudah dipakai, transaksi baru dengan nonce itu ditolak. Cek hash dan nonce on-chain."
+    "explain": "Sertakan source dan dependensi yang sama, termasuk OpenZeppelin Contracts 5.6.1. Verifikasi mencocokkan hasil kompilasi dengan bytecode dan tidak menilai keamanan logika."
+  },
+  {
+    "q": "Saldo ETH alamat MiniVault naik, tetapi totalDeposits() tetap dan tidak ada event Deposited. Apa kemungkinan penyebabnya?",
+    "options": ["Setoran lewat deposit() selalu tanpa log", "Owner memanggil pause()", "Saldo semua pengguna otomatis bertambah", "Pengguna mengirim ETH langsung tanpa calldata"],
+    "answer": 3,
+    "explain": "receive() menerima donasi tanpa mencatat saldo. Setoran yang bisa ditarik memerlukan deposit() dengan value positif serta event Deposited(akun, jumlah)."
+  },
+  {
+    "q": "Etherscan API V2 mengembalikan GUID untuk pengajuan verifikasi di Ethereum Sepolia. Apa langkah berikutnya?",
+    "options": ["Tandai kontrak sudah diaudit", "Pindah ke endpoint V1", "Periksa checkverifystatus dengan GUID dan chainid=11155111", "Kirim ulang transaksi deploy"],
+    "answer": 2,
+    "explain": "GUID menandai pengajuan yang diterima. Gunakan endpoint https://api.etherscan.io/v2/api dan tunggu hasil verifikasi sebelum menandai manifest."
+  },
+  {
+    "q": "Di Wagmi v3 aplikasi hanya mendukung Sepolia, tetapi wallet berada di mainnet. Bagaimana mencegah penulisan di jaringan salah?",
+    "options": ["Periksa useConnection().chainId, blokir penulisan dan tawarkan perpindahan lewat mutate", "Cukup cek useChainId() dari konfigurasi", "Panggil write sebelum memeriksa wallet", "Anggap jaringan benar jika total deposit terbaca"],
+    "answer": 0,
+    "explain": "Gunakan hasil useSwitchChain() untuk memanggil mutate({ chainId: sepolia.id }) saat pengguna meminta. Jika pengguna menolak, tetap blokir penulisan. Cek lagi akun dan chain sebelum simulasi."
+  },
+  {
+    "q": "Apa yang perlu disiapkan untuk mengulang latihan di Base Sepolia?",
+    "options": ["Cukup ganti nama jaringan di UI", "Gunakan RPC dan saldo uji Base Sepolia, cek chain ID 84532, lalu simpan manifest terpisah", "Kirim transaksi ke Ethereum Mainnet", "Salin hash Ethereum Sepolia ke manifest L2"],
+    "answer": 1,
+    "explain": "Periksa receipt di BaseScan Sepolia. Selain eksekusi L2, pertimbangkan biaya data L1 dan biaya operator jika berlaku. Konfirmasi L2 mendahului finalisasi di L1."
+  },
+  {
+    "q": "Setelah RPC kembali tersambung, pemantau menemukan OwnershipTransferred di luar jadwal. Apa tindakan yang tepat?",
+    "options": ["Abaikan jika source terverifikasi", "Hapus catatan blok sebelumnya", "Terus izinkan setoran sampai ada keluhan", "Tahan aksi tulis di UI, cek ulang log, receipt dan owner() melalui sumber kedua"],
+    "answer": 3,
+    "explain": "Pulihkan log sejak blok terakhir yang sudah diperiksa dan cocokkan hash blok. Beri tahu penguji jika ada perubahan tak terduga. Menutup UI tidak menghentikan panggilan langsung ke kontrak."
   }
 ]

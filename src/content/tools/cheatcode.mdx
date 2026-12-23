@@ -9,7 +9,7 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 08<span class="chapter-type">TESTING</span></p>
-  <h2>Cheatcode mengubah dunia test, bukan dunia nyata.</h2>
+  <h2>Atur pemanggil, saldo, dan waktu di test</h2>
   <p class="chapter-lead">Kontrak tidak bisa mengubah waktu, memberi dirinya ETH, atau berbohong tentang pengirim. Di test, kamu bisa. Itu bukan kecurangan; itu cara menguji skenario yang sulit ditunggu di jaringan nyata.</p>
   <ul class="goals">
     <li>Menggunakan prank, deal, warp, roll, dan label.</li>
@@ -37,17 +37,17 @@ import Snippet from "../../components/Snippet.astro"
       <tr><td>`vm.label(addr, name)`</td><td>Memberi nama pada trace</td><td>Tidak mengubah state, hanya memperjelas output.</td></tr>
       <tr><td>`vm.expectRevert(...)`</td><td>Panggilan berikutnya harus revert</td><td>Pasang tepat sebelum panggilan.</td></tr>
       <tr><td>`vm.expectEmit(...)`</td><td>Event berikutnya harus cocok</td><td>Bisa memeriksa topik dan data.</td></tr>
-      <tr><td>`vm.snapshot()`</td><td>Menyimpan state EVM</td><td>Kembalikan dengan `vm.revertTo(id)`.</td></tr>
+      <tr><td>`vm.snapshotState()`</td><td>Menyimpan state EVM</td><td>Pulihkan dengan `assertTrue(vm.revertToState(id))`.</td></tr>
     </tbody>
   </table>
 </div>
 
-### Prank bukan sihir akses
+### Siapkan saldo sebelum mengganti pemanggil
 
-`vm.prank(alice)` membuat panggilan berikutnya terlihat berasal dari alice. Ia tidak mengubah owner kontrak, tidak memberi saldo, dan tidak melewati `require` yang memeriksa alamat lain. Kalau kontrak memeriksa `owner` dan owner adalah contract test, memprank alice justru membuat test gagal. Selalu cocokkan prank dengan state yang kamu siapkan.
+`vm.prank(alice)` mengganti `msg.sender` pada satu panggilan eksternal berikutnya, termasuk pembacaan getter. Baca saldo sebelum memasang `prank`. `vm.deal` menetapkan saldo ETH ke nilai tertentu. `hoax` menggabungkan keduanya. Sisipkan dua fungsi berikut di dalam `MiniVaultTest` dari [Bab 20](#proyek-akhir).
 
 <div class="code-block">
-  <div class="code-head"><span>test/Vault.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-08-cheat">Salin</button></div>
+  <div class="code-head"><span>Tambahan untuk MiniVaultTest</span><button class="copy-btn" type="button" data-copy-target="code-08-cheat">Salin</button></div>
   <Snippet id="code-08-cheat" lang="solidity" code={`function test_DepositDariAlice() public {
       // alice punya ETH dan menjadi msg.sender untuk panggilan berikutnya
       hoax(alice, 10 ether);
@@ -58,23 +58,19 @@ import Snippet from "../../components/Snippet.astro"
       assertEq(address(vault).balance, 1 ether);
   }
 
-  function test_WithdrawSetelahDeadline() public {
-      uint256 deadline = vault.deadline();
-
-      // tepat sebelum deadline: masih boleh
-      vm.warp(deadline - 1);
+  function test_PulihkanSetoran() public {
+      hoax(alice, 1 ether);
+      vault.deposit{value: 1 ether}();
+      uint256 id = vm.snapshotState();
       vm.prank(alice);
-      vault.withdraw();
-
-      // sesudah deadline: harus revert
-      vm.warp(deadline + 1);
-      vm.prank(alice);
-      vm.expectRevert(Vault.Terlambat.selector);
-      vault.withdraw();
+      vault.withdraw(1 ether);
+      assertEq(vault.balanceOf(alice), 0);
+      assertTrue(vm.revertToState(id));
+      assertEq(vault.balanceOf(alice), 1 ether);
   }`} />
 </div>
 
-Perhatikan urutan: `vm.warp` mengubah waktu untuk panggilan berikutnya dan seterusnya sampai diubah lagi. `vm.prank` hanya berlaku untuk satu panggilan. Kalau kamu memakai `expectRevert`, ia juga menunggu panggilan berikutnya, jadi urutan pemasangan penting.
+MiniVault tidak punya batas waktu. Untuk kontrak lain yang membuka klaim pada `deadline`, gunakan `vm.warp(deadline - 1)`, `vm.warp(deadline)` dan `vm.warp(deadline + 1)` di test terpisah. Periksa detik pertama ketika klaim seharusnya berhasil. `vm.roll` mengubah nomor blok secara terpisah.
 
 ### Membuat test tetap realistis
 

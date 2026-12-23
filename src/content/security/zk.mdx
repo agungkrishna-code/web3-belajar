@@ -1,59 +1,43 @@
 ---
 order: 23
-title: "Zero knowledge proof"
+title: "Bukti zero-knowledge"
 group: "Eksplorasi"
 ---
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 21<span class="chapter-type">EKSPLORASI</span></p>
-  <h2>Membuktikan tanpa mengungkap. Itu alat, bukan tujuan.</h2>
-  <p class="chapter-lead">Zero knowledge proof memungkinkan satu pihak membuktikan bahwa suatu pernyataan benar tanpa mengungkap data yang membuatnya benar. Di Web3, teknologi ini dipakai untuk skalabilitas, privasi, dan verifikasi komputasi. Ia bukan sihir dan bukan pengganti audit. Sirkuit juga kode, dan kode sirkuit bisa salah.</p>
+  <h2>Data apa yang tetap terlihat?</h2>
+  <p class="chapter-lead">Sebuah layanan ingin memeriksa keanggotaan tanpa memublikasikan nomor kartu anggota. Bukti zero-knowledge (ZK) memungkinkan pengguna membuktikan pernyataan tertentu sambil menjaga kerahasiaan data pendukungnya.</p>
   <ul class="goals">
-    <li>Menjelaskan prover, verifier, witness, dan statement.</li>
-    <li>Membedakan SNARK dan STARK.</li>
-    <li>Menempatkan zkEVM dan validity proof dalam arsitektur rollup.</li>
-    <li>Mengenali sumber bug pada sistem berbasis ZK.</li>
+    <li>Bedakan pernyataan, data pribadi, dan masukan publik.</li>
+    <li>Jelaskan batas privasi saat aplikasi memakai bukti validitas.</li>
   </ul>
 </header>
 
-### Empat istilah
+### Contoh keanggotaan
 
 <div class="table-wrap">
   <table>
-    <caption>Komponen sistem zero knowledge.</caption>
-    <thead>
-      <tr><th scope="col">Istilah</th><th scope="col">Arti</th><th scope="col">Risiko</th></tr>
-    </thead>
+    <caption>Contoh rancangan layanan, tanpa data anggota sungguhan</caption>
+    <thead><tr><th scope="col">Istilah</th><th scope="col">Contoh</th></tr></thead>
     <tbody>
-      <tr><td>Statement</td><td>Pernyataan yang ingin dibuktikan, misalnya "transisi state ini valid".</td><td>Statement yang salah dirumuskan membuktikan hal yang salah.</td></tr>
-      <tr><td>Witness</td><td>Data rahasia yang dipakai prover untuk membangun bukti.</td><td>Kebocoran witness membuka privasi.</td></tr>
-      <tr><td>Circuit</td><td>Program yang mendefinisikan aturan pembuktian.</td><td>Bug logika, constraint yang hilang, dan underconstrained witness.</td></tr>
-      <tr><td>Verifier</td><td>Kontrak atau program yang memeriksa bukti.</td><td>Verifier key salah atau bisa diganti.</td></tr>
+      <tr><td>Pernyataan</td><td>Pengguna memiliki bukti keanggotaan yang berlaku untuk periode ini.</td></tr>
+      <tr><td>Masukan publik</td><td>Pengenal organisasi dan periode yang diperiksa.</td></tr>
+      <tr><td>Witness</td><td>Data pendukung pribadi yang diperlukan untuk membuat bukti.</td></tr>
+      <tr><td>Prover</td><td>Program yang membuat bukti, misalnya pada perangkat anggota.</td></tr>
+      <tr><td>Verifier</td><td>Program yang memeriksa bukti terhadap pernyataan dan masukan publik.</td></tr>
     </tbody>
   </table>
 </div>
 
-### SNARK dan STARK
+Jelaskan di mana bukti dibuat dan siapa yang menerima data pendukung. Jika layanan luar membuat bukti, periksa data yang harus dikirim kepadanya. Hindari menyimpan nomor anggota di log, analitik, atau event publik. Sebutkan juga siapa yang menerbitkan keanggotaan dan bagaimana status kedaluwarsa ditentukan.
 
-SNARK menghasilkan bukti kecil dan verifikasi murah, tetapi sering membutuhkan trusted setup. STARK tidak membutuhkan trusted setup, tetapi bukti lebih besar dan biaya verifikasi lebih tinggi. Pilihan bergantung pada kebutuhan: ukuran bukti, kecepatan, biaya on-chain, dan asumsi kepercayaan yang bisa diterima.
+### Bukti validitas pada rollup
 
-### ZK rollup dan zkEVM
+ZK rollup dapat memakai bukti untuk merangkum pemeriksaan banyak transaksi. Tujuannya dapat berupa efisiensi verifikasi. Alamat, nilai, dan waktu transaksi masih mungkin tersedia untuk publik. Pada zkEVM, sistem pembuktian mendukung eksekusi yang mengikuti semantik EVM dengan tingkat kompatibilitas yang bergantung pada implementasi.
 
-ZK rollup memakai validity proof untuk membuktikan bahwa transisi state dari blok sebelumnya benar. Operator memposting data dan bukti. Kontrak verifier di L1 memeriksa bukti, lalu state root diperbarui. Jika bukti valid, tidak ada jendela tantangan seperti pada optimistic rollup.
-
-zkEVM mencoba menjalankan bytecode EVM di dalam sirkuit. Semakin dekat ke EVM, semakin sulit dan mahal sirkuitnya. Karena itu ada beberapa tingkat kompatibilitas: dari bahasa khusus sampai ekuivalen bytecode. Aplikasi yang memakai opcode atau precompile tertentu perlu memeriksa dukungan sebelum berasumsi bisa dipindahkan.
-
-### Sumber bug yang khas
-
-<ul>
-  <li><strong>Underconstrained circuit.</strong> Sirkuit tidak memaksa semua aturan, sehingga prover bisa membuat bukti untuk state yang salah.</li>
-  <li><strong>Trusted setup yang bocor.</strong> Jika toxic waste tidak dihancurkan, penyerang bisa memalsukan bukti.</li>
-  <li><strong>Verifier yang bisa di-upgrade.</strong> Bukti valid tidak berarti apa-apa jika verifier key bisa diganti oleh admin.</li>
-  <li><strong>Data availability.</strong> Bukti valid untuk state yang datanya tidak tersedia membuat pengguna tidak bisa keluar.</li>
-  <li><strong>Kebocoran witness.</strong> Metadata, timing, atau log prover bisa membocorkan informasi privat.</li>
-</ul>
-
-<div class="note">
-  <span class="note-label">Mulai dari mana</span>
-  <p>Jangan mulai dari membangun zkEVM. Mulai dari satu statement sederhana, misalnya membuktikan bahwa kamu tahu preimage dari sebuah hash, lalu pelajari sirkuit, witness, dan verifier. Setelah itu baru masuk ke aplikasi seperti private voting, KYC tanpa data pribadi, atau proof of reserves. Pahami alatnya sebelum memakai kata "zero knowledge" di produk.</p>
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Aplikasi memakai bukti keanggotaan tetapi juga memublikasikan alamat dompet saat pendaftaran. Informasi apa yang perlu disampaikan sebelum pengguna menyetujui?</p>
+  <details><summary>Bandingkan dengan contoh</summary><p>Jelaskan bahwa nomor anggota dapat tetap rahasia, sedangkan alamat dompet dan waktu pendaftaran terlihat di jaringan. Pengguna perlu tahu bahwa aktivitas lain pada alamat yang sama dapat dikaitkan dengan pendaftaran.</p></details>
 </div>

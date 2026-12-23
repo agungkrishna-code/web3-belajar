@@ -9,9 +9,9 @@ import Snippet from "../../components/Snippet.astro"
 <header class="chapter-head">
   <p class="chapter-mark">Bab 10<span class="chapter-type">DASAR</span></p>
   <h2>Keamanan kontrak.</h2>
-  <p class="chapter-lead">Kontrak yang salah tidak bisa diperbaiki seperti aplikasi web. Bug adalah celah permanen yang bisa dilihat siapa saja, dan penyerang punya waktu tanpa batas.</p>
+  <p class="chapter-lead">Tulis dulu aturan yang harus selalu berlaku. Misalnya, setelah setiap penarikan, saldo ETH kontrak harus cukup untuk menutup semua setoran yang tersisa. Uji kondisi itu juga saat pengiriman gagal.</p>
   <ul class="goals">
-    <li>Menyebut sepuluh kelas kerentanan yang paling sering muncul.</li>
+    <li>Menjelaskan sepuluh risiko desain dan cara membatasi dampaknya.</li>
     <li>Menerapkan checks-effects-interactions dan akses berbasis role.</li>
     <li>Mengenali sumber data yang tidak bisa dipercaya.</li>
     <li>Menyusun checklist sebelum deploy.</li>
@@ -74,7 +74,7 @@ Urutan yang benar adalah: periksa semua kondisi, ubah state, baru lakukan panggi
 <div class="code-block">
   <div class="code-head"><span>CEI.sol</span><button class="copy-btn" type="button" data-copy-target="code-10a">Salin</button></div>
   <Snippet id="code-10a" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   contract ContohCEI {
       mapping(address => uint256) public saldo;
@@ -114,44 +114,41 @@ Urutan yang benar adalah: periksa semua kondisi, ubah state, baru lakukan panggi
 <div class="code-block">
   <div class="code-head"><span>Akses.sol</span><button class="copy-btn" type="button" data-copy-target="code-10b">Salin</button></div>
   <Snippet id="code-10b" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
-  contract Akses {
-      bytes32 public constant MINTER_ROLE = keccak256("MINTER_ROLE");
+  import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
+  import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
+
+  contract Akses is AccessControl, Pausable {
       bytes32 public constant PAUSER_ROLE = keccak256("PAUSER_ROLE");
+      uint256 public kunjungan;
+      error PetugasTidakValid();
 
-      mapping(bytes32 => mapping(address => bool)) public roles;
-      address public admin;
-
-      error TidakBerhak();
-
-      constructor() {
-          admin = msg.sender;
-          roles[MINTER_ROLE][msg.sender] = true;
-          roles[PAUSER_ROLE][msg.sender] = true;
+      constructor(address petugas) {
+          if (petugas == address(0) || petugas == msg.sender) revert PetugasTidakValid();
+          _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
+          _grantRole(PAUSER_ROLE, petugas);
       }
 
-      modifier onlyRole(bytes32 role) {
-          if (!roles[role][msg.sender]) revert TidakBerhak();
-          _;
+      function catat() external whenNotPaused {
+          kunjungan++;
       }
 
-      function beriRole(bytes32 role, address akun) external {
-          require(msg.sender == admin, "bukan admin");
-          roles[role][akun] = true;
+      function jeda() external onlyRole(PAUSER_ROLE) {
+          _pause();
       }
 
-      function mint(address to) external onlyRole(MINTER_ROLE) {
-          // logika mint
+      function lanjut() external onlyRole(DEFAULT_ADMIN_ROLE) {
+          _unpause();
       }
   }`} />
 </div>
 
-Ini versi sederhana untuk memahami konsep. Untuk produksi, pakai `AccessControl` dan `AccessControlEnumerable` dari OpenZeppelin yang sudah menangani detail seperti role admin dan renounce.
+Uji tiga akun terpisah. Pengunjung bisa mencatat kunjungan selama kontrak aktif. Petugas bisa menjeda pencatatan, sedangkan admin bisa melanjutkannya. `DEFAULT_ADMIN_ROLE` juga dapat memberikan dan mencabut peran, termasuk peran admin sendiri. Lindungi akun tersebut dan catat setiap pergantian petugas.
 
 ### Randomness dan oracle
 
-Kontrak tidak punya sumber acak. Semua angka on-chain bisa diketahui sebelum transaksi dieksekusi. Untuk lotre, mint acak, atau distribusi NFT, gunakan Chainlink VRF atau commit-reveal dengan insentif yang benar. Untuk harga, gunakan feed yang terdesentralisasi, periksa heartbeat dan decimals, dan jangan memakai harga spot dari satu DEX sebagai oracle tunggal.
+Nilai blok saja tidak memberi jaminan undian yang adil. Untuk pembagian hadiah, gunakan sumber acak yang bisa diverifikasi dan tetapkan aturan jika hasil terlambat. Untuk harga, periksa sumber, jumlah desimal dan waktu pembaruan terakhir. Hentikan transaksi yang bergantung pada harga jika datanya kosong atau terlalu lama.
 
 ### Upgrade dan delegatecall
 
@@ -183,9 +180,9 @@ Jangan membuat proxy sendiri kecuali benar-benar perlu. Gunakan pola yang sudah 
 
 <div class="practice">
   <span class="note-label">Latihan</span>
-  <p>Temukan dua masalah pada potongan ini: `function ambil() external { require(tx.origin == owner); payable(msg.sender).transfer(address(this).balance); }`</p>
+  <p>Alice menyetor 2 ETH dan Bob menyetor 1 ETH. Bob menarik 0,4 ETH melalui `ContohCEI`. Berapa nilai `total` dan saldo setiap pengguna jika pengiriman berhasil? Bagaimana jika pengiriman ditolak?</p>
   <details>
     <summary>Lihat jawaban</summary>
-    <p>Pertama, `tx.origin` bisa dieksploitasi lewat phishing: pengguna mengklik kontrak penyerang yang memanggil fungsi ini, dan `tx.origin` tetap pengguna. Gunakan `msg.sender`. Kedua, mengirim seluruh saldo tanpa memperbarui akuntansi dan memakai `transfer` dengan batas gas 2300 berisiko gagal untuk penerima kontrak. Selain itu, tidak ada pengecekan jumlah dan tidak ada pola pull payment. Gunakan CEI, `call`, dan accounting per pengguna.</p>
+    <p>Jika berhasil, saldo Alice tetap 2 ETH, saldo Bob 0,6 ETH dan total 2,6 ETH. Jika gagal, `GagalKirim()` membatalkan perubahan. Total kembali 3 ETH dan saldo Bob tetap 1 ETH. Cocokkan hasilnya di lab Bab 09.</p>
   </details>
 </div>

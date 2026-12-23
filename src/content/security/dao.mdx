@@ -1,6 +1,6 @@
 ---
 order: 18
-title: "DAO dan governance"
+title: "Tata kelola DAO"
 group: "Eksplorasi"
 ---
 
@@ -8,61 +8,38 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 16<span class="chapter-type">EKSPLORASI</span></p>
-  <h2>Governance adalah access control yang dipecah menjadi suara.</h2>
-  <p class="chapter-lead">DAO memindahkan keputusan dari satu admin ke pemegang token atau anggota. Masalah keamanannya tidak hilang. Ia berpindah ke cara suara dihitung, kapan snapshot diambil, siapa yang bisa mengusulkan, dan seberapa cepat proposal dieksekusi. Tata kelola yang buruk bisa menguras treasury tanpa satu pun bug di kontrak.</p>
+  <h2>Kapan keputusan DAO mulai berlaku?</h2>
+  <p class="chapter-lead">Anggota organisasi terdesentralisasi (DAO) bisa menyetujui perubahan biaya hari ini, sementara kontrak baru menerapkannya beberapa hari kemudian. Tanggal pemungutan suara dan waktu eksekusi memiliki fungsi berbeda.</p>
   <ul class="goals">
-    <li>Memetakan alur proposal dari usulan sampai eksekusi.</li>
-    <li>Mengenali serangan pinjaman suara dan pembelian suara.</li>
-    <li>Memakai timelock, quorum, dan veto dengan benar.</li>
-    <li>Membedakan desentralisasi nyata dari desentralisasi di atas kertas.</li>
+    <li>Bedakan snapshot, kuorum, dan persetujuan.</li>
+    <li>Periksa pihak yang dapat mengeksekusi atau membatalkan keputusan.</li>
   </ul>
 </header>
 
-### Alur yang umum
+### Baca proposal sampai tahap eksekusi
 
-<ol class="steps">
-  <li><strong>Usulan dibuat.</strong> Pemegang token di atas ambang mengajukan proposal dengan target, calldata, dan nilai.</li>
-  <li><strong>Snapshot diambil.</strong> Bobot suara ditentukan pada blok tertentu, bukan saat voting berlangsung.</li>
-  <li><strong>Voting berjalan.</strong> Suara setuju, tidak setuju, atau abstain. Quorum harus terpenuhi.</li>
-  <li><strong>Timelock menahan eksekusi.</strong> Ada jeda untuk meninjau dan membatalkan jika ada masalah.</li>
-  <li><strong>Proposal dieksekusi.</strong> Kontrak governance memanggil target dengan hak treasury.</li>
-</ol>
+1. Cocokkan deskripsi usulan dengan jaringan, alamat tujuan, fungsi, nilai, dan parameter yang akan diubah.
+2. Cari waktu acuan (*snapshot*) untuk bobot suara. Protokol dapat memakai nomor blok atau waktu. Perhatikan aturan delegasi dan kapan delegasi mulai berlaku.
+3. Periksa kuorum, yaitu batas minimum partisipasi, dan aturan persetujuan. Cara menghitung abstain bergantung pada kebijakan DAO.
+4. Jika ada *timelock*, catat kapan perubahan masuk antrean dan kapan eksekusi paling awal diizinkan. Periksa siapa yang dapat membatalkan usulan selama masa tunggu.
+5. Setelah eksekusi, cocokkan hasil transaksi dan nilai parameter di kontrak.
 
 <div class="code-block">
-  <div class="code-head"><span>Snapshot dan timelock</span><button class="copy-btn" type="button" data-copy-target="code-16-dao">Salin</button></div>
-  <Snippet id="code-16-dao" lang="solidity" code={`function propose(
-      address[] calldata targets,
-      uint256[] calldata values,
-      bytes[] calldata calldatas,
-      string calldata description
-  ) external returns (uint256 proposalId) {
-      require(getVotes(msg.sender, block.number - 1) >= proposalThreshold, "suara kurang");
-
-      proposalId = _propose(targets, values, calldatas, description);
-
-      // Jeda wajib sebelum eksekusi. Beri waktu review.
-      _setDeadline(proposalId, block.timestamp + votingPeriod);
-  }`} />
+  <div class="code-head"><span>Contoh jadwal simulasi, seluruh waktu dalam blok</span><button class="copy-btn" type="button" data-copy-target="code-16-dao">Salin</button></div>
+  <Snippet id="code-16-dao" lang="text" code={`Blok 100: usulan dibuat
+Blok 110: bobot suara dicatat
+Blok 111 sampai 150: pemungutan suara
+Blok 155: usulan yang disetujui masuk antrean
+Masa tunggu: 20 blok
+Blok 175: eksekusi paling awal`} />
 </div>
 
-### Serangan yang perlu dikenal
+### Siapa yang mengendalikan perubahan?
 
-<div class="table-wrap">
-  <table>
-    <caption>Pola serangan governance dan mitigasinya.</caption>
-    <thead>
-      <tr><th scope="col">Serangan</th><th scope="col">Cara kerja</th><th scope="col">Mitigasi</th></tr>
-    </thead>
-    <tbody>
-      <tr><td>Flash loan voting</td><td>Meminjam token besar, memakai hak suara, lalu mengembalikan dalam blok yang sama.</td><td>Snapshot pada blok sebelum proposal, lock atau escrow saat voting.</td></tr>
-      <tr><td>Vote buying</td><td>Membayar pemegang token untuk memilih sesuai keinginan.</td><td>Delegasi transparan, reputasi, dan insentif jangka panjang.</td></tr>
-      <tr><td>Proposal berbahaya</td><td>Calldata terlihat biasa, tetapi memanggil fungsi upgrade atau transfer.</td><td>Simulasi eksekusi, review publik, dan batas target.</td></tr>
-      <tr><td>Quorum rendah</td><td>Sejumlah kecil token mengendalikan treasury besar.</td><td>Quorum dinamis dan partisipasi yang dipantau.</td></tr>
-      <tr><td>Timelock terlalu pendek</td><td>Tidak ada waktu untuk bereaksi.</td><td>Jeda minimum dan veto committee yang terpisah.</td></tr>
-    </tbody>
-  </table>
+Daftar pemilih tidak cukup untuk menjelaskan kewenangan. Catat juga pemegang hak mengubah aturan pemungutan suara, pengelola dana bersama, dan pemegang hak darurat. Jika mereka memakai multisig, jelaskan ambang persetujuan dan cara mengganti penanda tangan.
+
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Pada blok 170, aplikasi sudah menampilkan biaya baru sebagai biaya aktif. Status apa yang sesuai dengan jadwal simulasi?</p>
+  <details><summary>Lihat jawaban</summary><p>Usulan masih dalam masa tunggu. Tampilkan biaya saat ini dan biaya yang diusulkan secara terpisah. Sesudah blok 175, periksa apakah eksekusi benar-benar terjadi.</p></details>
 </div>
-
-### Desentralisasi yang bisa diperiksa
-
-Tanyakan siapa yang memegang `DEFAULT_ADMIN_ROLE`, siapa yang bisa membatalkan proposal, dan apakah timelock bisa diubah oleh proposal yang sama. Jika satu multisig bisa mengganti aturan sebelum timelock, jeda itu tidak berarti apa-apa. Desentralisasi bukan jumlah pemegang token, melainkan jumlah pihak independen yang harus setuju untuk mengubah hal penting.

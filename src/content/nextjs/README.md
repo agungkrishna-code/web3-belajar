@@ -57,17 +57,16 @@ Jalankan `npm ci` dan `npm run dev` dari akar repo. Buka jalur `/nextjs/` pada a
 ## Struktur file
 
 - Materi ada di [src/content/nextjs/](./).
-- [Logika lab](../../labs/nextjs.js) dan [bank soal](../../quizzes/nextjs.json) dimuat per seri.
+- [Logika lab](../../labs/nextjs/index.js) dan [bank soal](../../quizzes/nextjs.json) dimuat per seri.
 - Lihat [panduan proyek](../../../README.md) untuk menambah bab atau menjalankan pengujian.
 
 
 ## Asumsi versi
 
-- Next.js App Router dengan TypeScript. Contoh memakai folder `app/` dan `"use client"` hanya pada komponen yang membutuhkan hook atau API browser.
-- Wagmi 2 dan Viem 2. API yang dipakai: `createConfig`, `WagmiProvider`, `useAccount`, `useConnect`, `useBalance`, `useReadContract`, `useWriteContract`, `useWaitForTransactionReceipt`, `useSignMessage`, dan `useWatchContractEvent`.
-- TanStack Query 5 sebagai cache di balik Wagmi.
-- MetaMask sebagai wallet injected. WalletConnect dan MetaMask SDK disebut sebagai opsi, tetapi tidak dibahas langkah instalasinya secara mendalam.
-- Solidity `^0.8.24` untuk kontrak MiniVault. Deploy memakai Foundry/Anvil atau Remix.
+- Contoh terpisah: Node.js 24 LTS, `create-next-app@16.5.3`, Next.js 16.5.3 App Router, React dan React DOM 19.3.1, TypeScript 6.0.3 dan ESLint CLI. [Catatan migrasi opsional TypeScript 7](https://nextjs.org/docs/app/api-reference/config/eslint#with-typescript-7).
+- Wagmi 3.7.12, Viem 2.58.15 dan `@tanstack/react-query` 5.108.9. `useConnection()` membaca koneksi, `useConnectors()` menampilkan wallet EIP-6963. Tindakan wallet memakai `mutate` atau `mutateAsync`.
+- Salin file sesuai urutan Bab 17. Route verifikasi latihan tidak membuat sesi SIWE.
+- [MiniVault.sol](../../examples/MiniVault.sol) dipakai bersama seri tooling. Deploy memakai Foundry dan OpenZeppelin Contracts. Simpan alamat per jaringan di `.env.local` sesuai Bab 02 dan 15.
 - Chain latihan: Sepolia (11155111) dan Anvil (31337).
 
 Kalau kamu memakai versi lain, baca dokumentasi versi tersebut. Perubahan nama hook, opsi config, atau connector adalah sumber error yang paling sering.
@@ -75,13 +74,12 @@ Kalau kamu memakai versi lain, baca dokumentasi versi tersebut. Perubahan nama h
 ## Catatan teknis
 
 - Semua lab berjalan di browser dengan JavaScript biasa. Tidak ada wallet, RPC, atau transaksi sungguhan.
-- State wallet, saldo, hash, gas, dan event di lab adalah simulasi yang diberi label. Panel atas dan Lab 04 sampai 12 memakai state simulasi yang sama.
+- Panel atas dan lab wallet berbagi akun simulasi. Saldo dan event terpisah per jaringan. Lab skenario dan checklist dapat dipakai tanpa koneksi.
 - Lab signature memakai Web Crypto ECDSA P-256 untuk demonstrasi. Ethereum memakai secp256k1 dan Keccak-256; perbedaannya dijelaskan di dalam materi.
-- Progres, checklist, dan skor tersimpan di `localStorage` perangkat. Kunci penyimpanan: `jembatan.progress.v1`, `jembatan.quiz.v1`, `jembatan.checklist.v1`, dan `jembatan.theme`.
+- Progres, checklist, dan skor tersimpan di perangkat. Checklist memakai `jembatan.checklist.v1`.
 - Batas lulus ujian adalah 16 dari 20.
-- Font dimuat dari Google Fonts. Tanpa internet, font fallback tetap terbaca.
 - Contoh kode tidak dijalankan di docs ini. Untuk menjalankannya, buat proyek Next.js sendiri dan ikuti Bab 02.
 
 ## Batas cakupan
 
-Docs ini tidak membahas WalletConnect secara mendalam, account abstraction, paymaster, meta-transaction, indexer produksi, atau desain autentikasi server lengkap. Signature login dijelaskan sebagai alur, bukan implementasi produksi penuh. Untuk aplikasi yang memegang dana nyata, gunakan audit, test kontrak yang kuat, multisig, dan review keamanan independen.
+Bab 09 mengenalkan batching EIP-5792 dan Bab 10 menjelaskan SIWE serta ERC-1271. Contoh MiniVault hanya mengirim satu deposit dan memeriksa tanda tangan teks latihan. Materi ini tidak mencakup layanan autentikasi produksi, paymaster atau indexer produksi.

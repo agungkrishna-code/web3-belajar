@@ -1,0 +1,20 @@
+---
+interface Props { hint: string; home?: boolean }
+const { hint, home = false } = Astro.props;
+---
+<div class="search" role="search">
+  <label for="search-input" class="sr-only">{home ? 'Cari seri atau bab' : 'Cari materi di docs ini'}</label>
+  <input id="search-input" type="search" placeholder={home ? 'Cari materi...' : 'Cari materi'} autocomplete="off" aria-controls="search-results" data-hint={hint}>
+  {home && <kbd aria-hidden="true">/</kbd>}
+  <div class="search-results" id="search-results" hidden></div>
+</div>
+<button type="button" class="icon-btn" id="theme-toggle" aria-label="Ganti ke mode gelap">
+  <svg class="moon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14A9.5 9.5 0 0 1 10 3a9 9 0 1 0 11 11Z"/></svg>
+  <svg class="sun" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+</button>
+<script>
+  import { initSearch } from '../features/search';
+  import { initTheme } from '../features/theme';
+  initTheme();
+  initSearch();
+</script>

@@ -8,8 +8,8 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 01<span class="chapter-type">FONDASI</span></p>
-  <h2>JavaScript adalah bahasa. Runtime yang menentukan kapan ia berjalan.</h2>
-  <p class="chapter-lead">Sebelum menyalahkan promise atau API, kamu perlu tahu ke mana kode pergi. JavaScript menjalankan satu tumpukan panggilan pada satu waktu. Pekerjaan yang menunggu (timer, network, event klik) dititipkan ke runtime, lalu dikembalikan lewat antrean saat tumpukan kosong.</p>
+  <h2>Di mana kode JavaScript berjalan?</h2>
+  <p class="chapter-lead">Coba jalankan `console.log(typeof document)` di konsol halaman web dan di Node.js. Browser mencetak `object`, sedangkan Node.js mencetak `undefined`. Lingkungan yang menjalankan program disebut runtime. Lingkungan itu menentukan fasilitas apa saja yang tersedia.</p>
   <ul class="goals">
     <li>Membedakan bahasa JavaScript dari runtime browser dan Node.js.</li>
     <li>Menjelaskan call stack, heap, Web API, dan antrean task.</li>
@@ -20,9 +20,9 @@ import Snippet from "../../components/Snippet.astro"
 
 ### Satu bahasa, dua runtime yang berbeda
 
-JavaScript adalah spesifikasi bahasa: sintaks, tipe, operator, dan aturan eksekusi. Browser dan Node.js sama-sama menjalankan JavaScript, tetapi mereka memberi benda yang berbeda. Browser memberi `document`, `window`, dan `fetch`. Node memberi `process`, `fs`, dan akses jaringan tingkat rendah. Fungsi yang sama bisa berjalan di keduanya, tetapi kode yang menyentuh `document` akan gagal di Node.
+Di browser, buka alat pengembang lalu pilih Console. Di komputer dengan Node.js 24, simpan contoh dalam `latihan.mjs` dan jalankan `node latihan.mjs` dari terminal di folder yang sama. Untuk mencoba kode baru, ganti isi file lalu jalankan lagi. Baca baris pertama pesan kesalahan dan cari nama file serta nomor barisnya.
 
-Next.js memakai keduanya sekaligus. Server component berjalan di Node, client component berjalan di browser. Itu sebabnya kode yang memakai `window` harus berada di client, dan kode yang memegang secret harus berada di server. Batas ini bukan detail arsitektur; ia menentukan apa yang bisa bocor ke pengguna.
+Di Bab 17, Next.js menjalankan Server Component di server dan juga bisa menyiapkan HTML awal Client Component di sana. Akses `window` atau `document` di penangan klik atau `useEffect` yang berjalan di browser. Simpan rahasia di server dan jangan ikutkan dalam data yang dikirim ke browser.
 
 <div class="table-wrap">
   <table>
@@ -32,7 +32,7 @@ Next.js memakai keduanya sekaligus. Server component berjalan di Node, client co
     </thead>
     <tbody>
       <tr><td>DOM dan event klik</td><td>Ya</td><td>Tidak</td><td>Hanya ada di halaman web.</td></tr>
-      <tr><td>`fetch`</td><td>Ya</td><td>Ya, versi Node 18+</td><td>API-nya hampir sama, perilaku timeout bisa berbeda.</td></tr>
+      <tr><td>`fetch`</td><td>Ya</td><td>Ya</td><td>Di Node.js gunakan URL lengkap. Browser dapat memakai `/api/tokens` relatif terhadap situs yang sedang dibuka.</td></tr>
       <tr><td>File system</td><td>Tidak langsung</td><td>Ya</td><td>Browser memakai input file atau download.</td></tr>
       <tr><td>Timer</td><td>Ya</td><td>Ya</td><td>Bukan bagian bahasa, disediakan runtime.</td></tr>
       <tr><td>Secret server</td><td>Tidak aman</td><td>Ya</td><td>Jangan pernah mengirim secret ke browser.</td></tr>
@@ -82,6 +82,6 @@ Kalau kamu memakai `await`, bagian setelah `await` juga berjalan sebagai microta
   <p>Tanpa membuka browser, tentukan urutan output dari kode berikut: `console.log("A")`, `Promise.resolve().then(() => console.log("B"))`, `setTimeout(() => console.log("C"), 0)`, `console.log("D")`.</p>
   <details>
     <summary>Lihat jawaban</summary>
-    <p><strong>A, D, B, C.</strong> A dan D sinkron. B adalah microtask Promise. C adalah macrotask timer, dijalankan setelah antrean microtask kosong. Lab 06 membuktikannya dengan waktu eksekusi nyata di browser.</p>
+    <p><strong>A, D, B, C.</strong> A dan D berjalan langsung. Callback B masuk ke antrean microtask. Browser menjalankan timer C setelah antrean itu kosong. Periksa urutannya di Lab 04, Bab 06.</p>
   </details>
 </div>

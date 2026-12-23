@@ -23,7 +23,7 @@ import Snippet from "../../components/Snippet.astro"
 <h3>Spesifikasi</h3>
 
 <ul>
-  <li>Setiap pengguna punya daftar todo sendiri.</li>
+  <li>Setiap pengguna bisa menyimpan sampai 50 tugas aktif atau selesai. Hapus satu untuk membuka tempat baru.</li>
   <li>Teks maksimal 140 byte, tidak boleh kosong.</li>
   <li>Pemilik bisa menambah, menandai selesai, dan menghapus.</li>
   <li>Setiap todo punya id yang stabil dan tidak dipakai ulang.</li>
@@ -33,7 +33,7 @@ import Snippet from "../../components/Snippet.astro"
 <div class="code-block">
   <div class="code-head"><span>src/TodoList.sol</span><button class="copy-btn" type="button" data-copy-target="code-12a">Salin</button></div>
   <Snippet id="code-12a" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   contract TodoList {
       struct Todo {
@@ -49,8 +49,8 @@ import Snippet from "../../components/Snippet.astro"
       // pengguna => daftar id miliknya
       mapping(address => uint256[]) private ids;
 
-      // id berikutnya per pengguna
-      mapping(address => uint256) public nextId;
+      mapping(address => uint256) public lastId;
+      uint256 public constant MAX_TODOS = 50;
 
       event TodoCreated(address indexed owner, uint256 indexed id, string text);
       event TodoToggled(address indexed owner, uint256 indexed id, bool done);
@@ -59,6 +59,7 @@ import Snippet from "../../components/Snippet.astro"
       error TextKosong();
       error TextTerlaluPanjang();
       error TodoTidakAda();
+      error DaftarPenuh();
 
       modifier onlyTodoOwner(uint256 id) {
           if (todos[msg.sender][id].id == 0) revert TodoTidakAda();
@@ -70,7 +71,8 @@ import Snippet from "../../components/Snippet.astro"
           if (panjang == 0) revert TextKosong();
           if (panjang > 140) revert TextTerlaluPanjang();
 
-          id = ++nextId[msg.sender];         // mulai dari 1
+          if (ids[msg.sender].length >= MAX_TODOS) revert DaftarPenuh();
+          id = ++lastId[msg.sender];
           todos[msg.sender][id] = Todo({
               id: id,
               text: text,
@@ -130,7 +132,7 @@ import Snippet from "../../components/Snippet.astro"
   }`} />
 </div>
 
-Perhatikan penggunaan `uint64(block.timestamp)`. Timestamp saat ini muat di `uint64` untuk waktu yang sangat lama, dan menyimpannya lebih kecil dari `uint256`. Packing dengan `bool done` dan `uint256 id` tetap tidak banyak menolong karena `string` memaksa layout sendiri, tetapi biasakan memilih ukuran yang masuk akal.
+`createdAt` menyimpan waktu blok dalam detik. `uint64` dan `bool done` berbagi satu slot. `lastId` menyimpan id terakhir yang pernah dibuat. Menghapus tugas mengurangi `count`, tetapi tidak mengurangi `lastId`.
 
 ### Kenapa id per pengguna
 
@@ -138,7 +140,7 @@ Id yang dimulai dari 1 untuk setiap pengguna membuat penanda "tidak ada" menjadi
 
 ### Gas dan batas desain
 
-Menyimpan string 140 byte ke storage bisa memakai beberapa slot. `list()` mengembalikan seluruh todo dan menyalin semuanya ke memory. Kalau satu pengguna punya ratusan todo, fungsi ini bisa kehabisan gas saat dipanggil dari kontrak lain, meskipun pemanggilan `view` dari luar biasanya hanya dibatasi RPC provider. Untuk aplikasi nyata, pertimbangkan:
+Menyimpan string 140 byte bisa memakai beberapa slot. `list()` menyalin semua tugas ke memory. `remove()` mencari id, menukarnya dengan id terakhir lalu memendekkan array. Batas 50 tugas menjaga panjang kedua loop. Untuk daftar lebih besar, pertimbangkan:
 
 <ul>
   <li>Simpan teks di IPFS atau database, on-chain hanya hash dan status.</li>
@@ -149,7 +151,7 @@ Menyimpan string 140 byte ke storage bisa memakai beberapa slot. `list()` mengem
 <div class="code-block">
   <div class="code-head"><span>test/TodoList.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-12b">Salin</button></div>
   <Snippet id="code-12b" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   import {Test} from "forge-std/Test.sol";
   import {TodoList} from "../src/TodoList.sol";
@@ -193,10 +195,17 @@ Menyimpan string 140 byte ke storage bisa memakai beberapa slot. `list()` mengem
           assertEq(todo.count(alice), 0);
           assertEq(todo.get(alice, id).id, 0);
       }
+
+      function testBatasTeks() public {
+          todo.create(string(new bytes(140)));
+          vm.expectRevert(TodoList.TextTerlaluPanjang.selector);
+          todo.create(string(new bytes(141)));
+          assertEq(todo.count(address(this)), 1);
+      }
   }`} />
 </div>
 
-Test terakhir memeriksa dua hal: daftar id berkurang dan struct kembali ke default. Itu penting karena `delete` harus benar-benar mereset semua field.
+Uji penghapusan memeriksa panjang daftar dan id yang kembali ke nol. Uji batas membuat string dengan panjang tepat 140 dan 141 byte. Satu karakter UTF-8 bisa memakai beberapa byte.
 
 <div class="lab" id="lab-todo2">
   <div class="lab-head">
@@ -206,12 +215,12 @@ Test terakhir memeriksa dua hal: daftar id berkurang dan struct kembali ke defau
   </div>
   <div class="lab-body">
     <div class="inline-form">
-      <div class="field"> <label for="todo2-input">Todo baru</label> <input id="todo2-input" type="text" maxlength="140" placeholder="Tulis maksimal 140 karakter" autocomplete="off" /> </div>
+      <div class="field"> <label for="todo2-input">Todo baru</label> <input id="todo2-input" type="text" maxlength="512" placeholder="Tulis maksimal 140 byte" autocomplete="off" /> </div>
       <button class="btn btn-primary" id="todo2-add" type="button">create()</button>
     </div>
     <ul class="data-list" id="todo2-list" aria-label="Daftar todo"></ul>
     <p class="status" id="todo2-status" role="status" aria-live="polite">Daftar kosong.</p>
-    <p class="lab-note">Teks kosong dan teks lebih dari 140 karakter ditolak, sama seperti kontrak. Setiap perubahan menghasilkan event yang bisa dibaca aplikasi.</p>
+    <p class="lab-note">Lab menghitung 1 sampai 140 byte UTF-8, maksimal 50 tugas per akun. Coba hapus tugas pertama dari tiga tugas. Tugas terakhir berpindah ke posisi pertama dan id tetap sama. Waktu pembuatan memakai jam perangkat sebagai simulasi waktu blok.</p>
   </div>
 </div>
 

@@ -1,0 +1,27 @@
+import { initNetworkLab } from './network.js';
+import { initRpcLab } from './rpc.js';
+import { initFaucetLab } from './faucet.js';
+import { initEnvLab } from './env.js';
+import { initDeployLab } from './pipeline.js';
+import { initGasLab } from './gas.js';
+import { initConfirmLab } from './confirm.js';
+import { initVerifyLab } from './verify.js';
+import { initExplorerLab } from './explorer.js';
+import { initChainLab } from './chain.js';
+import { initCallLab } from './call.js';
+import { initTriageLab } from './triage.js';
+import { initGateLab } from './gate.js';
+
+initNetworkLab();
+initRpcLab();
+initFaucetLab();
+initEnvLab();
+initDeployLab();
+initGasLab();
+initConfirmLab();
+initVerifyLab();
+initExplorerLab();
+initChainLab();
+initCallLab();
+initTriageLab();
+initGateLab();

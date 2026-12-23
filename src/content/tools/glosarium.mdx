@@ -9,8 +9,8 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Referensi<span class="chapter-type">RUJUKAN</span></p>
-  <h2>Glosarium dan cheatsheet.</h2>
-  <p class="chapter-lead">Tempat kembali ketika nama perintah, flag, atau istilah lupa. Bukan untuk dibaca sekali duduk.</p>
+  <h2>Glosarium dan perintah latihan</h2>
+  <p class="chapter-lead">Rujukan untuk Foundry 1.7.1, forge-std v1.18.0 dan OpenZeppelin Contracts 5.6.1. Jalankan contoh Bash dari folder proyek latihan. Setiap blok merangkum langkah di bab terkait.</p>
 </header>
 
 <h3 id="glosarium-daftar">Glosarium</h3>
@@ -70,7 +70,7 @@ import Snippet from "../../components/Snippet.astro"
   </div>
   <div>
     <dt>Custom error</dt>
-    <dd>Error yang dideklarasikan dengan `error Nama(...)`. Lebih murah dan terstruktur daripada string.</dd>
+    <dd>Error Solidity dengan nama dan argumen bertipe. Contohnya `ZeroAmount()` dan `OwnableUnauthorizedAccount(address)`.</dd>
   </div>
   <div>
     <dt>Depth</dt>
@@ -78,7 +78,11 @@ import Snippet from "../../components/Snippet.astro"
   </div>
   <div>
     <dt>EIP-170</dt>
-    <dd>Batas ukuran runtime code kontrak, sekitar 24.576 byte.</dd>
+    <dd>Pada Prague, kode runtime maksimal 24.576 byte. EIP-3860 membatasi kode inisialisasi sampai 49.152 byte.</dd>
+  </div>
+  <div>
+    <dt>EVM version</dt>
+    <dd>Aturan eksekusi yang ditargetkan compiler. `evm_version = "prague"` menyamakan target proyek dengan `anvil --hardfork prague`.</dd>
   </div>
   <div>
     <dt>Fork</dt>
@@ -91,6 +95,10 @@ import Snippet from "../../components/Snippet.astro"
   <div>
     <dt>Fuzz test</dt>
     <dd>Test yang menerima input acak dan dijalankan berkali-kali untuk mencari nilai yang mematahkan assertion.</dd>
+  </div>
+  <div>
+    <dt>Gas</dt>
+    <dd>Satuan kerja EVM. Untuk transaksi biasa di Anvil, biaya eksekusi dalam wei adalah `gasUsed × effectiveGasPrice`.</dd>
   </div>
   <div>
     <dt>Gas snapshot</dt>
@@ -114,7 +122,7 @@ import Snippet from "../../components/Snippet.astro"
   </div>
   <div>
     <dt>Mutation test</dt>
-    <dd>Mengubah source dengan mutan kecil lalu menjalankan test. Mutan yang survived menunjukkan test yang lemah.</dd>
+    <dd>Mengubah satu bagian kode lalu menjalankan test untuk melihat apakah perubahan perilaku terdeteksi. Beberapa perubahan tidak mengubah hasil.</dd>
   </div>
   <div>
     <dt>Nonce</dt>
@@ -138,7 +146,15 @@ import Snippet from "../../components/Snippet.astro"
   </div>
   <div>
     <dt>Reentrancy</dt>
-    <dd>Pemanggilan balik ke kontrak sebelum eksekusi pertama selesai. Dicegah dengan CEI dan guard.</dd>
+    <dd>Panggilan kembali ke kontrak sebelum eksekusi pertama selesai. `nonReentrant` menolak panggilan ulang ke fungsi dengan guard yang sama.</dd>
+  </div>
+  <div>
+    <dt>Receipt</dt>
+    <dd>Catatan hasil transaksi dalam blok. Status 1 menandakan sukses, status 0 menandakan eksekusi gagal. Keduanya memakai gas.</dd>
+  </div>
+  <div>
+    <dt>Resume</dt>
+    <dd>`forge script --resume` melanjutkan pengiriman tanpa simulasi ulang. Periksa receipt, transaksi pending dan nonce dahulu.</dd>
   </div>
   <div>
     <dt>RPC</dt>
@@ -162,7 +178,7 @@ import Snippet from "../../components/Snippet.astro"
   </div>
   <div>
     <dt>Test isolation</dt>
-    <dd>Mode Foundry yang menjalankan panggilan eksternal test sebagai transaksi terpisah. Bisa dimatikan dengan `--no-isolate`.</dd>
+    <dd>Setiap test memulai eksekusi dari kondisi awalnya sendiri. Opsi `--isolate` juga memisahkan konteks transaksi untuk panggilan eksternal tingkat atas di dalam test.</dd>
   </div>
   <div>
     <dt>Trace</dt>
@@ -185,12 +201,14 @@ import Snippet from "../../components/Snippet.astro"
     <h3>Instalasi dan proyek</h3>
     <div class="code-block">
       <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="cheat-4-1">Salin</button></div>
-      <Snippet id="cheat-4-1" lang="bash" code={`curl -L https://foundry.paradigm.xyz | bash
-  foundryup
-
-  forge init proyek-latihan
+      <Snippet id="cheat-4-1" lang="bash" code={`# setelah memasang foundryup di Bab 02
+  foundryup --install v1.7.1
+  forge --version
+  forge init --no-deps proyek-latihan
   cd proyek-latihan
-
+  forge install foundry-rs/forge-std@v1.18.0
+  forge install OpenZeppelin/openzeppelin-contracts@v5.6.1
+  # simpan foundry.toml (Bab 03) dan remappings.txt (Bab 06)
   forge build
   forge test`} />
     </div>
@@ -200,13 +218,13 @@ import Snippet from "../../components/Snippet.astro"
     <div class="code-block">
       <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="cheat-4-2">Salin</button></div>
       <Snippet id="cheat-4-2" lang="bash" code={`forge build --sizes
-  forge build --watch
   forge config
   forge remappings
   forge tree
   forge inspect Counter abi
   forge inspect Counter storageLayout
-  forge inspect Counter methodIdentifiers`} />
+  forge inspect Counter methodIdentifiers
+  forge inspect MiniVault storageLayout`} />
     </div>
   </div>
   <div>
@@ -216,8 +234,8 @@ import Snippet from "../../components/Snippet.astro"
       <Snippet id="cheat-4-3" lang="bash" code={`forge test
   forge test -vvv
   forge test --match-test test_Deposit
-  forge test --match-contract VaultTest
-  forge test --debug --match-test test_Deposit
+  forge test --match-contract MiniVaultTest
+  forge test --debug --match-test test_DepositUpdatesAccounting
   forge test --watch`} />
     </div>
   </div>
@@ -227,9 +245,8 @@ import Snippet from "../../components/Snippet.astro"
       <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="cheat-4-4">Salin</button></div>
       <Snippet id="cheat-4-4" lang="bash" code={`forge test --match-test testFuzz --fuzz-runs 10000
   forge test --match-test testFuzz --fuzz-seed 0x1234
-  forge test --match-contract VaultInvariantTest
-  forge fuzz run
-  forge fuzz show`} />
+  forge test --match-contract MiniVaultInvariantTest -vvv
+  FOUNDRY_PROFILE=ci forge test -vvv`} />
     </div>
   </div>
   <div>
@@ -240,18 +257,21 @@ import Snippet from "../../components/Snippet.astro"
   src = "src"
   test = "test"
   libs = ["lib"]
-  solc = "0.8.24"
+  solc = "0.8.39"
+  evm_version = "prague"
   optimizer = true
   optimizer_runs = 200
 
-  [fuzz]
+  [profile.default.fuzz]
   runs = 1000
 
-  [invariant]
+  [profile.default.invariant]
   runs = 256
   depth = 50
+  fail_on_revert = true
 
   [rpc_endpoints]
+  localhost = "http://127.0.0.1:8545"
   sepolia = "\${SEPOLIA_RPC_URL}"`} />
     </div>
   </div>
@@ -259,33 +279,26 @@ import Snippet from "../../components/Snippet.astro"
     <h3>Anvil dan cast</h3>
     <div class="code-block">
       <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="cheat-4-6">Salin</button></div>
-      <Snippet id="cheat-4-6" lang="bash" code={`anvil
-  anvil --state state.json
-  anvil --fork-url "$RPC_URL"
-
-  cast block-number --rpc-url localhost
-  cast balance 0xAlamat --ether --rpc-url localhost
-  cast call 0xKontrak "total()(uint256)" --rpc-url localhost
-  cast send 0xKontrak "deposit()" --value 1ether \\
-    --unlocked --from 0xAkun --rpc-url localhost
-  cast receipt 0xHash status --rpc-url localhost`} />
+      <Snippet id="cheat-4-6" lang="bash" code={`# terminal 1: anvil --hardfork prague
+  # terminal 2: gunakan variabel dari Bab 17
+  cast chain-id --rpc-url "$RPC"
+  cast block-number --rpc-url "$RPC"
+  cast balance "$VAULT" --ether --rpc-url "$RPC"
+  cast call "$VAULT" "totalDeposits()(uint256)" --rpc-url "$RPC"
+  cast receipt "$TX" status --rpc-url "$RPC"`} />
     </div>
   </div>
   <div>
     <h3>Script dan deploy</h3>
     <div class="code-block">
       <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="cheat-4-7">Salin</button></div>
-      <Snippet id="cheat-4-7" lang="bash" code={`forge script script/Deploy.s.sol:Deploy
-
-  forge script script/Deploy.s.sol:Deploy \\
-    --rpc-url sepolia \\
-    --account deployer \\
-    --broadcast \\
-    --verify \\
-    --etherscan-api-key "$ETHERSCAN_API_KEY"
-
-  forge script script/Deploy.s.sol:Deploy \\
-    --rpc-url sepolia --account deployer --broadcast --resume`} />
+      <Snippet id="cheat-4-7" lang="bash" code={`RPC=http://127.0.0.1:8545
+  AKUN=0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
+  SCRIPT=script/DeployMiniVault.s.sol:DeployMiniVault
+  cast chain-id --rpc-url "$RPC"
+  forge script "$SCRIPT" --rpc-url "$RPC" --sender "$AKUN"
+  # hanya setelah memeriksa Anvil lokal dan pemilik di Bab 15
+  forge script "$SCRIPT" --rpc-url "$RPC" --sender "$AKUN" --unlocked --broadcast`} />
     </div>
   </div>
   <div>
@@ -293,7 +306,7 @@ import Snippet from "../../components/Snippet.astro"
     <div class="code-block">
       <div class="code-head"><span>Solidity</span><button class="copy-btn" type="button" data-copy-target="cheat-4-8">Salin</button></div>
       <Snippet id="cheat-4-8" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   import {Test} from "forge-std/Test.sol";
   import {Counter} from "../src/Counter.sol";
@@ -316,22 +329,23 @@ import Snippet from "../../components/Snippet.astro"
     <h3>Cheatcode umum</h3>
     <div class="code-block">
       <div class="code-head"><span>Solidity</span><button class="copy-btn" type="button" data-copy-target="cheat-4-9">Salin</button></div>
-      <Snippet id="cheat-4-9" lang="solidity" code={`address alice = makeAddr("alice");
-  hoax(alice, 10 ether);
-  vm.prank(alice);
-  vm.startPrank(alice);
-  vm.stopPrank();
-  vm.warp(block.timestamp + 1 days);
-  vm.roll(block.number + 100);
-  vm.expectRevert(Kontrak.Error.selector);
-  vm.expectEmit(true, true, false, true);
-  vm.label(address(kontrak), "Kontrak");
-  uint256 id = vm.snapshot();
-  vm.revertTo(id);`} />
+      <Snippet id="cheat-4-9" lang="solidity" code={`// di dalam MiniVaultTest
+  function test_ContohCheatcode() public {
+      uint256 id = vm.snapshotState();
+      vm.deal(alice, 1 ether);
+      vm.startPrank(alice);
+      vault.deposit{value: 1 ether}();
+      vm.expectRevert(MiniVault.ZeroAmount.selector);
+      vault.withdraw(0);
+      vm.stopPrank();
+      assertEq(vault.balanceOf(alice), 1 ether);
+      assertTrue(vm.revertToState(id));
+      assertEq(vault.balanceOf(alice), 0);
+  }`} />
     </div>
   </div>
   <div>
-    <h3>Import OpenZeppelin 5.x</h3>
+    <h3>Impor OpenZeppelin 5.6.1</h3>
     <div class="code-block">
       <div class="code-head"><span>Solidity</span><button class="copy-btn" type="button" data-copy-target="cheat-4-10">Salin</button></div>
       <Snippet id="cheat-4-10" lang="solidity" code={`import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";

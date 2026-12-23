@@ -1,0 +1,23 @@
+import { initUnitLab } from './unit-lab.js';
+import { initVisibilityLab } from './visibility.js';
+import { initRevertLab } from './revert.js';
+import { initTodoLab } from './todo.js';
+import { initTodoFlowLab } from './todo-flow.js';
+import { initPackingLab } from './packing.js';
+import { initAccessLab } from './access.js';
+import { initVaultLab } from './vault.js';
+import { initTokenLab } from './erc20.js';
+import { initNftLab } from './erc721.js';
+import { initMultiTokenLab } from './erc1155.js';
+
+initUnitLab();
+initVisibilityLab();
+initRevertLab();
+initTodoLab();
+initTodoFlowLab();
+initPackingLab();
+initAccessLab();
+initVaultLab();
+initTokenLab();
+initNftLab();
+initMultiTokenLab();

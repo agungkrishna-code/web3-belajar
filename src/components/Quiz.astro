@@ -1,6 +1,8 @@
 ---
-import { catalog } from '../lib/catalog';
+import { quizFor } from '../lib/catalog';
+import series from '../lib/series.json';
 import QuizForm from './QuizForm';
-const { namespace, pass, questions } = (await catalog()).find(s => s.dir === Astro.params.series)!;
+const { dir, namespace, pass } = series.find(s => s.dir === Astro.params.series)!;
+const questions = quizFor(dir);
 ---
 <QuizForm client:visible={{ rootMargin: '1200px' }} namespace={namespace} pass={pass} questions={questions} />

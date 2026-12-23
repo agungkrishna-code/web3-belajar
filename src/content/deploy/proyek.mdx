@@ -8,8 +8,8 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 20<span class="chapter-type">PROYEK</span></p>
-  <h2>Satu kontrak, satu chain, satu frontend, satu catatan.</h2>
-  <p class="chapter-lead">Sekarang satukan semuanya. MiniVault diuji di Anvil, di-deploy ke Sepolia, diverifikasi, dihubungkan ke frontend, lalu diuji dari sisi pengguna. Proyek ini sengaja kecil supaya kamu bisa melihat seluruh rantai bukti, bukan hanya satu perintah yang berhasil.</p>
+  <h2>Rilis MiniVault dan periksa saldo penguji.</h2>
+  <p class="chapter-lead">Gunakan hasil deploy Bab 07, 08 atau 09 jika sudah ada. Target utama tetap Ethereum Sepolia. Setelah menguji setoran dan penarikan, bagikan alamat kontrak, bukti verifikasi dan URL frontend bersama hasil uji.</p>
   <ul class="goals">
     <li>Menjalankan deploy MiniVault dari awal sampai verifikasi.</li>
     <li>Menyimpan manifest dan ABI yang dipakai frontend.</li>
@@ -51,27 +51,30 @@ import Snippet from "../../components/Snippet.astro"
   </li>
 </ol>
 
-### Perintah deploy
+### Periksa sebelum dan sesudah deploy
+
+Gunakan kontrak dan test [proyek tooling](../tools/#proyek-akhir), script khusus testnet Bab 07 dan pengaturan Bab 06. Perintah berikut berhenti setelah simulasi. Pastikan versi compiler, optimizer, target EVM dan dependensi cocok. Baca nilai `Owner` pada output dan bandingkan dengan alamat akun.
 
 <div class="code-block">
   <div class="code-head"><span>Terminal proyek MiniVault</span><button class="copy-btn" type="button" data-copy-target="code-20-commands">Salin</button></div>
-  <Snippet id="code-20-commands" lang="bash" code={`forge test
-  forge build --sizes
-
+  <Snippet id="code-20-commands" lang="bash" code={`forge test -vvv && forge build --sizes
+  cast chain-id --rpc-url sepolia
+  cast wallet address --account deployer-dev
+  cast balance "$DEV_ADDRESS" --ether --rpc-url sepolia
   forge script script/DeployMiniVault.s.sol:DeployMiniVault \\
-    --rpc-url sepolia -vvv
+    --rpc-url sepolia --sender "$DEV_ADDRESS" -vvv`} />
+</div>
 
-  forge script script/DeployMiniVault.s.sol:DeployMiniVault \\
-    --rpc-url sepolia \\
-    --account deployer-dev \\
-    --broadcast \\
-    --verify \\
-    --etherscan-api-key "$ETHERSCAN_API_KEY"
+Jika belum deploy dan semua pemeriksaan lulus, jalankan [broadcast Bab 07](#code-07-broadcast) satu kali. Isi `TX_HASH` dengan hash transaksi deploy dan `VAULT` dengan `contractAddress` dari receipt sukses. Salin alamat publik akun penguji ke `PENGUJI`. Jalankan perintah berikut, lalu [verifikasi source](#verifikasi).
 
-  # bukti setelah deploy
-  cast code 0xALAMAT_KONTRAK --rpc-url sepolia
-  cast call 0xALAMAT_KONTRAK "owner()(address)" --rpc-url sepolia
-  cast call 0xALAMAT_KONTRAK "totalDeposits()(uint256)" --rpc-url sepolia`} />
+<div class="code-block">
+  <div class="code-head"><span>Baca bukti lewat Cast</span><button class="copy-btn" type="button" data-copy-target="code-20-receipt">Salin</button></div>
+  <Snippet id="code-20-receipt" lang="bash" code={`cast receipt "$TX_HASH" --rpc-url sepolia
+  cast code "$VAULT" --rpc-url sepolia
+  cast call "$VAULT" "owner()(address)" --rpc-url sepolia
+  cast call "$VAULT" "paused()(bool)" --rpc-url sepolia
+  cast call "$VAULT" "totalDeposits()(uint256)" --rpc-url sepolia
+  cast call "$VAULT" "balanceOf(address)(uint256)" "$PENGUJI" --rpc-url sepolia`} />
 </div>
 
 Kalau `cast call` mengembalikan error, periksa signature dan alamat. `owner()(address)` berarti fungsi `owner()` dengan return type `address`. Ini format Cast, bukan format ABI JSON.
@@ -89,23 +92,29 @@ Kalau `cast call` mengembalikan error, periksa signature dan alamat. `owner()(ad
     "owner": "0xALAMAT_OWNER",
     "txHash": "0xHASH_TRANSAKSI_DEPLOY",
     "blockNumber": 0,
-    "compiler": "0.8.24",
+    "compiler": "0.8.39",
+    "openzeppelinContracts": "5.6.1",
+    "evmVersion": "prague",
+    "viaIR": false,
+    "constructorArgs": [],
     "optimizer": true,
     "optimizerRuns": 200,
-    "verified": true,
-    "frontend": "https://contoh-dermaga.vercel.app",
+    "verified": false,
+    "verificationUrl": null,
+    "frontend": null,
     "sourceCommit": "GANTI_DENGAN_COMMIT",
     "smokeTest": {
-      "read": true,
-      "deposit": true,
-      "withdraw": true,
-      "event": true,
-      "errorState": true
+      "read": false,
+      "deposit": false,
+      "withdraw": false,
+      "event": false,
+      "errorState": false,
+      "monitoring": false
     }
   }`} />
 </div>
 
-Jangan menyalin nilai placeholder ke produksi. Alamat, hash, dan commit harus berasal dari deploy dan repositorimu. Manifest ini yang membuat orang lain bisa memeriksa rilis tanpa bertanya ke kamu.
+Ini templat. Ganti semua penanda termasuk nomor blok, isi URL hasil verifikasi dan frontend, lalu ubah `false` menjadi `true` hanya setelah ada bukti. Simpan ABI bersama manifest. Di [proyek frontend](../nextjs/#proyek), ubah `NEXT_PUBLIC_CHAIN_ID` menjadi `11155111`, isi `NEXT_PUBLIC_SEPOLIA_VAULT` dan buat build baru.
 
 ### Smoke test yang harus lulus
 
@@ -118,9 +127,9 @@ Jangan menyalin nilai placeholder ke produksi. Alamat, hash, dan commit harus be
     <tbody>
       <tr><td>Buka frontend di wallet Sepolia</td><td>Alamat dan chain benar, tidak ada error konsol.</td><td>Screenshot atau catatan.</td></tr>
       <tr><td>Baca total deposit</td><td>Nilai tampil dan bisa di-refresh.</td><td>Nilai cocok dengan `cast call`.</td></tr>
-      <tr><td>Deposit 0,001 ETH</td><td>Wallet meminta tanda tangan, receipt sukses, saldo berubah.</td><td>Hash dan event `Deposited`.</td></tr>
-      <tr><td>Withdraw sebagian</td><td>Saldo berkurang, ETH kembali, event `Withdrawn`.</td><td>Hash dan receipt.</td></tr>
-      <tr><td>Withdraw lebih dari saldo</td><td>Transaksi revert dengan pesan yang bisa dipahami.</td><td>Receipt status 0 dan pesan UI.</td></tr>
+      <tr><td>Setor 0,001 ETH uji dengan `deposit()`</td><td>Saldo vault akun bertambah `1000000000000000` wei.</td><td>Receipt sukses dan `Deposited(akun, jumlah)`.</td></tr>
+      <tr><td>Tarik 0,0004 ETH uji</td><td>`withdraw(400000000000000)` tanpa value. Jika awalnya nol, saldo vault tersisa `600000000000000` wei.</td><td>Receipt sukses, `Withdrawn(akun, jumlah)` dan `balanceOf` terbaru.</td></tr>
+      <tr><td>Simulasikan penarikan melebihi saldo</td><td>`InsufficientBalance()` sebelum tanda tangan.</td><td>Pesan UI, tanpa hash atau biaya gas.</td></tr>
       <tr><td>Tolak transaksi di wallet</td><td>UI berhenti, tidak ada hash, tidak ada gas.</td><td>Pesan "dibatalkan".</td></tr>
       <tr><td>Pindah ke chain lain</td><td>UI memperingatkan dan meminta switch.</td><td>Peringatan chain.</td></tr>
       <tr><td>Buka tautan explorer</td><td>Transaksi dan kontrak bisa diperiksa.</td><td>URL publik.</td></tr>
@@ -142,14 +151,31 @@ Jangan menyalin nilai placeholder ke produksi. Alamat, hash, dan commit harus be
       <tr><td>Verifikasi gagal</td><td>Compiler, optimizer, constructor args, dan source commit.</td></tr>
       <tr><td>Transaksi pending lama</td><td>Nonce, fee, dan hash di explorer. Jangan langsung kirim ulang.</td></tr>
       <tr><td>Event tidak muncul</td><td>ABI event, alamat, rentang blok, dan koneksi provider.</td></tr>
-      <tr><td>Wallet terus di chain salah</td><td>Network guard dan `wallet_addEthereumChain`.</td></tr>
+      <tr><td>Wallet terus di chain salah</td><td>Cek `useConnection().chainId` dan hasil permintaan pindah. Tambahkan jaringan hanya jika belum dikenal.</td></tr>
     </tbody>
   </table>
 </div>
 
+### Latihan tambahan di Base Sepolia
+
+Base Sepolia adalah L2 dengan chain ID `84532` (`0x14a34`). Akun yang sama punya saldo dan nonce tersendiri di sana. Ambil ETH uji dari [daftar faucet Base Sepolia](https://docs.base.org/get-started/get-funds). Gunakan alias `base_sepolia` dari Bab 06, dengan RPC publik `https://sepolia.base.org` untuk latihan terbatas.
+
+<div class="code-block">
+  <div class="code-head"><span>Simulasi L2 tanpa broadcast</span><button class="copy-btn" type="button" data-copy-target="code-20-l2">Salin</button></div>
+  <Snippet id="code-20-l2" lang="bash" code={`cast chain-id --rpc-url base_sepolia
+  cast balance "$DEV_ADDRESS" --rpc-url base_sepolia --ether
+  test "$(cast chain-id --rpc-url base_sepolia)" = 84532 &&
+  forge script script/DeployMiniVault.s.sol:DeployMiniVault \\
+    --rpc-url base_sepolia --sender "$DEV_ADDRESS" -vvv`} />
+</div>
+
+Jika ingin meneruskan di testnet, cek hasil simulasi dan saldo L2. Pada perintah `forge script` di atas, pertahankan pemeriksaan `84532` dan tambahkan `--account deployer-dev --broadcast` di akhir. Periksa receipt di [BaseScan Sepolia](https://sepolia.basescan.org/). Simpan alamatnya sebagai `BASE_VAULT`, lalu jalankan `forge verify-contract "$BASE_VAULT" src/MiniVault.sol:MiniVault --chain 84532 --verifier sourcify --watch`.
+
+Bandingkan biaya eksekusi L2, biaya data L1 dan biaya operator jika berlaku. Konfirmasi awal di L2 mendahului finalisasi data di L1. Catat hasil di `deployments/84532-minivault.json` dan periksa `owner()` melalui `--rpc-url base_sepolia`. Jika menguji frontend L2, gunakan konfigurasi `baseSepolia` dari `wagmi/chains`, transport, alamat, pemeriksaan chain dan tautan explorer khusus L2. Pertahankan manifest serta checklist Ethereum Sepolia secara terpisah.
+
 ### Definisi selesai
 
-Proyek ini selesai ketika kamu bisa memberikan satu halaman yang berisi alamat kontrak Sepolia, tautan verifikasi, URL frontend, dan catatan smoke test. Bukan ketika terminal menampilkan "success" sekali. Bukti yang bisa dibuka orang lain adalah hasil akhirnya.
+Lampirkan hasil [checklist rilis](#checklist), manifest, tautan verifikasi, URL frontend dan catatan uji. Tambahkan blok awal pemantauan, event yang dipantau dan tindakan saat RPC tertinggal. Minta penguji lain mencocokkan jaringan, alamat dan `owner()` tanpa akses ke kuncimu.
 
 <div class="note">
   <span class="note-label">Langkah berikutnya</span>

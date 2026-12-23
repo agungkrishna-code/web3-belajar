@@ -9,7 +9,7 @@ import Snippet from "../../components/Snippet.astro"
 <header class="chapter-head">
   <p class="chapter-mark">Bab 01<span class="chapter-type">DASAR</span></p>
   <h2>Kontrak dan EVM.</h2>
-  <p class="chapter-lead">Smart contract bukan file yang berjalan di servermu. Ia kode yang disimpan di sebuah akun blockchain, dan setiap node mengeksekusinya dengan aturan yang sama.</p>
+  <p class="chapter-lead">Smart contract adalah program di alamat blockchain. Saat kamu memanggil `increment()`, mesin virtual Ethereum (EVM) menjalankan instruksinya. Jika transaksi berhasil, nilai baru menjadi bagian dari data jaringan atau <em>state</em>.</p>
   <ul class="goals">
     <li>Membedakan akun milik pengguna dan akun kontrak.</li>
     <li>Mengikuti perjalanan kode Solidity sampai menjadi state blockchain.</li>
@@ -33,7 +33,7 @@ Akun kontrak memiliki alamat, saldo ETH, kode, dan penyimpanan persisten. Kontra
   </div>
   <div>
     <h4>Kontrak</h4>
-    <p>Alamat, saldo, bytecode, storage. Tidak punya private key. Hanya jalan saat dipanggil dan membayar gas dari pemanggil.</p>
+    <p>Alamat, saldo, bytecode, storage. Saat kontrak memanggil kontrak lain, keduanya memakai anggaran gas transaksi yang sama.</p>
   </div>
 </div>
 
@@ -50,8 +50,8 @@ Kamu menulis Solidity. Compiler `solc` mengubahnya menjadi dua hal yang berbeda:
 
 <ol class="steps">
   <li>
-    <strong>Transaksi dikirim ke alamat kosong</strong>
-    <p>Kamu mengirim transaksi dengan `to` kosong dan `data` berisi bytecode deploy. Biaya gas bergantung pada ukuran kode.</p>
+    <strong>Kirim transaksi pembuatan kontrak</strong>
+    <p>Untuk deploy langsung, biarkan `to` kosong. Mengisi alamat nol berarti mengirim ke alamat tertentu. Kolom `data` memuat kode pembuat kontrak dan argumen constructor jika ada.</p>
   </li>
   <li>
     <strong>Constructor berjalan sekali</strong>
@@ -69,26 +69,28 @@ Kamu menulis Solidity. Compiler `solc` mengubahnya menjadi dua hal yang berbeda:
 
 ### EVM: mesin tumpukan 256 bit
 
-EVM adalah mesin virtual yang mengeksekusi opcode. Ia punya <em>stack</em> untuk perhitungan sementara, <em>memory</em> yang hilang setelah transaksi, dan <em>storage</em> yang persisten per kontrak. Setiap opcode punya harga gas. Menulis storage baru adalah salah satu operasi termahal karena data harus disimpan selamanya oleh setiap node.
+EVM menjalankan instruksi yang disebut opcode. EVM memakai <em>stack</em> untuk perhitungan sementara, <em>memory</em> selama satu panggilan eksternal, dan <em>storage</em> untuk data yang bertahan antartransaksi. Gas adalah satuan kerja EVM. Menulis nilai baru ke slot kosong biasanya memerlukan lebih banyak gas daripada membacanya.
 
 Karena semua angka dasar adalah 256 bit, tipe `uint256` adalah tipe native EVM. Tipe lebih kecil seperti `uint8` menghemat storage bila dipaketkan, tetapi perhitungannya tetap memakai word 256 bit di belakang layar.
 
 <div class="code-block">
   <div class="code-head"><span>Penyimpanan.sol</span><button class="copy-btn" type="button" data-copy-target="code-01">Salin</button></div>
   <Snippet id="code-01" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   contract Penyimpanan {
       uint256 public nilai;          // slot 0, persisten
       address public immutable pemilik; // bukan storage, disimpan di code
 
       event NilaiDiubah(uint256 nilaiBaru, address oleh);
+      error BukanPemilik(address pemanggil);
 
       constructor() {
           pemilik = msg.sender;      // sekali, saat deploy
       }
 
       function ubah(uint256 baru) external {
+          if (msg.sender != pemilik) revert BukanPemilik(msg.sender);
           nilai = baru;              // menulis storage, bayar gas
           emit NilaiDiubah(baru, msg.sender);
       }
@@ -99,7 +101,7 @@ Karena semua angka dasar adalah 256 bit, tipe `uint256` adalah tipe native EVM. 
   }`} />
 </div>
 
-Perhatikan bahwa tidak ada fungsi `main()`. Kontrak tidak berjalan sendiri. Ia hanya mengeksekusi fungsi yang dipanggil, atau menerima ETH lewat `receive` dan `fallback` yang akan kamu pelajari di Bab 09.
+Sesudah deploy, `baca()` menghasilkan 0. Jika pemilik memanggil `ubah(7)`, `baca()` menghasilkan 7. Alamat lain boleh membaca tetapi akan mendapat `BukanPemilik` saat mencoba mengubahnya. `msg.sender` adalah pemanggil langsung. Bab 05 membahas cara membaca pesan kegagalan ini.
 
 ### Yang tidak bisa dilakukan kontrak
 

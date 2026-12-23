@@ -3,6 +3,9 @@
   <label for="study-note">Catatan bab</label>
   <textarea id="study-note" rows="5" maxlength="5000" placeholder="Tulis pertanyaan atau rangkumanmu…"></textarea>
   <p id="note-status" role="status"></p>
+  <div id="note-recovery" hidden>
+    <button type="button" class="btn btn-quiet">Buang draf dan buka versi tersimpan</button>
+  </div>
   <fieldset>
     <legend>Tampilan bacaan</legend>
     <label>Ukuran teks
@@ -12,64 +15,10 @@
       <select id="text-spacing"><option value="">Standar</option><option value="roomy">Renggang</option></select>
     </label>
   </fieldset>
+  <p id="settings-status" role="status"></p>
   <a href="../#belajarku">Buka Belajarku</a>
 </dialog>
 <script>
-  import { read, save } from '../lib/storage';
-  const root = document.documentElement;
-  const dialog = document.querySelector<HTMLDialogElement>('#study')!;
-  const note = dialog.querySelector('textarea')!;
-  const status = dialog.querySelector('#note-status')!;
-  for (const name of ['size','spacing']) {
-    const select = dialog.querySelector<HTMLSelectElement>('#text-'+name)!;
-    select.value = root.dataset[name] || '';
-    select.onchange = () => {
-      root.dataset[name] = select.value;
-      save('bukubesar.'+name, select.value);
-    };
-  }
-  for (const chapter of document.querySelectorAll<HTMLElement>('[data-track=true]')) {
-    const key = root.dataset.module+'.study.'+chapter.id;
-    const tools = document.createElement('div');
-    tools.className = 'study-tools';
-    const mark = document.createElement('button');
-    const edit = document.createElement('button');
-    tools.append(mark, edit);
-    const heading = chapter.querySelector('h2')!;
-    heading.after(tools);
-    const load = () => {
-      const data = read<{marked?:boolean; note?:string}>(key,{});
-      return {marked:data?.marked === true, note:typeof data?.note === 'string' ? data.note : ''};
-    };
-    function update() {
-      const {marked,note} = load();
-      mark.setAttribute('aria-pressed',String(marked));
-      mark.textContent = marked ? '✓ Ditandai' : 'Tandai bab';
-      edit.textContent = note ? 'Baca catatan' : 'Tulis catatan';
-    }
-    update();
-    mark.onclick = () => {
-      const current = load();
-      if (!save(key,{...current,marked:!current.marked})) return alert('Browser gagal menyimpan penanda.');
-      update();
-    };
-    const settings = document.createElement('button');
-    settings.textContent = 'Atur teks';
-    tools.append(settings);
-    function openEditor() {
-      dialog.querySelector('h2')!.textContent = chapter.dataset.title!;
-      note.value = load().note;
-      status.textContent = 'Catatan tersimpan otomatis di browser ini.';
-      note.oninput = () => {
-        const ok = save(key,{...load(),note:note.value});
-        status.textContent = ok ? 'Tersimpan di browser ini.' : 'Gagal menyimpan. Salin catatan sebelum menutup.';
-        update();
-      };
-      dialog.showModal();
-    }
-    edit.onclick = () => { openEditor(); note.focus(); };
-    settings.onclick = () => { openEditor(); dialog.querySelector('select')!.focus(); };
-    window.addEventListener('pageshow',update);
-    window.addEventListener('storage',event => { if(event.key === key) update(); });
-  }
+  import { initNotebook } from '../features/notebook';
+  initNotebook();
 </script>

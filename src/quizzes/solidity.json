@@ -1,17 +1,17 @@
 [
   {
-    "q": "Data apa yang bertahan setelah transaksi selesai?",
+    "q": "Di mana kontrak menyimpan saldo pengguna agar bisa membacanya pada transaksi berikutnya?",
     "options": [
       "memory",
       "storage",
       "calldata",
-      "stack"
+      "transient storage"
     ],
     "answer": 1,
-    "explain": "Storage adalah penyimpanan persisten kontrak. Memory dan stack hilang setelah eksekusi, calldata hanya ada selama panggilan."
+    "explain": "Storage biasa bertahan setelah transaksi berhasil. EVM membersihkan transient storage saat transaksi berakhir. Memory dan calldata hanya tersedia selama panggilan terkait."
   },
   {
-    "q": "Apa yang tidak bisa dilakukan pada mapping?",
+    "q": "Apa yang tidak bisa kamu lakukan dengan mapping saja?",
     "options": [
       "Menyimpan struct",
       "Memakai address sebagai key",
@@ -22,7 +22,7 @@
     "explain": "Mapping tidak menyimpan daftar key, sehingga tidak bisa diiterasi atau dihitung length-nya. Simpan array key terpisah jika butuh enumerasi."
   },
   {
-    "q": "Simbol _ di dalam modifier menandai?",
+    "q": "Apa arti simbol _ dalam modifier onlyOwner?",
     "options": [
       "Akhir fungsi",
       "Tempat badan fungsi disisipkan",
@@ -33,7 +33,7 @@
     "explain": "Kode sebelum _ berjalan sebelum fungsi, kode setelah _ berjalan setelah fungsi. _ adalah titik sisip badan fungsi."
   },
   {
-    "q": "Apa yang terjadi jika ETH dikirim ke fungsi nonpayable?",
+    "q": "Apa yang terjadi jika transaksi langsung memanggil fungsi nonpayable dengan 1 wei?",
     "options": [
       "ETH disimpan otomatis",
       "Transaksi revert",
@@ -44,7 +44,7 @@
     "explain": "Fungsi tanpa payable menolak msg.value lebih dari nol dan transaksi revert. Gunakan payable, receive, atau fallback payable untuk menerima ETH."
   },
   {
-    "q": "receive() dipanggil ketika?",
+    "q": "Kontrak memiliki receive() dan fallback(). Kapan EVM memilih receive()?",
     "options": [
       "Ada calldata apa pun",
       "Calldata kosong, biasanya dengan ETH",
@@ -55,18 +55,18 @@
     "explain": "receive khusus untuk panggilan tanpa calldata, biasanya transfer ETH. Fallback menangani calldata tak dikenal."
   },
   {
-    "q": "transferFrom pada ERC-20 membutuhkan apa selain saldo?",
+    "q": "Alice memberi Bob izin 100 unit BasicToken. Bob memakai transferFrom untuk mengirim 40 unit milik Alice ke Carol. Berapa sisa izin Bob?",
     "options": [
-      "Signature pemilik setiap kali",
-      "Allowance dari pemilik ke spender",
-      "NFT sebagai jaminan",
-      "Gas dua kali lipat"
+      "0 unit",
+      "40 unit",
+      "100 unit",
+      "60 unit"
     ],
-    "answer": 1,
-    "explain": "Spender harus punya allowance dari pemilik. Jika bukan max, allowance dikurangi sebesar nilai transfer."
+    "answer": 3,
+    "explain": "Izin Alice kepada Bob berkurang dari 100 menjadi 60. Alice dapat mencabut sisanya dengan approve(Bob, 0). Saldo Carol bertambah 40."
   },
   {
-    "q": "Fungsi mana yang memberi tahu pemilik sebuah NFT?",
+    "q": "Fungsi ERC-721 mana yang menunjukkan pemilik token id 7?",
     "options": [
       "balanceOf",
       "ownerOf",
@@ -77,40 +77,40 @@
     "explain": "ownerOf(tokenId) mengembalikan pemilik token tertentu. balanceOf menghitung jumlah token yang dimiliki satu alamat."
   },
   {
-    "q": "Keunggulan utama ERC-1155 dibanding ERC-721 untuk banyak jenis item adalah?",
+    "q": "Dalam lab ERC-1155, Gold cukup tetapi jumlah Pass yang diminta melebihi saldo. Apa hasil safeBatchTransferFrom?",
     "options": [
-      "Tidak butuh gas",
-      "Transfer dan mint batch",
-      "Tidak butuh metadata",
-      "Otomatis kompatibel dengan semua marketplace"
+      "Hanya Gold yang berpindah",
+      "Semua Pass yang tersedia berpindah",
+      "Seluruh batch batal dan semua saldo tetap",
+      "Kontrak otomatis menerbitkan Pass tambahan"
     ],
-    "answer": 1,
-    "explain": "ERC-1155 mendukung banyak id dalam satu kontrak dan operasi batch, sehingga menghemat gas. Dukungan marketplace tidak otomatis lebih luas."
+    "answer": 2,
+    "explain": "Ketiga id berpindah dalam satu panggilan. Jika satu jumlah melebihi saldo, panggilan revert. Tidak ada perubahan saldo atau event TransferBatch yang bertahan."
   },
   {
-    "q": "Pada OpenZeppelin v5, constructor Ownable membutuhkan?",
+    "q": "Apa yang harus kamu berikan ke constructor Ownable pada OpenZeppelin Contracts 5.6.1?",
     "options": [
-      "Tidak ada argumen",
-      "Alamat owner awal",
+      "Tidak perlu argumen",
+      "Alamat pemilik awal selain alamat nol",
       "Nama token",
       "Alamat implementation"
     ],
     "answer": 1,
-    "explain": "Ownable(address initialOwner) mewajibkan alamat awal. Ini berbeda dari v4 dan sering membuat kode lama gagal compile."
+    "explain": "Ownable(initialOwner) menetapkan pemilik awal. Ownable(msg.sender) memilih pembuat kontrak. Periksa siapa pembuatnya jika deploy dilakukan melalui kontrak lain."
   },
   {
-    "q": "Keuntungan custom error dibanding string revert adalah?",
+    "q": "Saldo pengguna 100. Apa yang bisa dibaca aplikasi dari revert SaldoKurang(120, 100) dengan ABI yang sesuai?",
     "options": [
-      "Bisa dibaca manusia tanpa decoder",
-      "Lebih murah dan bisa membawa data terstruktur",
-      "Otomatis tersimpan di storage",
-      "Tidak membatalkan state"
+      "Permintaan 120 dan saldo tersedia 100",
+      "Saldo baru 20",
+      "Event penarikan sebesar 120",
+      "Biaya gas tepat 100 wei"
     ],
-    "answer": 1,
-    "explain": "Custom error menghemat data dan gas serta bisa membawa argumen. Ia tetap membatalkan state seperti revert lainnya."
+    "answer": 0,
+    "explain": "Custom error membawa selector dan argumen bertipe. Panggilan batal sehingga saldo tetap 100. Aplikasi bisa menampilkan kedua angka tanpa mengandalkan teks pesan."
   },
   {
-    "q": "Urutan yang benar untuk mencegah reentrancy adalah?",
+    "q": "Urutan mana yang mengikuti pola CEI saat menarik ETH?",
     "options": [
       "Interaction, checks, effects",
       "Effects, checks, interaction",
@@ -121,7 +121,7 @@
     "explain": "Validasi dulu, perbarui state, baru panggil eksternal atau kirim ETH. Ini pola checks-effects-interactions."
   },
   {
-    "q": "uint8(300) menghasilkan?",
+    "q": "Setelah uint256 besar = 300; berapa nilai uint8(besar)?",
     "options": [
       "300",
       "44",
@@ -129,12 +129,12 @@
       "Revert"
     ],
     "answer": 1,
-    "explain": "Konversi ke uint8 memotong bit atas: 300 modulo 256 = 44. Ini tidak otomatis revert, karena itu berbahaya."
+    "explain": "Konversi variabel menyisakan delapan bit terbawah. Hasilnya 300 modulo 256, yaitu 44. Compiler menolak penulisan literal uint8(300). Periksa batas sebelum mengubah tipe."
   },
   {
-    "q": "Kenapa calldata lebih murah daripada memory untuk parameter external?",
+    "q": "Mengapa parameter array calldata bisa menghemat gas saat fungsi hanya membaca masukan?",
     "options": [
-      "Karena calldata tidak disalin ke memory",
+      "Karena fungsi bisa membaca langsung tanpa salinan awal ke memory",
       "Karena calldata tidak bisa dibaca",
       "Karena calldata disimpan permanen",
       "Karena calldata memakai storage"
@@ -154,15 +154,15 @@
     "explain": "Maksimal tiga parameter indexed pada event biasa. Parameter indexed membantu filter, tetapi nilai string atau array disimpan sebagai hash."
   },
   {
-    "q": "Interface Solidity memiliki ciri?",
+    "q": "Pada vault ERC-4626, kamu tahu jumlah aset yang akan disetor. Fungsi mana yang memperkirakan share yang kamu terima setelah biaya setoran?",
     "options": [
-      "Boleh punya state variable",
-      "Semua fungsi external dan tanpa implementasi",
-      "Harus punya constructor",
-      "Tidak bisa diwarisi"
+      "previewRedeem",
+      "maxDeposit",
+      "previewMint",
+      "previewDeposit"
     ],
-    "answer": 1,
-    "explain": "Interface tidak punya state, constructor, atau implementasi. Fungsinya dideklarasikan external dan dipakai untuk berkomunikasi dengan kontrak lain."
+    "answer": 3,
+    "explain": "previewDeposit menerima jumlah aset dan memperkirakan share. Periksa juga maxDeposit untuk batas penerima. Hasil dapat berubah sebelum transaksi diproses."
   },
   {
     "q": "Untuk mengirim ETH dari kontrak, mengapa call lebih disarankan daripada transfer?",
@@ -173,29 +173,29 @@
       "Karena call otomatis menghitung gas"
     ],
     "answer": 0,
-    "explain": "call meneruskan sisa gas sehingga penerima kontrak yang butuh lebih dari 2300 gas tetap bisa menerima. call mengembalikan status keberhasilan yang harus kamu periksa. transfer membatasi gas dan bisa membuat dana tidak bisa ditarik oleh kontrak penerima."
+    "explain": "call dapat meneruskan lebih dari 2.300 gas sesuai batas EVM. Perbarui saldo lebih dulu, periksa status dan batalkan penarikan jika penerima menolak ETH."
   },
   {
     "q": "Mengapa tx.origin tidak aman untuk otorisasi?",
     "options": [
       "Karena nilainya selalu nol",
-      "Karena bisa dieksploitasi lewat kontrak perantara",
+      "Karena asal transaksi bisa berbeda dari pemanggil langsung",
       "Karena hanya berlaku di testnet",
       "Karena tidak bisa dibaca"
     ],
     "answer": 1,
-    "explain": "tx.origin adalah EOA pemula transaksi. Kontrak penyerang yang dipanggil pengguna bisa meneruskan panggilan dan tetap lolos pengecekan. Gunakan msg.sender."
+    "explain": "tx.origin menunjukkan asal transaksi. Gunakan msg.sender untuk memeriksa izin pemanggil langsung dalam kontrak latihan."
   },
   {
-    "q": "delegatecall menjalankan kode kontrak lain dengan?",
+    "q": "Mengapa memilih solc 0.9.0 saja tidak cukup untuk memigrasikan proyek latihan?",
     "options": [
-      "Storage kontrak lain",
-      "Storage kontrak pemanggil",
-      "Memory baru tanpa storage",
-      "Salinan kode di memory"
+      "Prague otomatis mengubah semua pragma",
+      "Foundry mengabaikan semua import",
+      "Rentang ^0.8.39 dan pragma pustaka yang dipakai mengecualikan 0.9.0",
+      "Semua kontrak 0.9.0 harus memakai ABI coder v1"
     ],
-    "answer": 1,
-    "explain": "Delegatecall menjalankan kode target di konteks pemanggil: msg.sender dan storage tetap milik pemanggil. Ini dasar proxy, tetapi berisiko jika layout storage tidak cocok."
+    "answer": 2,
+    "explain": "Proyek mengunci solc 0.8.39 dan menargetkan EVM Prague. Untuk migrasi, periksa semua impor, perubahan bahasa seperti penghapusan modifier virtual, lalu kompilasi dan uji ulang di cabang terpisah."
   },
   {
     "q": "uint128 a dan uint128 b dideklarasikan berurutan. Berapa slot storage minimum?",
@@ -209,14 +209,14 @@
     "explain": "Dua uint128 masing-masing 16 byte, total 32 byte, sehingga muat dalam satu slot. Packing hanya berlaku jika ukurannya cukup."
   },
   {
-    "q": "Function selector adalah?",
+    "q": "Bagaimana ABI menentukan selector sebuah fungsi?",
     "options": [
-      "Nama fungsi lengkap",
-      "Empat byte pertama hash signature fungsi",
-      "Alamat kontrak",
-      "Gas limit fungsi"
+      "Mengambil empat byte pertama alamat kontrak",
+      "Menghitung gas fungsi",
+      "Menggabungkan nama parameter dan tipe hasil",
+      "Mengambil empat byte pertama hash Keccak-256 dari signature baku"
     ],
-    "answer": 1,
+    "answer": 3,
     "explain": "Selector adalah empat byte pertama keccak256 dari signature seperti transfer(address,uint256). Ia dikirim di awal calldata."
   }
 ]

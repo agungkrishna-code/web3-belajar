@@ -9,8 +9,8 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 07<span class="chapter-type">ASYNC</span></p>
-  <h2>`await` membuat kode async terbaca seperti kode biasa. Itu kekuatan dan jebaknya.</h2>
-  <p class="chapter-lead">Fungsi `async` selalu mengembalikan promise. `await` menunggu promise selesai, tetapi tidak memblokir seluruh browser. Kalau kamu menaruh `await` berurutan, kamu juga membuat request berurutan. Bedakan keduanya sebelum menyalahkan API yang lambat.</p>
+  <h2>Menangani hasil, kegagalan, dan pembatalan dengan `await`</h2>
+  <p class="chapter-lead">Fungsi `async` mengembalikan promise. `await` menunda kelanjutan fungsi sampai ada hasil atau kegagalan. Browser tetap bisa menanggapi klik. Urutan pemanggilan fungsi menentukan kapan tiap pekerjaan dimulai.</p>
   <ul class="goals">
     <li>Menulis fungsi async dan menangani error dengan try/catch/finally.</li>
     <li>Membedakan eksekusi berurutan dan paralel.</li>
@@ -23,59 +23,60 @@ import Snippet from "../../components/Snippet.astro"
 
 <div class="code-block">
   <div class="code-head"><span>async.js</span><button class="copy-btn" type="button" data-copy-target="code-07-basic">Salin</button></div>
-  <Snippet id="code-07-basic" lang="js" code={`async function loadToken(symbol) {
+  <Snippet id="code-07-basic" lang="js" code={`async function loadCount(response) {
     try {
-      const response = await fetch(\`/api/tokens/\${symbol}\`);
-      if (!response.ok) {
-        throw new Error(\`HTTP \${response.status}\`);
-      }
-      const data = await response.json();
-      return data;
+      if (!response.ok) throw new Error(\`HTTP \${response.status}\`);
+      if (response.status === 204) return 0;
+      const body = await response.json();
+      if (!Array.isArray(body?.data)) throw new Error("Daftar tidak valid");
+      return body.data.length;
     } catch (error) {
-      console.error("gagal memuat token", error);
-      throw error; // biarkan pemanggil memutuskan UI-nya
+      console.error("Gagal membaca daftar:", error);
+      throw error;
     } finally {
-      console.log("selesai, sukses atau gagal");
+      console.log("Pemeriksaan selesai");
     }
   }
 
-  // Pemanggil juga perlu menangani rejection
-  const token = await loadToken("ETH");`} />
+  const sample = Response.json({ data: [{ symbol: "ETH" }] });
+  loadCount(sample)
+    .then(count => console.log("Jumlah baris:", count))
+    .catch(() => console.log("Jumlah belum tersedia"));`} />
 </div>
 
-Di dalam `try`, error dari `fetch`, status HTTP yang kamu lempar manual, dan `response.json()` semuanya tertangkap oleh `catch`. Di `catch`, kamu bisa memutuskan apakah error layak diteruskan. Jangan menelan error kecuali kamu benar-benar punya fallback.
+`Response.json(...)` membuat respons contoh di memori. Coba ganti `sample` dengan `new Response(null, { status: 503 })`, lalu `new Response("{")`. Yang pertama gagal saat memeriksa HTTP, yang kedua saat membaca JSON. `throw error` meneruskan kegagalan ke pemanggil. Kalau `catch` hanya mencetak pesan lalu selesai, pemanggil justru menerima hasil `undefined`.
 
 ### Berurutan atau paralel
 
 <div class="code-block">
   <div class="code-head"><span>serial-vs-parallel.js</span><button class="copy-btn" type="button" data-copy-target="code-07-parallel">Salin</button></div>
-  <Snippet id="code-07-parallel" lang="js" code={`// Berurutan: total waktu = jumlah latency
-  const token = await fetchToken();
-  const price = await fetchPrice();
-  const gas = await fetchGas();
-
-  // Paralel: total waktu mendekati latency paling lambat
-  const [token2, price2, gas2] = await Promise.all([
-    fetchToken(),
-    fetchPrice(),
-    fetchGas()
-  ]);
-
-  // Jangan menulis await di dalam loop kalau tidak perlu
-  for (const id of ids) {
-    await fetchToken(id); // satu per satu
+  <Snippet id="code-07-parallel" lang="js" code={`function simulate(name, ms) {
+    return new Promise(resolve => setTimeout(() => {
+      console.log("Selesai:", name);
+      resolve(name);
+    }, ms));
   }
 
-  // Lebih baik
-  const results = await Promise.all(ids.map((id) => fetchToken(id)));`} />
+  async function compare() {
+    await simulate("token", 300);
+    await simulate("harga", 100);
+
+    const results = await Promise.all([
+      simulate("token", 300),
+      simulate("harga", 100)
+    ]);
+    console.log(results); // ["token", "harga"]
+  }
+
+  compare().catch(console.error);`} />
 </div>
 
-Paralel bukan selalu lebih baik. Kalau request kedua membutuhkan hasil pertama, kamu memang harus berurutan. Kalau API punya batas laju, menembakkan lima puluh request sekaligus bisa membuat semuanya gagal. Gunakan batch atau batas konkurensi.
+Pada pasangan kedua, harga selesai lebih dahulu. Hasil `Promise.all` tetap mengikuti urutan masukan. Jika permintaan harga membutuhkan ID dari permintaan token, tunggu ID itu dulu. Untuk daftar panjang, bagi pekerjaan menjadi kelompok kecil sesuai batas layanan.
 
 <div class="lab" id="lab-async">
   <div class="lab-head">
     <p class="lab-kicker">Lab 05</p>
-    <h3>Lihat state, latency, dan pembatalan secara nyata.</h3>
+    <h3>Bandingkan waktu tunggu dan coba batalkan permintaan</h3>
     <p>Jalankan request simulasi. Bandingkan mode satu request, tiga request paralel, dan tiga request berurutan. Setelah berjalan, coba batalkan dan perhatikan bahwa `finally` tetap dieksekusi.</p>
   </div>
   <div class="lab-body">
@@ -95,60 +96,79 @@ Paralel bukan selalu lebih baik. Kalau request kedua membutuhkan hasil pertama, 
     <p class="status" id="async-status" role="status" aria-live="polite">Belum ada request dijalankan.</p>
     <aside class="note">
       <span class="note-label">Yang diamati</span>
-      <p>Mode paralel memakai `Promise.all`, jadi total waktu mendekati request paling lambat. Mode berurutan menjumlahkan tiga latency. Tombol batalkan memanggil `AbortController.abort()`, dan blok `finally` tetap membersihkan state.</p>
+      <p>Saat semua berhasil, waktu paralel mendekati waktu permintaan paling lambat. Centang simulasi 503. `Promise.all` berhenti menunggu saat satu gagal. Lab memanggil `abort()` sendiri untuk menghentikan permintaan lain. `finally` mengaktifkan tombol Jalankan kembali.</p>
     </aside>
   </div>
 </div>
 
 ### Timeout dan pembatalan
 
-`fetch` tidak punya opsi timeout di semua runtime. Pola yang bisa dipakai: buat `AbortController`, jadwalkan `abort()`, lalu bersihkan timer setelah request selesai. Ini juga mencegah request lama menimpa state baru saat pengguna berpindah halaman.
+Jalankan dua contoh berikut bersama di konsol halaman Denominasi (Bab 17). `AbortSignal.any` menggabungkan sinyal pengguna dan batas waktu. Sinyal pertama yang aktif menentukan alasan pembatalan. `fetch` bisa gagal sebelum menerima respons, sedangkan pembacaan JSON bisa gagal sesudahnya.
 
 <div class="code-block">
   <div class="code-head"><span>timeout.js</span><button class="copy-btn" type="button" data-copy-target="code-07-timeout">Salin</button></div>
-  <Snippet id="code-07-timeout" lang="js" code={`async function fetchWithTimeout(url, ms = 5000) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), ms);
-
-    try {
-      const response = await fetch(url, { signal: controller.signal });
-      if (!response.ok) throw new Error(\`HTTP \${response.status}\`);
-      return await response.json();
-    } catch (error) {
-      if (error.name === "AbortError") {
-        throw new Error(\`Request melewati batas \${ms} ms\`);
-      }
-      throw error;
-    } finally {
-      clearTimeout(timer);
+  <Snippet id="code-07-timeout" lang="js" code={`class HttpError extends Error {
+    constructor(response) {
+      super(\`HTTP \${response.status}\`);
+      this.status = response.status;
+      this.retryAfter = response.headers.get("Retry-After");
     }
+  }
+
+  async function fetchWithTimeout(url, userSignal, ms = 5000) {
+    const signal = AbortSignal.any([userSignal, AbortSignal.timeout(ms)]);
+    const response = await fetch(url, { signal });
+    if (!response.ok) throw new HttpError(response);
+    if (response.status === 204) return [];
+    const body = await response.json();
+    if (!Array.isArray(body?.data)) throw new Error("Daftar tidak valid");
+    return body.data;
   }`} />
 </div>
 
 ### Retry dengan backoff
 
-Retry hanya masuk akal untuk kegagalan sementara: jaringan putus, 429, 500, 502, 503. Jangan retry 400, 401, atau 404 tanpa mengubah input. Beri batas percobaan, jeda yang bertambah, dan hentikan kalau request dibatalkan.
+Contoh ini hanya mengulang GET untuk 502, 503, atau 504 tanpa `Retry-After`. Jika ada header itu, serahkan ke pemanggil untuk menjadwalkan ulang sesuai arahan server. Untuk 400, perbaiki masukan dulu. Mengulang POST dapat menggandakan pesanan jika server sudah memproses permintaan awal.
 
 <div class="code-block">
   <div class="code-head"><span>retry.js</span><button class="copy-btn" type="button" data-copy-target="code-07-retry">Salin</button></div>
-  <Snippet id="code-07-retry" lang="js" code={`const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  <Snippet id="code-07-retry" lang="js" code={`function wait(ms, signal) {
+    return new Promise((resolve, reject) => {
+      signal.throwIfAborted();
+      const timer = setTimeout(() => {
+        signal.removeEventListener("abort", cancel);
+        resolve();
+      }, ms);
+      function cancel() {
+        clearTimeout(timer);
+        reject(signal.reason);
+      }
+      signal.addEventListener("abort", cancel, { once: true });
+    });
+  }
 
-  async function fetchWithRetry(url, attempts = 3) {
-    let lastError;
-
-    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+  async function fetchWithRetry(url, signal) {
+    for (let attempt = 1; ; attempt++) {
       try {
-        return await fetchWithTimeout(url);
+        return await fetchWithTimeout(url, signal);
       } catch (error) {
-        lastError = error;
-        if (attempt === attempts) break;
-        await sleep(300 * 2 ** (attempt - 1)); // 300, 600, 1200 ms
+        signal.throwIfAborted();
+        if (attempt >= 3 || !(error instanceof HttpError)
+            || error.retryAfter !== null || ![502, 503, 504].includes(error.status)) {
+          throw error;
+        }
+        await wait(300 * 2 ** (attempt - 1), signal);
       }
     }
+  }
 
-    throw lastError;
-  }`} />
+  const controller = new AbortController();
+  fetchWithRetry("/api/tokens", controller.signal)
+    .then(rows => console.log(rows.length))
+    .catch(error => console.log(error.name, error.message, error.retryAfter));`} />
 </div>
+
+Tiga percobaan berarti paling banyak dua jeda, 300 ms dan 600 ms. `return await` di dalam `try` membuat penolakan promise masuk ke `catch` di fungsi ini. Coba `controller.abort()` selama menunggu. Pembatalan biasa menghasilkan `AbortError`, sedangkan batas waktu menghasilkan `TimeoutError`.
 
 <aside class="warn">
   <span class="note-label">Abort bukan error biasa</span>

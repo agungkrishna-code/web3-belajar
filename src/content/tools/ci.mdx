@@ -8,7 +8,7 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 13<span class="chapter-type">TIM</span></p>
-  <h2>CI adalah tempat kebiasaan diuji ulang oleh mesin.</h2>
+  <h2>Jalankan test otomatis di GitHub Actions</h2>
   <p class="chapter-lead">Di laptop, kamu bisa melewatkan test karena buru-buru. Di CI, aturan yang sama berlaku untuk semua orang. Pipeline yang baik cepat memberi umpan balik dan tidak menyimpan rahasia di tempat yang salah.</p>
   <ul class="goals">
     <li>Menjalankan build, test, dan fmt di GitHub Actions.</li>
@@ -20,54 +20,48 @@ import Snippet from "../../components/Snippet.astro"
 
 ### Workflow minimum
 
-Workflow berikut memakai action resmi Foundry. Checkout harus mengambil submodule, karena dependency seperti forge-std dan OpenZeppelin biasanya berada di `lib/` sebagai submodule.
+Di proyek latihan, jalankan `forge fmt` lalu `FOUNDRY_PROFILE=ci forge test -vvv`. Simpan perubahan format, `.gitmodules`, `foundry.lock` jika tersedia, dan referensi commit submodule di Git. Jika `forge init` sudah membuat workflow test, ganti workflow itu agar dua versi Forge tidak berjalan bersamaan.
 
 <div class="code-block">
-  <div class="code-head"><span>.github/workflows/contracts.yml</span><button class="copy-btn" type="button" data-copy-target="code-13-ci">Salin</button></div>
+  <div class="code-head"><span>.github/workflows/test.yml</span><button class="copy-btn" type="button" data-copy-target="code-13-ci">Salin</button></div>
   <Snippet id="code-13-ci" lang="yaml" code={`name: contracts
 
-  on:
-    push:
-      branches: [main]
-    pull_request:
+on:
+  push:
+    branches: [main]
+  pull_request:
 
-  permissions:
-    contents: read
+permissions:
+  contents: read
 
-  concurrency:
-    group: contracts-\${{ github.ref }}
-    cancel-in-progress: true
+concurrency:
+  group: contracts-\${{ github.ref }}
+  cancel-in-progress: true
 
-  jobs:
-    test:
-      runs-on: ubuntu-latest
-      steps:
-        - name: Checkout
-          uses: actions/checkout@v4
-          with:
-            submodules: recursive
-
-        - name: Foundry
-          uses: foundry-rs/foundry-toolchain@v1
-          with:
-            version: stable
-
-        - name: Format
-          run: forge fmt --check
-
-        - name: Build
-          run: forge build --sizes
-
-        - name: Test
-          run: forge test -vvv
-          env:
-            FOUNDRY_PROFILE: ci
-
-        - name: Coverage
-          run: forge coverage --report summary`} />
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      FOUNDRY_PROFILE: ci
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.7.1
+      - run: forge --version
+      - run: forge fmt --check
+      - run: forge build --sizes
+      - run: forge lint
+      - run: forge test -vvv
+      - run: forge coverage --report summary
+        env:
+          FOUNDRY_PROFILE: default`} />
 </div>
 
-Mulai dari workflow sesederhana ini. Jangan menambahkan cache, matrix, atau deploy sebelum build dan test stabil. Jika CI lambat, ukur dulu langkah mana yang mahal. Fuzz run yang tinggi dan fork test biasanya lebih mahal daripada compile.
+Workflow ini mengambil dependensi lewat `submodules: recursive` dan menjalankan test lokal tanpa akun deploy atau RPC eksternal. Coverage memakai profil default agar tidak mengulang seluruh kampanye CI. Untuk memblokir penggabungan saat test gagal, jadikan pemeriksaan ini wajib di aturan branch.
 
 ### Profil CI
 
@@ -75,27 +69,26 @@ Profil CI memungkinkan test lokal tetap cepat sementara CI menjalankan kampanye 
 
 <div class="code-block">
   <div class="code-head"><span>foundry.toml</span><button class="copy-btn" type="button" data-copy-target="code-13-profile">Salin</button></div>
-  <Snippet id="code-13-profile" lang="toml" code={`[profile.ci]
-  fuzz.runs = 10000
-  invariant.runs = 1000
-  invariant.depth = 100`} />
+  <Snippet id="code-13-profile" lang="toml" code={`[profile.ci.fuzz]
+  runs = 10000
+
+  [profile.ci.invariant]
+  runs = 1000
+  depth = 100
+  fail_on_revert = true`} />
 </div>
 
-Sebutkan versi Foundry di README atau pin di action. Perbedaan versi bisa mengubah default fuzz, perilaku cheatcode, dan format output. Kalau CI memakai `stable`, build bisa berubah tanpa perubahan kode. Untuk proyek produksi, pertimbangkan pin versi dan perbarui secara terjadwal.
+Perbarui bagian yang sudah ada di Bab 03. `@v1` menunjuk versi action pemasang. `version: v1.7.1` memilih Foundry. Untuk meninjau pembaruan action sebelum dipakai, tim bisa mengunci masing-masing action ke SHA commit lengkap dari repositori resminya.
 
 ### Secret dan deploy
 
 Secret CI tidak boleh muncul di log. Jangan menulis private key di YAML, echo environment, atau artifact. Untuk testnet, gunakan akun khusus yang hanya berisi ETH uji. Untuk mainnet, gunakan multisig atau hardware wallet, dan jangan memberi pipeline akses tanpa persetujuan manusia.
 
 <div class="code-block">
-  <div class="code-head"><span>Deploy manual yang dijaga</span><button class="copy-btn" type="button" data-copy-target="code-13-deploy">Salin</button></div>
-  <Snippet id="code-13-deploy" lang="bash" code={`# jalankan lokal dengan keystore, bukan key di shell history
-  forge script script/Deploy.s.sol:Deploy \\
-    --rpc-url sepolia \\
-    --account deployer \\
-    --broadcast \\
-    --verify \\
-    --etherscan-api-key "$ETHERSCAN_API_KEY"`} />
+  <div class="code-head"><span>Simulasi lokal setelah Bab 15</span><button class="copy-btn" type="button" data-copy-target="code-13-deploy">Salin</button></div>
+  <Snippet id="code-13-deploy" lang="bash" code={`forge script script/DeployMiniVault.s.sol:DeployMiniVault \\
+    --rpc-url http://127.0.0.1:8545 \\
+    --sender 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266`} />
 </div>
 
 Di GitHub Actions, gunakan `environment` dengan required reviewers untuk job deploy. Simpan secret di environment tersebut, bukan di repository-wide secret. Untuk pull request dari fork, secret tidak tersedia; jangan merancang pipeline yang membutuhkannya untuk test dasar.
@@ -103,9 +96,9 @@ Di GitHub Actions, gunakan `environment` dengan required reviewers untuk job dep
 ### Apa yang di-commit?
 
 <ul>
-  <li><strong>Ya:</strong> source, test, script, foundry.toml, remappings, lockfile atau submodule commit, `.gas-snapshot` bila dipakai, dan catatan broadcast deploy.</li>
+  <li><strong>Ya:</strong> source, test, script, foundry.toml, remappings, lockfile, referensi submodule, `.gas-snapshot` bila dipakai, dan ringkasan deploy yang sudah diperiksa.</li>
   <li><strong>Tidak:</strong> `.env`, private key, keystore berisi dana nyata, `out/`, `cache/`, dan file yang bisa dibuat ulang.</li>
-  <li><strong>Hati-hati:</strong> artifact ABI untuk frontend, file state Anvil, dan log RPC. Pastikan tidak mengandung data sensitif.</li>
+  <li><strong>Periksa dahulu:</strong> file broadcast, artifact ABI untuk frontend, file state Anvil, dan log RPC. Jangan bagikan URL berisi token atau data yang belum boleh dipublikasikan.</li>
 </ul>
 
 <aside class="warn">

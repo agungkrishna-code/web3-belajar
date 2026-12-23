@@ -1,6 +1,6 @@
 ---
 order: 20
-title: "Account abstraction"
+title: "Smart account"
 group: "Eksplorasi"
 ---
 
@@ -8,63 +8,42 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 18<span class="chapter-type">EKSPLORASI</span></p>
-  <h2>Akun bisa punya aturan sendiri. Itu kekuatan sekaligus permukaan baru.</h2>
-  <p class="chapter-lead">ERC-4337 memisahkan akun dari pemegang private key. Pengguna memakai smart account yang bisa memiliki beberapa penandatangan, batas pengeluaran, pemulihan sosial, dan pembayaran gas oleh pihak lain. Setiap fitur baru itu menambah logika yang harus divalidasi sebelum eksekusi.</p>
+  <h2>Siapa menyetujui operasi dan siapa membayar gas?</h2>
+  <p class="chapter-lead">Smart account adalah akun dengan aturan yang dijalankan oleh kode. Akun dapat mensyaratkan beberapa persetujuan, membatasi pengeluaran, atau mendukung pemulihan. Fitur yang tersedia bergantung pada implementasi akun.</p>
   <ul class="goals">
-    <li>Menjelaskan alur UserOperation dari wallet ke EntryPoint.</li>
-    <li>Membedakan fase validasi dan eksekusi.</li>
-    <li>Mengenali risiko paymaster, replay, dan upgrade akun.</li>
-    <li>Menempatkan EIP-7702 dalam peta akun.</li>
+    <li>Ikuti permintaan ERC-4337 sampai hasil operasi.</li>
+    <li>Bedakan sponsor gas, izin sesi, dan delegasi kode.</li>
   </ul>
 </header>
 
-### Komponen ERC-4337
+### Alur ERC-4337
 
-<div class="table-wrap">
-  <table>
-    <caption>Siapa melakukan apa.</caption>
-    <thead>
-      <tr><th scope="col">Komponen</th><th scope="col">Peran</th><th scope="col">Risiko</th></tr>
-    </thead>
-    <tbody>
-      <tr><td>Smart account</td><td>Menyimpan aset dan memvalidasi UserOperation.</td><td>Bug validasi atau upgrade key.</td></tr>
-      <tr><td>EntryPoint</td><td>Kontrak tunggal yang mengeksekusi operasi dan mengelola deposit.</td><td>Asumsi tentang perilaku account dan paymaster.</td></tr>
-      <tr><td>Bundler</td><td>Mengumpulkan UserOperation dan mengirim transaksi.</td><td>Sensor, urutan, dan kebocoran data.</td></tr>
-      <tr><td>Paymaster</td><td>Membayar gas untuk pengguna.</td><td>Penyalahgunaan sponsor dan pengurasan deposit.</td></tr>
-      <tr><td>Factory</td><td>Membuat account baru.</td><td>Alamat deterministik dan inisialisasi ganda.</td></tr>
-    </tbody>
-  </table>
-</div>
+Dompet menyusun `UserOperation`, yaitu permintaan tindakan untuk akun. *Bundler* mengumpulkan operasi dan mengirim transaksi ke kontrak `EntryPoint`. EntryPoint mengoordinasikan validasi oleh akun, pembayaran gas, dan eksekusi. Jika ada *paymaster*, kontrak sponsor ini dapat menanggung gas sesuai kebijakannya.
+
+Satu transaksi bundler dapat memuat beberapa operasi. Periksa status operasi pengguna yang bersangkutan dan perubahan saldo sebelum menyatakan berhasil. Periksa juga apakah sponsor meminta pembayaran token, membatasi jaringan, atau menetapkan kuota. Jika sponsor menolak, minta persetujuan baru sebelum membebankan biaya pada pengguna.
+
+ERC-1271 memberi kontrak cara menyatakan apakah suatu tanda tangan sah menurut kebijakan akun. Kebijakan dapat berubah saat pemilik atau ambang persetujuan berubah. Aplikasi perlu memeriksa keabsahan pada saat dibutuhkan.
+
+### Izin sesi dan pemulihan
+
+Jika dompet mendukung izin sesi, batasi jaringan, kontrak tujuan, fungsi, nilai total, dan waktu berlakunya. Sediakan cara melihat dan mengakhiri sesi. Ketika operasi dikelompokkan, tampilkan setiap tindakan secara terpisah.
 
 <div class="code-block">
-  <div class="code-head"><span>Validasi UserOperation</span><button class="copy-btn" type="button" data-copy-target="code-18-aa">Salin</button></div>
-  <Snippet id="code-18-aa" lang="solidity" code={`function validateUserOp(
-      PackedUserOperation calldata userOp,
-      bytes32 userOpHash,
-      uint256 missingAccountFunds
-  ) external returns (uint256 validationData) {
-      require(msg.sender == address(entryPoint), "bukan EntryPoint");
-
-      // Hash harus mengikat chain dan EntryPoint.
-      require(userOpHash == _hash(userOp), "hash salah");
-      require(!_usedNonces[userOp.nonce], "nonce dipakai");
-
-      address signer = ECDSA.recover(userOpHash, userOp.signature);
-      if (signer != owner) return SIG_VALIDATION_FAILED;
-
-      _usedNonces[userOp.nonce] = true;
-      _payPrefund(missingAccountFunds);
-      return 0;
-  }`} />
+  <div class="code-head"><span>Contoh kebijakan sesi simulasi</span><button class="copy-btn" type="button" data-copy-target="code-18-aa">Salin</button></div>
+  <Snippet id="code-18-aa" lang="text" code={`Jaringan lokal, MiniVault latihan A
+Tindakan: deposit() saja
+Batas gabungan: 10 wei selama 15 menit
+Hak admin dan pengalihan pemilik: tidak diizinkan
+Pemilik akun dapat mencabut sesi sebelum tenggat`} />
 </div>
 
-Fase validasi dibatasi: tidak boleh membaca storage yang bisa berubah selama eksekusi, dan tidak boleh memanggil kontrak sembarangan. Pelanggaran aturan ini bisa membuat bundler menolak operasi atau membuka jalur griefing.
+Rancangan ini memerlukan dukungan dompet. MiniVault sendiri tidak menyimpan izin sesi. Untuk pemulihan, dokumentasikan siapa yang dapat memulihkan akun, berapa persetujuan yang dibutuhkan, dan bagaimana pemilik mendapat pemberitahuan.
 
-### EIP-7702
+### Delegasi EIP-7702
 
-EIP-7702 memungkinkan akun EOA memasang kode delegasi ke kontrak. Ini memberi fitur seperti batching dan sponsorship tanpa memindahkan aset ke akun baru. Risikonya mirip dengan proxy: kode yang dipasang bisa berubah, dan tanda tangan delegasi harus terikat chain serta nonce. Wallet perlu menampilkan dengan jelas kode apa yang sedang dipasang.
+Pada jaringan yang mendukungnya, EIP-7702 memungkinkan akun yang dikendalikan kunci (*EOA*) mendelegasikan pelaksanaan kode ke alamat lain. Delegasi dapat tetap aktif setelah transaksi selesai. Periksa jaringan, alamat implementasi, hak yang diberikan, dan cara mengganti atau mencabut delegasi. Memutus koneksi situs tidak menghapus delegasi di jaringan.
 
-<div class="note">
-  <span class="note-label">Pertanyaan keamanan untuk paymaster</span>
-  <p>Siapa yang membayar gas? Apa batas per pengguna dan per hari? Bagaimana paymaster menolak operasi yang tidak sah? Apakah ada cara bagi penyerang untuk membuat validasi mahal? Paymaster yang tidak dibatasi adalah saldo yang bisa dikuras perlahan.</p>
+<div class="warn">
+  <span class="note-label">Saat diminta masuk ke situs</span>
+  <p>Jika tujuanmu hanya masuk ke situs dan dompet justru meminta delegasi kode atau izin belanja, batalkan permintaan. Baca penjelasan resmi dompet sebelum melanjutkan.</p>
 </div>

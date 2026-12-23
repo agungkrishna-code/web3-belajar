@@ -6,72 +6,39 @@ group: "Model ancaman"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 02<span class="chapter-type">MODEL ANCAMAN</span></p>
-  <h2>Sebelum menulis mitigasi, tulis dulu siapa yang rugi.</h2>
-  <p class="chapter-lead">Sebagian besar diskusi keamanan berhenti di "pakai ReentrancyGuard". Model ancaman memaksa kamu menjawab pertanyaan yang lebih awal: apa yang dilindungi, dari siapa, dengan kemampuan apa, lewat jalur mana, dan seberapa besar kerugian yang bisa diterima. Tanpa jawaban itu, mitigasi hanya daftar kebiasaan.</p>
+  <h2>Siapa yang bertanggung jawab saat penarikan tertunda?</h2>
+  <p class="chapter-lead">Saat pemilik menjeda MiniVault, pengguna masih bisa membaca saldo. Mereka harus menunggu pemilik membuka kembali akses sebelum bisa menarik ETH. Catat ketergantungan ini di model ancaman.</p>
   <ul class="goals">
-    <li>Menyusun model ancaman satu halaman untuk satu kontrak.</li>
-    <li>Memisahkan aset, aktor, batas kepercayaan, dan kemampuan penyerang.</li>
-    <li>Menulis asumsi yang bisa dibuktikan salah.</li>
-    <li>Menentukan prioritas berdasarkan dampak dan kemungkinan.</li>
+    <li>Petakan aset, pemegang hak, dan layanan yang dipercaya pengguna.</li>
+    <li>Ubah setiap asumsi menjadi aturan yang bisa diperiksa atau keputusan yang masih terbuka.</li>
   </ul>
 </header>
 
-### Enam kolom yang cukup
+### Model satu halaman
+
+Model ancaman menjelaskan apa yang kamu lindungi dan apa dampaknya jika sebuah asumsi tidak terpenuhi. Mulai dari hak pengguna. Untuk MiniVault, saldo harus tercatat dengan benar dan pengguna perlu tahu kapan ia dapat menariknya.
 
 <div class="table-wrap">
   <table>
-    <caption>Kerangka model ancaman yang bisa dipakai ulang.</caption>
-    <thead>
-      <tr><th scope="col">Kolom</th><th scope="col">Isi</th><th scope="col">Contoh MiniVault</th></tr>
-    </thead>
+    <caption>Contoh persyaratan untuk MiniVault</caption>
+    <thead><tr><th scope="col">Hal yang dijaga</th><th scope="col">Aturan</th><th scope="col">Bukti yang diminta</th></tr></thead>
     <tbody>
-      <tr><td>Aset</td><td>Apa yang bisa hilang atau berubah?</td><td>ETH pengguna, share, hak owner, reputasi protokol.</td></tr>
-      <tr><td>Aktor</td><td>Siapa yang punya motif dan kemampuan?</td><td>Pengguna biasa, pemegang share besar, admin, bot MEV, kontrak pinjaman.</td></tr>
-      <tr><td>Batas kepercayaan</td><td>Komponen mana yang dipercaya tetapi tidak dikendalikan?</td><td>Oracle, token, RPC, bridge, frontend, pemegang kunci.</td></tr>
-      <tr><td>Kemampuan</td><td>Apa yang bisa dilakukan penyerang?</td><td>Memanggil fungsi, meminjam flash loan, menaruh transaksi di mempool, mengganti oracle.</td></tr>
-      <tr><td>Jalur</td><td>Rangkaian langkah menuju kerugian.</td><td>Manipulasi harga, pinjam melebihi jaminan, tinggalkan utang.</td></tr>
-      <tr><td>Dampak</td><td>Apa yang terjadi jika jalur berhasil?</td><td>Dana keluar, protokol bangkrut, pengguna tidak bisa menarik.</td></tr>
+      <tr><td>Saldo pribadi</td><td>Penarikan hanya mengurangi hak pemanggil.</td><td>Catatan dua akun sebelum dan sesudah penarikan.</td></tr>
+      <tr><td>Dana bersama</td><td>ETH di vault cukup untuk seluruh kewajiban.</td><td>Perbandingan saldo kontrak dengan `totalDeposits()` setelah tiap operasi.</td></tr>
+      <tr><td>Hak jeda</td><td>Hanya pemilik boleh mengubah status jeda.</td><td>Hasil uji dengan pemilik dan pengguna biasa untuk kedua fungsi.</td></tr>
+      <tr><td>Informasi pengguna</td><td>Aplikasi membedakan status jeda, data lama, dan saldo nol.</td><td>Contoh tampilan untuk tiap keadaan dan waktu pembaruan terakhir.</td></tr>
     </tbody>
   </table>
 </div>
 
-### Contoh model ancaman MiniVault
+### Batas kepercayaan
 
-MiniVault menyimpan ETH, mencetak share, dan memakai oracle untuk menilai kolateral. Model ancamannya bisa ditulis dalam satu halaman:
+Dompet meminta persetujuan pengguna. Layanan RPC menyampaikan data jaringan ke aplikasi. Kontrak sendiri memeriksa hak pemanggil. Jika layanan RPC berhenti merespons, aplikasi perlu menampilkan bahwa saldo belum bisa dibaca. Menampilkan angka nol akan memberi kesan setoran hilang.
 
-<ul>
-  <li><strong>Aset utama:</strong> ETH di vault dan hak menarik. <strong>Aset sekunder:</strong> kewenangan owner untuk mengganti oracle atau menghentikan kontrak.</li>
-  <li><strong>Aktor luar:</strong> siapa pun yang bisa memanggil `deposit`, `withdraw`, dan `borrow`. <strong>Aktor dalam:</strong> owner dan guardian.</li>
-  <li><strong>Batas kepercayaan:</strong> feed harga, token ERC-20, dan asumsi bahwa owner jujur atau setidaknya tidak bisa bertindak instan.</li>
-  <li><strong>Kemampuan penyerang:</strong> modal tanpa batas dalam satu transaksi lewat flash loan, kendali atas urutan transaksi lewat gas, dan kemampuan memilih waktu panggilan.</li>
-  <li><strong>Jalur utama:</strong> geser harga oracle, buka posisi dengan kolateral yang dinilai terlalu tinggi, lalu tinggalkan posisi.</li>
-  <li><strong>Dampak:</strong> vault kehilangan ETH, pemegang share menanggung kerugian, protokol tidak bisa membayar semua penarikan.</li>
-</ul>
+Catat siapa yang memegang hak pemilik, bagaimana tim menghubunginya, dan siapa yang memberi kabar kepada pengguna. MiniVault tidak menetapkan batas durasi jeda. Jika penanggung jawab belum ada, tandai keputusan pemulihan sebagai tertunda.
 
-<div class="note">
-  <span class="note-label">Asumsi harus bisa gagal</span>
-  <p>"Owner jujur" bukan asumsi keamanan, melainkan harapan. Tulis sebagai risiko dengan mitigasi: timelock, multisig, batas parameter, dan event yang dipantau. Asumsi yang tidak bisa diuji bukan bagian dari model ancaman.</p>
+<div class="practice">
+  <span class="note-label">Latihan</span>
+  <p>Tulis syarat untuk tombol setoran saat aplikasi tidak bisa membaca status jeda.</p>
+  <details><summary>Bandingkan dengan contoh</summary><p>Nonaktifkan pengiriman sampai aplikasi bisa memastikan jaringan, alamat kontrak, dan `paused()`. Tampilkan alasan serta pilihan untuk memuat ulang. Kontrak tetap memeriksa status saat transaksi berjalan.</p></details>
 </div>
-
-### Anggaran penyerang
-
-Serangan terjadi ketika biaya lebih kecil daripada hasil. Biaya mencakup modal, bunga flash loan, slippage, gas, risiko tertangkap, dan kemungkinan dana dibekukan. Hasil mencakup dana yang bisa diambil, nilai posisi, atau keuntungan kompetitif. Mitigasi yang baik menaikkan biaya atau menurunkan hasil, bukan hanya menambah pemeriksaan.
-
-<div class="table-wrap">
-  <table>
-    <caption>Cara membaca prioritas tanpa angka palsu.</caption>
-    <thead>
-      <tr><th scope="col">Dampak</th><th scope="col">Kemungkinan</th><th scope="col">Tindakan</th></tr>
-    </thead>
-    <tbody>
-      <tr><td>Dana hilang total</td><td>Bisa dilakukan satu transaksi</td><td>Blocker rilis. Perbaiki sebelum audit, bukan sesudah.</td></tr>
-      <tr><td>Dana hilang sebagian</td><td>Butuh kondisi pasar khusus</td><td>Uji skenario, batasi eksposur, pantau parameter.</td></tr>
-      <tr><td>Protokol macet</td><td>Bisa dipicu siapa saja</td><td>Perbaiki jalur keluar dan tambahkan mode darurat.</td></tr>
-      <tr><td>Kerugian reputasi</td><td>Sulit diukur</td><td>Transparansi, dokumentasi risiko, dan komunikasi insiden.</td></tr>
-    </tbody>
-  </table>
-</div>
-
-### Model ancaman bukan dokumen sekali pakai
-
-Setiap kali kamu menambah oracle, mengubah parameter likuidasi, memasang proxy, atau memberi role baru, model ancaman berubah. Simpan dokumennya di repositori dan perbarui di pull request yang mengubah permukaan serangan. Model ancaman yang tidak pernah diperbarui lebih berbahaya daripada tidak ada, karena memberi rasa aman yang salah.

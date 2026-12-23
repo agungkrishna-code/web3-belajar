@@ -8,10 +8,10 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 14<span class="chapter-type">PRODUKSI</span></p>
-  <h2>Pisahkan yang berubah karena chain dari yang berubah karena desain.</h2>
-  <p class="chapter-lead">Saat fitur bertambah, file besar menjadi tempat semua bug berkumpul. Struktur yang baik membuat alamat, ABI, konfigurasi, hook, dan tampilan punya rumah sendiri. Kamu bisa mengganti chain tanpa menyentuh markup, dan mengganti markup tanpa menyentuh ABI.</p>
+  <h2>Simpan alamat MiniVault per jaringan.</h2>
+  <p class="chapter-lead">Anvil dan Sepolia punya riwayat sendiri. Alamat yang berisi MiniVault di Anvil bisa kosong di Sepolia. Ikat alamat ke jaringan tujuan sejak konfigurasi, lalu periksa jaringan wallet sebelum mengirim.</p>
   <ul class="goals">
-    <li>Menyusun folder yang scalable untuk dApp kecil dan menengah.</li>
+    <li>Menemukan file yang perlu diubah saat pindah jaringan.</li>
     <li>Memisahkan konfigurasi chain, alamat kontrak, dan ABI.</li>
     <li>Membuat hook domain untuk menggabungkan beberapa hook Wagmi.</li>
     <li>Menjaga komponen server tetap bebas dari kode wallet.</li>
@@ -20,31 +20,32 @@ import Snippet from "../../components/Snippet.astro"
 
 ### Struktur yang dipakai proyek akhir
 
-<div class="file-tree">{"jembatan-dapp/\n|-- app/\n|   |-- layout.tsx\n|   |-- providers.tsx\n|   |-- page.tsx\n|   `-- api/\n|       `-- verify/route.ts\n|-- components/\n|   |-- connect-button.tsx\n|   |-- account-card.tsx\n|   |-- balance-card.tsx\n|   |-- vault-panel.tsx\n|   |-- tx-status.tsx\n|   |-- sign-message.tsx\n|   `-- event-feed.tsx\n|-- contracts/\n|   |-- mini-vault.abi.ts\n|   `-- addresses.ts\n|-- lib/\n|   |-- wagmi.ts\n|   |-- public-client.ts\n|   |-- format.ts\n|   `-- errors.ts\n`-- types/\n    `-- vault.ts"}</div>
+<div class="file-tree">{"jembatan-dapp/\n|-- app/\n|   |-- layout.tsx\n|   |-- providers.tsx\n|   |-- page.tsx\n|   `-- api/verify/route.ts\n|-- components/\n|   |-- connect-button.tsx\n|   |-- network-guard.tsx\n|   |-- account-card.tsx\n|   |-- balance-card.tsx\n|   |-- vault-balance.tsx\n|   |-- vault-panel.tsx\n|   |-- deposit-form.tsx\n|   |-- tx-status.tsx\n|   |-- sign-message.tsx\n|   `-- event-feed.tsx\n|-- contracts/\n|   |-- mini-vault.abi.ts\n|   `-- addresses.ts\n|-- hooks/\n|   `-- use-deposit-simulation.ts\n`-- lib/\n    |-- wagmi.ts\n    |-- env.ts\n    `-- errors.ts"}</div>
 
 ### Alamat per chain
 
-Alamat kontrak berbeda di setiap chain. Jangan menyimpan satu alamat global tanpa chain id. Buat peta yang eksplisit dan gagal dengan jelas jika chain tidak didukung.
+Satu build latihan memilih satu jaringan tujuan dari `lib/env.ts` di bawah. Simpan kedua file sebelum menjalankan server. Memindahkan jaringan di wallet tidak boleh mengalihkan tujuan deposit secara diam-diam.
 
 <div class="code-block">
   <div class="code-head"><span>contracts/addresses.ts</span><button class="copy-btn" type="button" data-copy-target="code-14-addresses">Salin</button></div>
-  <Snippet id="code-14-addresses" lang="ts" code={`import { sepolia, anvil } from "wagmi/chains";
+  <Snippet id="code-14-addresses" lang="ts" code={`import { isAddress, zeroAddress } from "viem";
+  import { anvil, sepolia } from "wagmi/chains";
+  import { targetChain } from "@/lib/env";
 
-  export const vaultAddresses = {
-    [sepolia.id]: (process.env.NEXT_PUBLIC_VAULT_ADDRESS ??
-      "0x0000000000000000000000000000000000000000") as \`0x\${string}\`,
-    [anvil.id]: "0x5FbDB2315678afecb367f032d93F642f64180aa3" as \`0x\${string}\`,
-  } as const;
+  const addresses = {
+    [anvil.id]: process.env.NEXT_PUBLIC_ANVIL_VAULT,
+    [sepolia.id]: process.env.NEXT_PUBLIC_SEPOLIA_VAULT,
+  };
 
-  export function getVaultAddress(chainId?: number) {
-    if (!chainId) return undefined;
-    return vaultAddresses[chainId as keyof typeof vaultAddresses];
-  }`} />
+  const raw = addresses[targetChain.id]?.trim();
+  export const vaultAddress = raw && isAddress(raw) && raw !== zeroAddress
+    ? raw
+    : undefined;`} />
 </div>
 
-Nilai default nol alamat berguna untuk mencegah crash saat env belum diisi, tetapi jangan sampai UI mengirim transaksi ke alamat nol tanpa peringatan. Validasi dengan `isAddress` dan tampilkan pesan konfigurasi jika kosong.
+Saat `vaultAddress` belum tersedia, hentikan pembacaan dan pengiriman untuk MiniVault. `isAddress` hanya memeriksa format. Cocokkan alamat dengan hasil deploy dan panggil `owner()` sebelum menyetor. Jangan menebak alamat dari urutan deploy Anvil sebelumnya.
 
-### Hook domain, bukan hook di mana-mana
+### Latihan tambahan: pakai ulang pembacaan saldo
 
 Jika lima komponen memanggil `useReadContract` untuk data yang sama, pindahkan ke satu hook domain. Hook itu boleh memanggil beberapa hook Wagmi dan mengembalikan bentuk yang nyaman untuk UI. Ini mengurangi duplikasi query key dan memusatkan penanganan error.
 
@@ -52,17 +53,18 @@ Jika lima komponen memanggil `useReadContract` untuk data yang sama, pindahkan k
   <div class="code-head"><span>hooks/use-vault.ts</span><button class="copy-btn" type="button" data-copy-target="code-14-hook">Salin</button></div>
   <Snippet id="code-14-hook" lang="ts" code={`"use client";
 
-  import { useAccount, useReadContract } from "wagmi";
+  import { useConnection, useReadContract } from "wagmi";
   import { formatEther } from "viem";
   import { miniVaultAbi } from "@/contracts/mini-vault.abi";
-  import { getVaultAddress } from "@/contracts/addresses";
+  import { vaultAddress as vault } from "@/contracts/addresses";
+  import { targetChain } from "@/lib/env";
 
   export function useVault() {
-    const { address, chainId } = useAccount();
-    const vault = getVaultAddress(chainId);
+    const { address } = useConnection();
 
     const balanceQuery = useReadContract({
       address: vault,
+      chainId: targetChain.id,
       abi: miniVaultAbi,
       functionName: "balanceOf",
       args: address ? [address] : undefined,
@@ -82,7 +84,7 @@ Jika lima komponen memanggil `useReadContract` untuk data yang sama, pindahkan k
   }`} />
 </div>
 
-Perhatikan `getVaultAddress(chainId)`. Jika pengguna berganti chain, hook membaca alamat yang berbeda dan query otomatis berubah. Jangan mengunci alamat di module scope jika aplikasi mendukung lebih dari satu chain.
+Hook opsional ini tetap membaca jaringan tujuan walau pengguna memindahkan wallet. Tampilkan nama jaringan di samping hasilnya. Untuk proyek akhir, komponen Bab 08 sudah melakukan pembacaan ini.
 
 ### Konfigurasi dan validasi environment
 
@@ -90,18 +92,13 @@ Letakkan validasi env di satu file. Jangan menyebar `process.env` ke komponen. U
 
 <div class="code-block">
   <div class="code-head"><span>lib/env.ts</span><button class="copy-btn" type="button" data-copy-target="code-14-env">Salin</button></div>
-  <Snippet id="code-14-env" lang="ts" code={`import { isAddress } from "viem";
+  <Snippet id="code-14-env" lang="ts" code={`import { anvil, sepolia } from "wagmi/chains";
 
-  const rawVault = process.env.NEXT_PUBLIC_VAULT_ADDRESS;
-
-  export const publicEnv = {
-    vaultAddress: rawVault && isAddress(rawVault) ? rawVault : null,
-    chainId: Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 11155111),
-  };
-
-  if (!publicEnv.vaultAddress) {
-    console.warn("NEXT_PUBLIC_VAULT_ADDRESS belum diisi atau tidak valid.");
-  }`} />
+  const id = process.env.NEXT_PUBLIC_CHAIN_ID ?? "31337";
+  if (id !== "31337" && id !== "11155111") {
+    throw new Error("NEXT_PUBLIC_CHAIN_ID harus 31337 atau 11155111.");
+  }
+  export const targetChain = id === "31337" ? anvil : sepolia;`} />
 </div>
 
 <aside class="note">

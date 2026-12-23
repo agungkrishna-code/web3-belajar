@@ -8,15 +8,25 @@ tracked: false
 <header class="chapter-head">
   <p class="chapter-mark">Referensi<span class="chapter-type">RUJUKAN</span></p>
   <h2>Sumber belajar.</h2>
-  <p class="chapter-lead">Dokumentasi resmi lebih cepat berubah daripada docs ini. Kalau ada perbedaan, percayai dokumentasi versi yang kamu pakai.</p>
+  <p class="chapter-lead">Materi, lab dan kuis bisa kamu buka offline setelah diunduh. Tautan eksternal berikut memerlukan internet. Pilih versi dokumentasi yang sesuai dengan proyekmu.</p>
 </header>
 
-### Wajib dibuka
+### Versi yang dipakai dalam latihan
 
 <ul class="sources">
-  <li><a href="https://docs.soliditylang.org/" target="_blank" rel="noopener">Dokumentasi resmi Solidity</a><span>Bahasa, tipe, storage layout, dan catatan rilis per versi.</span></li>
-  <li><a href="https://docs.openzeppelin.com/contracts/5.x/" target="_blank" rel="noopener">OpenZeppelin Contracts 5.x</a><span>ERC-20, ERC-721, ERC-1155, access control, dan panduan upgrade.</span></li>
-  <li><a href="https://book.getfoundry.sh/" target="_blank" rel="noopener">Foundry Book</a><span>Test, fuzz, fork, script deploy, dan cheatcode.</span></li>
+  <li><a href="https://docs.soliditylang.org/en/v0.8.39/" target="_blank" rel="noopener">Solidity 0.8.39</a><span>Tipe, lokasi data, pewarisan, dan ABI kontrak.</span></li>
+  <li><a href="https://github.com/argotorg/solidity/releases/tag/v0.8.39" target="_blank" rel="noopener">Rilis solc 0.8.39</a><span>Perbaikan penyalinan struct di storage.</span></li>
+  <li><a href="https://docs.soliditylang.org/en/v0.8.39/using-the-compiler.html" target="_blank" rel="noopener">Konfigurasi compiler</a><span>Pemilihan target Prague, optimizer dan keluaran kompilasi.</span></li>
+  <li><a href="https://docs.soliditylang.org/en/v0.8.39/control-structures.html" target="_blank" rel="noopener">Alur eksekusi dan error</a><span>`require`, custom error, `assert`, pembatalan perubahan dan `try/catch`.</span></li>
+  <li><a href="https://docs.soliditylang.org/en/v0.9.0/090-breaking-changes.html" target="_blank" rel="noopener">Migrasi ke Solidity 0.9.0</a><span>Perubahan ABI coder, modifier dan perbandingan fungsi internal.</span></li>
+  <li><a href="https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.6.1" target="_blank" rel="noopener">OpenZeppelin Contracts 5.6.1</a><span>Rilis untuk contoh token, pengunci dan izin akses.</span></li>
+  <li><a href="https://docs.openzeppelin.com/contracts/5.x/" target="_blank" rel="noopener">Panduan OpenZeppelin Contracts 5.x</a><span>Konsep dan API seri 5. Periksa tag 5.6.1 untuk kode yang dipakai di sini.</span></li>
+  <li><a href="https://github.com/foundry-rs/foundry/releases/tag/v1.7.1" target="_blank" rel="noopener">Foundry 1.7.1</a><span>Rilis Forge, Cast dan Anvil untuk latihan.</span></li>
+  <li><a href="https://github.com/foundry-rs/forge-std/releases/tag/v1.18.0" target="_blank" rel="noopener">forge-std 1.18.0</a><span>Pustaka Test dan Script.</span></li>
+  <li><a href="https://getfoundry.sh/config/reference/solidity-compiler/" target="_blank" rel="noopener">Konfigurasi Foundry</a><span>`solc`, `evm_version`, remapping dan optimizer.</span></li>
+  <li><a href="https://getfoundry.sh/forge/invariant-testing" target="_blank" rel="noopener">Invariant testing</a><span>Pemilihan kontrak target dan pengaturan urutan panggilan.</span></li>
+  <li><a href="https://getfoundry.sh/forge/deploying/" target="_blank" rel="noopener">Simulasi deploy</a><span>Perbedaan menjalankan skrip, menyiarkan transaksi dan verifikasi.</span></li>
+  <li><a href="https://docs.ethers.org/v6/getting-started/" target="_blank" rel="noopener">ethers v6</a><span>Koneksi wallet dan konversi satuan token untuk Bab 20.</span></li>
   <li><a href="https://hardhat.org/docs" target="_blank" rel="noopener">Hardhat Docs</a><span>Alternatif toolchain berbasis JavaScript dan TypeScript.</span></li>
   <li><a href="https://remix.ethereum.org/" target="_blank" rel="noopener">Remix IDE</a><span>Editor dan deploy di browser untuk eksperimen cepat.</span></li>
 </ul>
@@ -27,6 +37,16 @@ tracked: false
   <li><a href="https://eips.ethereum.org/EIPS/eip-20" target="_blank" rel="noopener">EIP-20: Token Standard</a><span>Spesifikasi ERC-20, termasuk catatan keamanan approve.</span></li>
   <li><a href="https://eips.ethereum.org/EIPS/eip-721" target="_blank" rel="noopener">EIP-721: Non-Fungible Token Standard</a><span>Spesifikasi NFT dan metadata.</span></li>
   <li><a href="https://eips.ethereum.org/EIPS/eip-1155" target="_blank" rel="noopener">EIP-1155: Multi Token Standard</a><span>Multi-token, batch transfer, dan URI.</span></li>
+  <li><a href="https://eips.ethereum.org/EIPS/eip-4626" target="_blank" rel="noopener">ERC-4626: Tokenized Vaults</a><span>Aset, share, batas operasi, biaya dan pembulatan.</span></li>
+  <li><a href="https://docs.openzeppelin.com/contracts/5.x/erc4626" target="_blank" rel="noopener">Vault OpenZeppelin</a><span>Perbedaan satuan, aset virtual, share virtual dan biaya.</span></li>
+  <li><a href="https://eips.ethereum.org/EIPS/eip-6093" target="_blank" rel="noopener">ERC-6093</a><span>Nama dan argumen custom error untuk token.</span></li>
+  <li><a href="https://eips.ethereum.org/EIPS/eip-2981" target="_blank" rel="noopener">ERC-2981</a><span>Informasi royalti NFT.</span></li>
+  <li><a href="https://eips.ethereum.org/EIPS/eip-1153" target="_blank" rel="noopener">EIP-1153</a><span>Penyimpanan sementara selama transaksi.</span></li>
+  <li><a href="https://eips.ethereum.org/EIPS/eip-7702" target="_blank" rel="noopener">EIP-7702</a><span>Delegasi kode EOA.</span></li>
+  <li><a href="https://eips.ethereum.org/EIPS/eip-6780" target="_blank" rel="noopener">EIP-6780</a><span>Perilaku `selfdestruct` setelah Cancun.</span></li>
+  <li><a href="https://eips.ethereum.org/EIPS/eip-2200" target="_blank" rel="noopener">EIP-2200</a><span>Perhitungan gas penulisan storage.</span></li>
+  <li><a href="https://eips.ethereum.org/EIPS/eip-2929" target="_blank" rel="noopener">EIP-2929</a><span>Biaya akses slot dingin dan hangat.</span></li>
+  <li><a href="https://eips.ethereum.org/EIPS/eip-7623" target="_blank" rel="noopener">EIP-7623</a><span>Batas minimum biaya gas transaksi berdasarkan calldata.</span></li>
   <li><a href="https://eips.ethereum.org/EIPS/eip-165" target="_blank" rel="noopener">EIP-165: Standard Interface Detection</a><span>Dasar `supportsInterface`.</span></li>
   <li><a href="https://eips.ethereum.org/EIPS/eip-2612" target="_blank" rel="noopener">EIP-2612: Permit Extension</a><span>Approve lewat signature.</span></li>
   <li><a href="https://eips.ethereum.org/EIPS/eip-712" target="_blank" rel="noopener">EIP-712: Typed Structured Data Hashing</a><span>Signature terstruktur yang bisa dibaca wallet.</span></li>
@@ -37,24 +57,18 @@ tracked: false
 <ul class="sources">
   <li><a href="https://solidity-by-example.org/" target="_blank" rel="noopener">Solidity by Example</a><span>Contoh kecil untuk hampir setiap konsep bahasa.</span></li>
   <li><a href="https://ethereum.org/en/developers/docs/smart-contracts/security/" target="_blank" rel="noopener">Ethereum.org: Smart Contract Security</a><span>Gambaran risiko dan praktik umum.</span></li>
-  <li><a href="https://github.com/crytic/slither" target="_blank" rel="noopener">Slither</a><span>Static analyzer untuk menemukan pola berbahaya.</span></li>
   <li><a href="https://docs.chain.link/vrf" target="_blank" rel="noopener">Chainlink VRF</a><span>Randomness yang bisa diverifikasi untuk lotre dan mint acak.</span></li>
   <li><a href="https://docs.chain.link/data-feeds" target="_blank" rel="noopener">Chainlink Data Feeds</a><span>Oracle harga dengan heartbeat dan decimals.</span></li>
-  <li><a href="https://www.cyfrin.io/updraft" target="_blank" rel="noopener">Cyfrin Updraft</a><span>Kursus dan latihan keamanan kontrak.</span></li>
-  <li><a href="https://ethernaut.openzeppelin.com/" target="_blank" rel="noopener">Ethernaut</a><span>Game tantangan untuk berlatih mengeksploitasi kontrak.</span></li>
-  <li><a href="https://capturetheether.com/" target="_blank" rel="noopener">Capture the Ether</a><span>Tantangan lama yang masih berguna untuk dasar keamanan.</span></li>
 </ul>
 
 ### Jaringan dan explorer
 
 <ul class="sources">
   <li><a href="https://sepolia.etherscan.io/" target="_blank" rel="noopener">Sepolia Etherscan</a><span>Melihat transaksi, kontrak, dan verifikasi source code.</span></li>
-  <li><a href="https://www.alchemy.com/faucets/ethereum-sepolia" target="_blank" rel="noopener">Alchemy Sepolia Faucet</a><span>ETH uji untuk deploy dan test.</span></li>
-  <li><a href="https://cloud.google.com/application/web3/faucet/ethereum/sepolia" target="_blank" rel="noopener">Google Cloud Web3 Faucet</a><span>Alternatif faucet Sepolia.</span></li>
-  <li><a href="https://chainlist.org/" target="_blank" rel="noopener">Chainlist</a><span>Daftar RPC dan chain ID. Verifikasi sebelum menambah jaringan.</span></li>
+  <li><a href="https://ethereum.org/en/developers/docs/networks/" target="_blank" rel="noopener">Jaringan Ethereum</a><span>Kegunaan Sepolia dan daftar faucet untuk memperoleh ETH uji.</span></li>
 </ul>
 
 <aside class="note">
   <span class="note-label">Cara memakai sumber</span>
-  <p>Baca dokumentasi versi yang benar, lalu buka source code kontrak nyata di Etherscan. Bandingkan dengan pemahamanmu. Kalau kamu menemukan perbedaan antara docs ini dan sumber resmi, sumber resmi menang. Docs ini adalah peta, bukan pengganti spesifikasi.</p>
+  <p>Bandingkan aturan standar dengan implementasi versi proyekmu. Misalnya, baca spesifikasi ERC-20 untuk transfer nol, lalu periksa bagaimana `BasicToken` dan OpenZeppelin mencatat event tersebut.</p>
 </aside>

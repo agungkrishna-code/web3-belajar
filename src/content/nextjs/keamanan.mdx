@@ -8,8 +8,8 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 16<span class="chapter-type">PRODUKSI</span></p>
-  <h2>Frontend tidak memegang dana. Ia memegang perhatian pengguna.</h2>
-  <p class="chapter-lead">Sebagian besar kerugian di Web3 bukan berasal dari bug Solidity, melainkan dari tanda tangan yang disetujui pengguna di situs yang salah, izin token yang terlalu luas, dan alamat tujuan yang tertukar. Frontend adalah titik di mana keputusan itu terjadi. Kamu punya tanggung jawab untuk membuat keputusan itu terlihat.</p>
+  <h2>Periksa izin yang diminta setiap tombol.</h2>
+  <p class="chapter-lead">Pengguna MiniVault ingin menyetor ETH pada jaringan latihan. Jika wallet justru meminta persetujuan token, hentikan proses. Cocokkan domain, fungsi, alamat dan nominal yang tampil di aplikasi dengan permintaan wallet.</p>
   <ul class="goals">
     <li>Memetakan ancaman yang relevan untuk frontend dApp.</li>
     <li>Membedakan izin connect, signature, approval, dan transaksi.</li>
@@ -53,26 +53,35 @@ Untuk aplikasi MiniVault, deposit adalah transaksi dengan nilai ETH. Tidak ada a
 
 ### Tampilkan apa yang akan ditandatangani
 
-Sebelum memanggil `writeContract`, tampilkan fungsi, alamat kontrak, nominal, dan chain. Jika memungkinkan, gunakan simulasi untuk menampilkan perubahan yang diharapkan. Jangan hanya menampilkan tombol "Deposit" tanpa nominal.
+Sebelum `write.mutate`, tampilkan fungsi, alamat kontrak, nominal dan chain. Berikut komponen tambahan yang bisa dipasang di dalam `DepositForm`. Simulasi kontrak dan estimasi gas adalah dua panggilan berbeda. Periksa biaya terakhir di wallet.
 
 <div class="code-block">
   <div class="code-head"><span>Ringkasan sebelum tanda tangan</span><button class="copy-btn" type="button" data-copy-target="code-16-summary">Salin</button></div>
-  <Snippet id="code-16-summary" lang="tsx" code={`<section aria-label="Ringkasan transaksi">
-    <dl>
-      <div><dt>Fungsi</dt><dd>deposit()</dd></div>
-      <div><dt>Kontrak</dt><dd><code>{vaultAddress}</code></dd></div>
-      <div><dt>Nominal</dt><dd>{amount} ETH</dd></div>
-      <div><dt>Chain</dt><dd>Sepolia</dd></div>
-      <div><dt>Estimasi gas</dt><dd>{gasEstimate}</dd></div>
-    </dl>
-  </section>`} />
+  <Snippet id="code-16-summary" lang="tsx" code={`import { targetChain } from "@/lib/env";
+  import { vaultAddress } from "@/contracts/addresses";
+  import { formatEther } from "viem";
+
+  export function Summary({ value }: { value: bigint }) {
+    if (!vaultAddress || value <= 0n) return <p>Periksa alamat dan nominal.</p>;
+    return (
+      <section aria-label="Ringkasan transaksi">
+        <dl>
+          <div><dt>Fungsi</dt><dd>deposit()</dd></div>
+          <div><dt>Kontrak</dt><dd><code>{vaultAddress}</code></dd></div>
+          <div><dt>Nominal</dt><dd>{formatEther(value)} ETH</dd></div>
+          <div><dt>Jaringan</dt><dd>{targetChain.name}</dd></div>
+        </dl>
+        <p>Periksa estimasi biaya di wallet sebelum menyetujui.</p>
+      </section>
+    );
+  }`} />
 </div>
 
 ### Jangan memverifikasi signature di klien saja
 
 Signature harus diverifikasi di server dengan pesan asli dan address yang diklaim. Klien bisa mengirim apa pun. Jika server hanya menerima `{ valid: true }`, penyerang tidak perlu menandatangani apa pun. Gunakan nonce sekali pakai yang disimpan server, periksa domain dan chain, dan tetapkan masa berlaku.
 
-Untuk login, EIP-4361 (Sign-In with Ethereum) mendefinisikan format pesan yang memuat domain, address, statement, URI, versi, chain id, nonce, dan waktu. Kamu bisa memakai library yang sudah menangani parsing dan verifikasi, bukan menulis format sendiri tanpa alasan.
+Untuk login SIWE (EIP-4361), cocokkan pesan dengan tantangan dari server seperti di Bab 10. Uji bahwa pesan kedaluwarsa, domain salah dan nonce yang sudah dipakai tidak menghasilkan sesi. `verifyMessage` saja hanya memeriksa tanda tangan. Saat smart wallet meminta satu persetujuan untuk beberapa tindakan, tampilkan setiap tujuan dan izin serta jelaskan apakah semuanya harus berhasil bersama.
 
 ### Batas yang harus diakui
 

@@ -1,132 +1,72 @@
 ---
 order: 6
 title: "Reentrancy"
-group: "Tujuh vektor wajib"
+group: "Perlindungan pengguna"
 labs: 1
 ---
 
 import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
-  <p class="chapter-mark">Bab 04<span class="chapter-type">VEKTOR WAJIB</span></p>
-  <h2>Reentrancy bukan bug satu fungsi. Ia bug satu urutan.</h2>
-  <p class="chapter-lead">Reentrancy terjadi ketika kontrak memanggil pihak luar sebelum state-nya selesai diperbarui. Pihak luar itu memanggil balik fungsi yang sama atau fungsi lain, melihat state lama, lalu mengeksekusi logika yang seharusnya tidak lagi tersedia. Serangan DAO 2016 adalah contoh paling terkenal, tetapi polanya masih muncul di kontrak baru dengan bentuk yang berbeda.</p>
+  <p class="chapter-mark">Bab 04<span class="chapter-type">PERLINDUNGAN</span></p>
+  <h2>Saldo harus konsisten saat MiniVault mengirim ETH</h2>
+  <p class="chapter-lead">Reentrancy berarti kontrak menerima panggilan baru ketika panggilan sebelumnya masih berjalan. MiniVault memperbarui saldo dan kewajibannya sebelum memberi kendali kepada penerima ETH.</p>
   <ul class="goals">
-    <li>Menjelaskan mekanisme reentrancy lewat urutan state, bukan hafalan.</li>
-    <li>Membedakan reentrancy satu fungsi, lintas fungsi, lintas kontrak, dan read-only.</li>
-    <li>Menerapkan checks-effects-interactions dan guard dengan benar.</li>
-    <li>Menguji apakah mitigasi benar-benar menutup jalur serangan.</li>
+    <li>Jelaskan perbedaan tugas pola CEI dan `nonReentrant`.</li>
+    <li>Cocokkan saldo setelah pengiriman berhasil atau batal.</li>
   </ul>
 </header>
 
-### Empat bentuk yang perlu dikenal
+### Catatan sebelum pengiriman
 
-<div class="table-wrap">
-  <table>
-    <caption>Varian reentrancy dan jalurnya.</caption>
-    <thead>
-      <tr><th scope="col">Varian</th><th scope="col">Cara kerja</th><th scope="col">Contoh</th></tr>
-    </thead>
-    <tbody>
-      <tr><td>Satu fungsi</td><td>Fungsi yang sama dipanggil ulang sebelum state diperbarui.</td><td>`withdraw` mengirim ETH sebelum mengurangi saldo.</td></tr>
-      <tr><td>Lintas fungsi</td><td>Fungsi A memanggil balik fungsi B yang memakai state setengah jadi.</td><td>`withdraw` memicu `transfer` yang membaca saldo lama.</td></tr>
-      <tr><td>Lintas kontrak</td><td>Dua kontrak saling memanggil dan berbagi asumsi state.</td><td>Vault memanggil strategy, strategy memanggil vault lagi.</td></tr>
-      <tr><td>Read-only</td><td>Fungsi view membaca state setengah jadi untuk mengambil keputusan.</td><td>Harga share dibaca saat totalAssets belum diperbarui.</td></tr>
-    </tbody>
-  </table>
-</div>
-
-Read-only reentrancy sering terlewat karena tidak ada dana yang dikirim di dalam fungsi view. Kerugiannya muncul di protokol lain yang membaca harga atau rasio dari kontrak yang sedang dieksekusi.
-
-### Kode yang bisa dikuras
+Pola *checks-effects-interactions* (CEI) memisahkan pemeriksaan, perubahan catatan, dan interaksi keluar. Misalnya, satu akun punya 1 ETH dari total 4 ETH. Saat akun menarik seluruh saldonya, dua angka harus berubah bersama.
 
 <div class="code-block">
-  <div class="code-head"><span>Vault rentan</span><button class="copy-btn" type="button" data-copy-target="code-04-bad">Salin</button></div>
-  <Snippet id="code-04-bad" lang="solidity" code={`contract Vault {
-      mapping(address => uint256) public balanceOf;
-
-      function deposit() external payable {
-          balanceOf[msg.sender] += msg.value;
-      }
-
-      function withdraw() external {
-          uint256 amount = balanceOf[msg.sender];
-          require(amount > 0, "kosong");
-
-          // External call sebelum state diperbarui.
-          (bool ok, ) = msg.sender.call{value: amount}("");
-          require(ok, "gagal");
-
-          balanceOf[msg.sender] = 0;
-      }
-  }`} />
+  <div class="code-head"><span>Perubahan yang diharapkan, simulasi</span><button class="copy-btn" type="button" data-copy-target="code-04-bad">Salin</button></div>
+  <Snippet id="code-04-bad" lang="text" code={`Sebelum penarikan: saldo akun 1 ETH, total setoran 4 ETH
+Saat akan mengirim: saldo akun 0 ETH, total setoran 3 ETH
+Jika pengiriman batal: saldo akun 1 ETH, total setoran 4 ETH`} />
 </div>
-
-Penyerang menaruh kontrak dengan `receive()` yang memanggil `withdraw` lagi. Setiap panggilan melihat `balanceOf` yang masih penuh, mengirim ETH, lalu memanggil ulang. Vault terkuras sebelum baris terakhir pernah dijalankan.
 
 <div class="code-block">
-  <div class="code-head"><span>Perbaikan berlapis</span><button class="copy-btn" type="button" data-copy-target="code-04-fix">Salin</button></div>
-  <Snippet id="code-04-fix" lang="solidity" code={`import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
-
-  contract Vault is ReentrancyGuard {
-      mapping(address => uint256) public balanceOf;
-
-      function withdraw() external nonReentrant {
-          uint256 amount = balanceOf[msg.sender];
-          require(amount > 0, "kosong");
-
-          // Effects sebelum interactions.
-          balanceOf[msg.sender] = 0;
-
-          (bool ok, ) = msg.sender.call{value: amount}("");
-          require(ok, "gagal");
-      }
-  }`} />
+  <div class="code-head"><span>Potongan pembaruan catatan MiniVault</span><button class="copy-btn" type="button" data-copy-target="code-04-fix">Salin</button></div>
+  <Snippet id="code-04-fix" lang="solidity" code={`uint256 saldo = balanceOf[msg.sender];
+if (jumlah > saldo) revert InsufficientBalance();
+balanceOf[msg.sender] = saldo - jumlah;
+totalDeposits -= jumlah;`} />
 </div>
 
-Guard saja sudah menutup reentrancy pada fungsi yang ditandai, tetapi tidak menutup reentrancy lintas fungsi yang tidak ikut dijaga. Urutan checks-effects-interactions tetap penting karena ia membuat state konsisten untuk semua jalur, bukan hanya jalur yang diberi guard.
+### Batas perlindungan
 
-### Pull payment
+OpenZeppelin `ReentrancyGuard` menyediakan `nonReentrant` untuk membatasi masuk kembali ke fungsi yang memakai penjaga yang sama selama eksekusi. Di MiniVault, `withdraw` memakai penjaga ini. `deposit()` memiliki aturan sendiri. `whenNotPaused` memeriksa apakah pemilik sedang menjeda kedua fungsi.
 
-Alternatif lain adalah tidak mengirim dana secara langsung. Kontrak mencatat kewajiban, lalu pengguna menarik sendiri di transaksi terpisah. Pola ini menghilangkan panggilan keluar dari jalur utama, dengan biaya UX dan risiko dana tertahan jika penarikan gagal.
+MiniVault juga memakai pola *pull payment*: setiap akun meminta penarikan untuk dirinya sendiri. Jika satu penerima menolak ETH, kegagalan itu hanya membatalkan permintaan tersebut.
 
 <div class="lab" id="lab-reentrancy">
   <div class="lab-head">
     <p class="lab-kicker">Lab 02</p>
-    <h3>Jalankan serangan, lalu tutup celahnya.</h3>
-    <p>Vault berisi 4 ETH: 3 ETH milik korban dan 1 ETH milik penyerang. Penyerang memakai kontrak dengan `receive()` yang memanggil ulang `withdraw`. Nyalakan mitigasi dan lihat apa yang berubah.</p>
+    <h3>Ikuti penarikan 1 ETH</h3>
+    <p>Setiap simulasi dimulai dari 4 ETH tanpa donasi. Akun yang menarik punya 1 ETH. Pilih kondisi, lalu bandingkan catatan akhir. CEI dan penjaga selalu aktif.</p>
   </div>
   <div class="lab-body">
     <div class="checklist">
       <ul>
-        <li><label><input type="checkbox" id="re-cei" /><span><strong>Checks-effects-interactions</strong><small>Kurangi saldo sebelum mengirim ETH.</small></span></label></li>
-        <li><label><input type="checkbox" id="re-guard" /><span><strong>ReentrancyGuard</strong><small>Tolak panggilan ulang selama fungsi berjalan.</small></span></label></li>
+        <li><label><input type="checkbox" id="re-cei" /><span><strong>Penerima menolak ETH</strong><small>Pengiriman mengembalikan status gagal.</small></span></label></li>
+        <li><label><input type="checkbox" id="re-guard" /><span><strong>Pemilik menjeda vault</strong><small>MiniVault menolak penarikan sejak awal.</small></span></label></li>
       </ul>
     </div>
     <dl class="readout-grid" id="re-state">
-      <div>
-        <dt>Saldo vault</dt>
-        <dd id="re-vault">4,00 ETH</dd>
-      </div>
-      <div>
-        <dt>Saldo kontrak penyerang</dt>
-        <dd id="re-attacker">0,00 ETH</dd>
-      </div>
-      <div>
-        <dt>Setoran penyerang</dt>
-        <dd id="re-deposit">1,00 ETH</dd>
-      </div>
-      <div>
-        <dt>Laba penyerang</dt>
-        <dd id="re-profit">0,00 ETH</dd>
-      </div>
+      <div><dt>ETH di vault</dt><dd id="re-vault">4 ETH</dd></div>
+      <div><dt>ETH terkirim</dt><dd id="re-attacker">0 ETH</dd></div>
+      <div><dt>Saldo akun di vault</dt><dd id="re-deposit">1 ETH</dd></div>
+      <div><dt>Total kewajiban</dt><dd id="re-profit">4 ETH</dd></div>
     </dl>
-    <div class="lab-actions"> <button class="btn btn-primary" id="re-run" type="button">Jalankan serangan</button> <button class="btn btn-quiet" id="re-reset" type="button">Reset</button> </div>
+    <div class="lab-actions"><button class="btn btn-primary" id="re-run" type="button">Simulasikan penarikan</button><button class="btn btn-quiet" id="re-reset" type="button">Nilai awal</button></div>
     <div class="term">
-      <div class="term-head"><span>Jejak panggilan</span><span>simulasi</span></div>
-      <pre id="re-log">{"Belum ada eksekusi."}</pre>
+      <div class="term-head"><span>Catatan penarikan</span><span>Simulasi</span></div>
+      <pre id="re-log">{"Belum ada penarikan."}</pre>
     </div>
-    <p class="status" id="re-status" role="status" aria-live="polite">Siap dijalankan.</p>
-    <p class="lab-note">Guard dan CEI menutup jalur yang berbeda. Guard menghentikan panggilan ulang, CEI membuat panggilan ulang tidak menemukan saldo. Keduanya tetap bisa dikalahkan oleh reentrancy lintas fungsi jika fungsi lain tidak dijaga.</p>
+    <p class="status" id="re-status" role="status">Pilih kondisi atau jalankan dengan nilai awal.</p>
+    <p class="lab-note">Jika kedua kondisi aktif, status jeda menentukan hasil karena MiniVault memeriksanya sebelum mengirim ETH.</p>
   </div>
 </div>

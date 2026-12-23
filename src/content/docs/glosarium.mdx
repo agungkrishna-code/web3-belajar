@@ -8,7 +8,7 @@ tracked: false
 <header class="chapter-head">
   <p class="chapter-mark">Rujukan</p>
   <h2>Glosarium dan cheatsheet.</h2>
-  <p class="chapter-lead">Tempat kembali ketika ada istilah yang lupa. Ringkas, bukan pengganti bab.</p>
+  <p class="chapter-lead">Cari istilah dari layar wallet atau explorer, lalu gunakan tabel satuan untuk membaca jumlah dan biaya.</p>
 </header>
 
 <h3>Glosarium</h3>
@@ -20,11 +20,19 @@ tracked: false
   </div>
   <div>
     <dt>Address</dt>
-    <dd>Identitas publik 20 byte, biasanya ditulis 42 karakter dengan awalan 0x. Aman dibagikan.</dd>
+    <dd>Alamat publik 20 byte yang ditulis dengan awalan 0x dan 40 karakter heksadesimal. Riwayat publiknya bisa ditelusuri.</dd>
+  </div>
+  <div>
+    <dt>Allowance dan approval</dt>
+    <dd>Allowance adalah batas belanja token milikmu untuk alamat tertentu (spender). Approval adalah pemberian izin itu. Periksa token, jaringan, spender, dan batasnya di <a href="#wallet">Bab 04</a>.</dd>
   </div>
   <div>
     <dt>Base fee</dt>
     <dd>Biaya dasar per gas yang ditentukan protokol EIP-1559 dan dibakar.</dd>
+  </div>
+  <div>
+    <dt>Blob</dt>
+    <dd>Ruang data sementara yang diperkenalkan EIP-4844. Rollup bisa menggunakannya untuk memublikasikan data. Harga blob gas terpisah dari harga gas eksekusi.</dd>
   </div>
   <div>
     <dt>Block</dt>
@@ -33,6 +41,10 @@ tracked: false
   <div>
     <dt>Bridge</dt>
     <dd>Mekanisme memindahkan aset atau pesan antar chain. Sering menjadi target serangan.</dd>
+  </div>
+  <div>
+    <dt>Bundler</dt>
+    <dd>Layanan yang mengirim satu atau beberapa UserOperation ke kontrak EntryPoint lewat satu transaksi.</dd>
   </div>
   <div>
     <dt>Chain ID</dt>
@@ -47,8 +59,20 @@ tracked: false
     <dd>Aplikasi terdesentralisasi yang biasanya memakai wallet, kontrak, dan RPC.</dd>
   </div>
   <div>
+    <dt>Data availability (DA)</dt>
+    <dd>Ketersediaan data yang diperlukan untuk memeriksa atau menyusun ulang keadaan jaringan. Periksa juga siapa yang mengarsipkannya setelah masa penyimpanan berakhir.</dd>
+  </div>
+  <div>
+    <dt>Delegasi EIP-7702</dt>
+    <dd>Otorisasi yang memungkinkan EOA menunjuk kode untuk dijalankan di alamatnya. Delegasi yang terpasang bertahan hingga diganti atau dicabut.</dd>
+  </div>
+  <div>
     <dt>EOA</dt>
-    <dd>Externally Owned Account, akun yang dikendalikan private key, bukan kontrak.</dd>
+    <dd>Externally owned account. Private key bisa menandatangani transaksi langsung dari akun ini, termasuk setelah delegasi EIP-7702.</dd>
+  </div>
+  <div>
+    <dt>ERC-4337</dt>
+    <dd>Standar abstraksi akun yang memakai UserOperation, bundler, dan kontrak EntryPoint. Paymaster dapat menanggung biaya jika syaratnya terpenuhi.</dd>
   </div>
   <div>
     <dt>EVM</dt>
@@ -60,7 +84,11 @@ tracked: false
   </div>
   <div>
     <dt>Gas</dt>
-    <dd>Satuan komputasi. Biaya transaksi adalah gas terpakai dikali harga gas.</dd>
+    <dd>Satuan pekerjaan jaringan. Kalikan gas terpakai dengan harga efektif per gas untuk memperoleh biaya eksekusi. Coba <a href="#lab-gas">Lab 06</a>.</dd>
+  </div>
+  <div>
+    <dt>Gas limit dan max fee</dt>
+    <dd>Gas limit membatasi jumlah gas. Max fee membatasi harga setiap unit gas, termasuk biaya dasar dan tip.</dd>
   </div>
   <div>
     <dt>Gwei</dt>
@@ -68,7 +96,7 @@ tracked: false
   </div>
   <div>
     <dt>Hash</dt>
-    <dd>Sidik jari data dengan panjang tetap. Tidak bisa dibalik dan berubah total bila input berubah.</dd>
+    <dd>Sidik jari data dengan panjang tetap untuk fungsi tertentu. Membantu membandingkan data dengan rujukan tepercaya.</dd>
   </div>
   <div>
     <dt>JSON-RPC</dt>
@@ -88,7 +116,7 @@ tracked: false
   </div>
   <div>
     <dt>Mempool</dt>
-    <dd>Ruang tunggu transaksi yang sudah divalidasi tetapi belum masuk blok.</dd>
+    <dd>Antrean lokal transaksi yang belum masuk blok. Isinya bisa berbeda antarnode.</dd>
   </div>
   <div>
     <dt>Merkle root</dt>
@@ -100,11 +128,23 @@ tracked: false
   </div>
   <div>
     <dt>Nonce</dt>
-    <dd>Penghitung transaksi per akun. Mencegah replay dan menentukan urutan.</dd>
+    <dd>Pada transaksi langsung, nomor urut yang dicocokkan dengan penghitung akun. Dalam pesan login, kode sekali pakai untuk satu permintaan.</dd>
   </div>
   <div>
     <dt>Oracle</dt>
-    <dd>Layanan yang memasukkan data dunia nyata ke blockchain. Sumber utama kesalahan data.</dd>
+    <dd>Layanan yang memasukkan data luar, misalnya harga aset, ke blockchain.</dd>
+  </div>
+  <div>
+    <dt>Paymaster</dt>
+    <dd>Kontrak yang bisa membayar gas operasi ERC-4337 sesuai kebijakan sponsor. Pengguna bisa dikenai biaya dalam token.</dd>
+  </div>
+  <div>
+    <dt>PeerDAS</dt>
+    <dd>Mekanisme sejak Fusaka untuk memeriksa ketersediaan data blob dengan mengambil sampel dari node lain. Lihat <a href="#layer">Bab 10</a>.</dd>
+  </div>
+  <div>
+    <dt>Permit</dt>
+    <dd>Dengan ERC-2612, tanda tangan bisa diajukan untuk menetapkan allowance. Deadline membatasi waktu pengajuan tanda tangan.</dd>
   </div>
   <div>
     <dt>Private key</dt>
@@ -112,15 +152,27 @@ tracked: false
   </div>
   <div>
     <dt>Public key</dt>
-    <dd>Kunci turunan yang dipakai untuk memverifikasi signature. Address diturunkan dari sini.</dd>
+    <dd>Kunci yang dipakai untuk memeriksa tanda tangan. Alamat EOA berasal dari public key.</dd>
+  </div>
+  <div>
+    <dt>Receipt</dt>
+    <dd>Hasil eksekusi transaksi di blok. Periksa status, gas terpakai, dan log yang sesuai dengan tindakanmu di <a href="#lab-rpc">Lab 08</a> dan <a href="#studi-kasus">Bab 12</a>.</dd>
+  </div>
+  <div>
+    <dt>Reorg</dt>
+    <dd>Perubahan cabang rantai yang diikuti node. Sebelum finalitas, transaksi bisa berpindah blok atau kembali tertunda.</dd>
   </div>
   <div>
     <dt>Rollup</dt>
-    <dd>Layer 2 yang mengeksekusi transaksi di luar L1 dan mengirim data atau bukti ke L1.</dd>
+    <dd>Layer 2 yang mengeksekusi transaksi di luar L1 dan memublikasikan data untuk menyusun ulang state di L1. Hasil diperiksa lewat mekanisme sanggahan atau bukti keabsahan.</dd>
   </div>
   <div>
     <dt>Seed phrase</dt>
     <dd>Frasa master yang dapat memulihkan banyak akun. Kebocoran berarti kehilangan kendali.</dd>
+  </div>
+  <div>
+    <dt>Sequencer</dt>
+    <dd>Pengurut transaksi di L2. Konfirmasi awalnya bisa mendahului publikasi data dan penyelesaian di L1.</dd>
   </div>
   <div>
     <dt>Signature</dt>
@@ -131,12 +183,32 @@ tracked: false
     <dd>Pemotongan stake validator karena melanggar aturan konsensus.</dd>
   </div>
   <div>
+    <dt>Smart account</dt>
+    <dd>Akun dengan aturan yang dijalankan kode, misalnya persetujuan beberapa pengurus atau pemulihan akses lewat perangkat cadangan.</dd>
+  </div>
+  <div>
     <dt>Smart contract</dt>
     <dd>Kode yang berjalan di blockchain dan dapat mengubah state bila dipanggil.</dd>
   </div>
   <div>
+    <dt>Stablecoin</dt>
+    <dd>Token yang menargetkan nilai acuan tertentu. Harga pasar bisa menyimpang. Periksa jaminan dan hak penebusan di <a href="#web2-web3">Bab 11</a>.</dd>
+  </div>
+  <div>
+    <dt>State</dt>
+    <dd>Keadaan jaringan setelah eksekusi, termasuk saldo akun, nonce, kode, dan data yang disimpan kontrak.</dd>
+  </div>
+  <div>
     <dt>Testnet</dt>
     <dd>Jaringan uji dengan aset tanpa nilai nyata, misalnya Sepolia.</dd>
+  </div>
+  <div>
+    <dt>Tokenisasi dan RWA</dt>
+    <dd>Pencatatan aset atau hak sebagai token. Untuk aset dunia nyata (RWA), periksa bukti penyimpanan, aturan penerbit, dan hak hukum pemegang.</dd>
+  </div>
+  <div>
+    <dt>UserOperation</dt>
+    <dd>Instruksi akun dalam ERC-4337. Hash dan hasil operasinya berbeda dari hash dan hasil transaksi bundler.</dd>
   </div>
   <div>
     <dt>Validator</dt>
@@ -156,16 +228,17 @@ tracked: false
 
 <div class="table-wrap">
   <table>
-    <caption>Angka protokol dapat berubah. Cek dokumentasi resmi sebelum memakainya untuk keputusan produksi.</caption>
+    <caption>Mainnet Ethereum per 23 Desember 2026. Lihat <a href="#sumber">status Pectra, Fusaka, dan Glamsterdam</a> sebelum memakai angka protokol.</caption>
     <thead>
       <tr><th scope="col">Besaran</th><th scope="col">Nilai</th><th scope="col">Catatan</th></tr>
     </thead>
     <tbody>
       <tr><td>1 ETH</td><td>10<sup>18</sup> wei</td><td>Satuan terkecil adalah wei.</td></tr>
       <tr><td>1 gwei</td><td>10<sup>9</sup> wei</td><td>1 ETH = 10<sup>9</sup> gwei.</td></tr>
-      <tr><td>Transfer ETH dasar</td><td>21.000 gas</td><td>Panggilan kontrak bisa jauh lebih banyak.</td></tr>
-      <tr><td>Slot Ethereum</td><td>sekitar 12 detik</td><td>Finality normal setelah dua epoch.</td></tr>
-      <tr><td>Stake validator</td><td>32 ETH</td><td>Syarat aktivasi validator Ethereum.</td></tr>
+      <tr><td>Transfer ETH dasar</td><td>21.000 gas</td><td>Contoh tipe 2 tanpa data atau daftar akses, penerima EOA biasa tanpa kode.</td></tr>
+      <tr><td>Batas gas transaksi</td><td>16.777.216 gas</td><td>EIP-7825 sejak Fusaka. Batas gas blok berbeda.</td></tr>
+      <tr><td>Slot Ethereum</td><td>12 detik</td><td>32 slot per epoch. Slot bisa kosong.</td></tr>
+      <tr><td>Aktivasi validator</td><td>Minimal 32 ETH</td><td>Sejak Pectra, saldo efektif validator compounding bisa mencapai 2.048 ETH.</td></tr>
     </tbody>
   </table>
 </div>
@@ -175,20 +248,17 @@ tracked: false
 <ul>
   <li>Seed phrase dan private key tidak pernah dibagikan, difoto, atau disimpan di cloud.</li>
   <li>Connect wallet bukan izin memindahkan dana. Baca setiap signature dan approval.</li>
-  <li>Batasi token allowance dan cabut izin yang tidak dipakai.</li>
+  <li>Periksa allowance, izin sesi, dan delegasi akun secara terpisah. Putus koneksi tidak mencabut izin on-chain.</li>
   <li>Periksa domain, chain ID, dan alamat kontrak sebelum bertransaksi.</li>
   <li>Gunakan testnet untuk belajar, mainnet hanya setelah paham risikonya.</li>
   <li>Jangan menandatangani pesan atau transaksi yang tidak bisa kamu jelaskan.</li>
 </ul>
 
-### Cheatsheet alur request
+### Urutan pemeriksaan transfer langsung EOA
 
 <ol>
-  <li>Frontend membangun transaksi atau pesan.</li>
-  <li>Wallet menampilkan detail dan meminta persetujuan.</li>
-  <li>Wallet menandatangani dengan private key.</li>
-  <li>Transaksi dikirim ke RPC, lalu ke mempool.</li>
-  <li>Validator mengeksekusi dan memasukkan ke blok.</li>
-  <li>Receipt memberi status berhasil atau gagal.</li>
-  <li>Konfirmasi atau finality menentukan kapan aman dianggap selesai.</li>
+  <li>Cocokkan jaringan, penerima, aset, jumlah, dan estimasi biaya di wallet.</li>
+  <li>Setelah menyetujui, catat hash transaksi dan jaringan yang dipakai.</li>
+  <li>Cari receipt. Periksa status eksekusi, biaya, dan hasil transfer.</li>
+  <li>Tunggu finalitas sesuai kebutuhan. Untuk ERC-4337, periksa juga hasil operasi pengguna.</li>
 </ol>

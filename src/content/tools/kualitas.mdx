@@ -8,7 +8,7 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 12<span class="chapter-type">KUALITAS</span></p>
-  <h2>Ukur yang penting, jangan mengejar angka yang mudah.</h2>
+  <h2>Baca coverage dan bandingkan pemakaian gas</h2>
   <p class="chapter-lead">Coverage, gas, ukuran kontrak, format, dan lint adalah alat bantu keputusan. Tidak satu pun boleh menjadi satu-satunya alasan sebuah kontrak dianggap siap.</p>
   <ul class="goals">
     <li>Menjalankan coverage dan membaca batasannya.</li>
@@ -43,24 +43,26 @@ Untuk source map yang akurat, `forge coverage` mematikan optimizer dan `via_ir` 
 
 <div class="code-block">
   <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-12-gas">Salin</button></div>
-  <Snippet id="code-12-gas" lang="bash" code={`# laporan gas per test
+  <Snippet id="code-12-gas" lang="bash" code={`# laporan per kontrak dan fungsi
   forge test --gas-report
 
-  # simpan snapshot
-  forge snapshot
+  # simpan acuan untuk unit test dengan input tetap
+  forge snapshot --match-contract MiniVaultTest --match-test '^test_'
 
-  # bandingkan dengan snapshot sebelumnya
-  forge snapshot --diff
+  # setelah mengubah kode, bandingkan dengan acuan
+  forge snapshot --match-contract MiniVaultTest --match-test '^test_' --diff
 
-  # gagal bila gas berubah dari snapshot
-  forge snapshot --check`} />
+  # periksa tanpa menimpa acuan
+  forge snapshot --match-contract MiniVaultTest --match-test '^test_' --check`} />
 </div>
 
-Snapshot gas berguna untuk melihat perubahan yang tidak disengaja. Tetapi gas dapat berubah karena compiler, optimizer, atau urutan test. Jangan memakai `--check` secara buta di CI tanpa memahami sumber variasi. Untuk kontrak yang sensitif biaya, tinjau perubahan besar secara manual.
+Siapkan `MiniVaultTest` di Bab 20 terlebih dahulu. Pada laporan fungsi, bandingkan nilai minimum, median, maksimum dan jumlah panggilan. Menulis saldo dari nol bisa memakai gas berbeda dari memperbarui saldo yang sudah ada. `--gas-report` mengaktifkan isolasi panggilan. `forge snapshot` mencatat biaya per test ke `.gas-snapshot`, termasuk pekerjaan test itu sendiri. Bandingkan pengukuran dengan metode, input, profil, compiler, optimizer dan EVM yang sama.
+
+Gas mengukur kerja EVM. Untuk transaksi biasa di Anvil, hitung biaya eksekusi dalam wei dari `gasUsed × effectiveGasPrice` pada receipt. Nilai setoran 1 ETH terpisah dari biaya itu. `cast estimate` memberi perkiraan sebelum transaksi. Gunakan receipt untuk melihat pemakaian sesungguhnya.
 
 ### Ukuran kontrak
 
-EIP-170 membatasi runtime code kontrak pada 24.576 byte. `forge build --sizes` menunjukkan ukuran setiap kontrak. Jika mendekati batas, pertimbangkan memindahkan logika ke library, memecah kontrak, atau meninjau dependency yang tidak terpakai. Mengaktifkan optimizer bisa mengurangi ukuran, tetapi bukan jaminan.
+Untuk target Prague, EIP-170 membatasi kode runtime hingga 24.576 byte. EIP-3860 membatasi kode inisialisasi hingga 49.152 byte, termasuk argumen constructor. Jalankan `forge build --sizes` dengan pengaturan deploy. Periksa kedua kolom ukuran dan sisakan ruang untuk argumen saat menghitung batas inisialisasi.
 
 <div class="term">
   <div class="term-head"><span>forge build --sizes</span><span>contoh bentuk tabel</span></div>
@@ -82,11 +84,11 @@ Angka di atas adalah ilustrasi, bukan hasil kontrak tertentu. Margin kecil berar
   # lint source
   forge lint
 
-  # cek selector collision
-  forge selectors collision`} />
+  # bandingkan selector dua kontrak latihan
+  forge selectors collision Counter MiniVault`} />
 </div>
 
-Format yang konsisten mengurangi noise di review. Lint menangkap pola berisiko seperti unchecked call, tx.origin, atau event yang tidak di-index. Jangan menganggap lint bersih sebagai audit. Lint hanya melihat pola yang dikenal, bukan desainmu.
+`forge fmt` menulis ulang format, sementara `forge fmt --check` melaporkan perbedaan. Tinjau setiap temuan `forge lint`. Dua kontrak terpisah boleh memiliki selector `owner()` yang sama. Perhatikan konflik jika satu alamat harus meneruskan panggilan ke beberapa implementasi.
 
 ### Gate yang masuk akal
 

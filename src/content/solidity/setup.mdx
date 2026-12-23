@@ -9,20 +9,26 @@ import Snippet from "../../components/Snippet.astro"
 <header class="chapter-head">
   <p class="chapter-mark">Bab 02<span class="chapter-type">PRAKTIK</span></p>
   <h2>Alat dan deploy pertama.</h2>
-  <p class="chapter-lead">Hari ini kamu akan menulis, mengompilasi, menguji, dan men-deploy satu kontrak kecil ke testnet. Tujuannya bukan kontraknya, tetapi memahami alurnya.</p>
+  <p class="chapter-lead">Jalankan Counter dengan akun simulasi. Tambah nilainya, lalu periksa siapa yang boleh mengembalikannya ke nol. Kamu bisa menyelesaikan bab ini tanpa wallet atau ETH sungguhan.</p>
   <ul class="goals">
     <li>Menjalankan alur compile dan deploy di Remix.</li>
     <li>Menyiapkan proyek Foundry dan menjalankan test pertama.</li>
     <li>Membedakan testnet, mainnet, dan jaringan lokal.</li>
-    <li>Menyimpan private key dan RPC URL dengan aman.</li>
+    <li>Membedakan batas versi di kode dan versi compiler yang dipakai.</li>
   </ul>
 </header>
 
-### Pilih alat, bukan agama
+### Versi untuk latihan
+
+`pragma solidity ^0.8.39;` mengizinkan compiler mulai 0.8.39 hingga sebelum 0.9.0. Pragma hanya memeriksa kecocokan setiap file. Pilih **solc 0.8.39** secara eksplisit agar hasil lokal dan pengujian tim memakai compiler yang sama. Rilis ini memperbaiki penyalinan struct bersarang yang saling tumpang tindih di storage.
+
+Gunakan **Foundry 1.7.1** dan **OpenZeppelin Contracts 5.6.1**. File pustaka ini memakai rentang versi 0.8.x. Solidity 0.9.0 sudah dirilis, tetapi tidak memenuhi rentang tersebut. Lihat <a href="#testing">langkah migrasi di Bab 20</a> sebelum mengubah versi.
+
+Target EVM menentukan instruksi yang boleh dihasilkan compiler. Kita pilih **Prague** secara eksplisit agar Remix dan Foundry memakai aturan yang sama, termasuk dukungan penyimpanan sementara sejak Cancun. Default solc 0.8.39 adalah Osaka. Periksa dukungan jaringan tujuan sebelum memilih target. Jika target berubah, ulangi pengujian.
 
 <div class="table-wrap">
   <table>
-    <caption>Ketiganya bisa menghasilkan kontrak yang sama. Pilih berdasarkan kebutuhan, bukan popularitas.</caption>
+    <caption>Remix untuk mencoba satu file. Contoh proyek dan pengujian di seri ini memakai Foundry.</caption>
     <thead>
       <tr><th scope="col">Alat</th><th scope="col">Kelebihan</th><th scope="col">Cocok untuk</th></tr>
     </thead>
@@ -43,11 +49,11 @@ import Snippet from "../../components/Snippet.astro"
   </li>
   <li>
     <strong>Tempel kontrak dan compile</strong>
-    <p>Buka tab Solidity Compiler, pilih versi yang cocok dengan pragma, lalu tekan Compile. Perhatikan peringatan, bukan hanya error.</p>
+    <p>Salin kontrak `src/Counter.sol` di bawah. Pada Solidity Compiler pilih 0.8.39, buka pengaturan lanjutan, pilih EVM `prague` dan aktifkan optimizer dengan 200 runs. Tekan Compile dan baca setiap peringatan.</p>
   </li>
   <li>
     <strong>Pilih environment</strong>
-    <p>Untuk latihan awal, pilih <em>Remix VM</em>. Saldo dan akun disimulasikan di browser. Setelah paham, ganti ke <em>Injected Provider - MetaMask</em> dan pilih Sepolia.</p>
+    <p>Pada Deploy &amp; Run Transactions, pilih Remix VM yang mendukung Prague atau lebih baru. Catat akun pertama sebagai pemilik dan biarkan Value tetap 0.</p>
   </li>
   <li>
     <strong>Deploy dan panggil</strong>
@@ -55,54 +61,50 @@ import Snippet from "../../components/Snippet.astro"
   </li>
   <li>
     <strong>Baca kegagalan</strong>
-    <p>Coba kirim `0` ke fungsi yang memakai `require`. Transaksi gagal, state kembali, tetapi gas tetap dibayar. Ini pengalaman pertama yang wajib kamu rasakan.</p>
+    <p>Ganti ke akun kedua, lalu panggil `reset()`. Kontrak menolak dengan `NotOwner` dan nilai tetap 1. Kembali ke akun pertama, jalankan `reset()`, lalu `decrement()`. Kali ini alasan kegagalannya `AlreadyZero()`.</p>
   </li>
 </ol>
 
 ### Jalur proyek: Foundry
 
-Foundry memasang compiler, test runner, dan alat deploy dalam satu binary. Test ditulis dalam Solidity, sehingga kamu berlatih bahasa yang sama.
+Siapkan Git dan ikuti <a href="../tools/#pasang">panduan pemasangan foundryup</a>. Jalankan contoh terminal di Bash (Git Bash atau WSL di Windows). Buat proyek baru di luar folder situs ini. Opsi `--empty` melewati contoh Counter bawaan dan `--no-deps` memungkinkan kita memilih versi pustaka pengujian.
 
 <div class="code-block">
   <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-02a">Salin</button></div>
-  <Snippet id="code-02a" lang="bash" code={`# pasang foundryup lebih dulu: https://book.getfoundry.sh
-  foundryup
-
-  mkdir proyek-latihan && cd proyek-latihan
-  forge init
-
-  # struktur awal
-  # src/     kontrak
-  # test/    test Solidity
-  # script/  script deploy
-  # lib/     dependency
-
-  forge build
-  forge test -vvv`} />
+  <Snippet id="code-02a" lang="bash" code={`foundryup --install v1.7.1
+  forge --version
+  forge init --empty --no-deps proyek-latihan
+  cd proyek-latihan
+  forge install foundry-rs/forge-std@v1.18.0
+  forge install OpenZeppelin/openzeppelin-contracts@v5.6.1`} />
 </div>
 
-Untuk OpenZeppelin, pasang sebagai dependency agar versinya terkunci:
+Pastikan `forge --version` menampilkan 1.7.1. Ganti isi `foundry.toml` proyek baru dengan konfigurasi berikut. `remappings` menghubungkan nama di `import` dengan folder lokal. Jika proyek sudah memiliki bagian `[profile.default]`, gabungkan nilainya tanpa menduplikasi bagian itu.
 
 <div class="code-block">
-  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-02b">Salin</button></div>
-  <Snippet id="code-02b" lang="bash" code={`forge install OpenZeppelin/openzeppelin-contracts
-
-  # kalau remapping belum otomatis
-  # tambahkan di foundry.toml:
-  # remappings = ["@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/"]`} />
+  <div class="code-head"><span>foundry.toml</span><button class="copy-btn" type="button" data-copy-target="code-02b">Salin</button></div>
+  <Snippet id="code-02b" lang="toml" code={`[profile.default]
+  src = "src"
+  test = "test"
+  libs = ["lib"]
+  solc = "0.8.39"
+  evm_version = "prague"
+  optimizer = true
+  optimizer_runs = 200
+  via_ir = false
+  remappings = [
+    "forge-std/=lib/forge-std/src/",
+    "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/"
+  ]`} />
 </div>
 
-Kalau memakai Hardhat atau proyek JavaScript, padanannya:
+Periksa konfigurasi yang benar-benar dibaca Forge. `forge-std` 1.18.0 menyediakan alat bantu pengujian seperti `assertEq`. Simpan konfigurasi dan referensi commit kedua pustaka bersama proyek. Saat pertama kali mengompilasi, Forge mungkin perlu mengunduh solc.
 
 <div class="code-block">
   <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-02c">Salin</button></div>
-  <Snippet id="code-02c" lang="bash" code={`npm init -y
-  npm install --save-dev hardhat
-  npx hardhat init
-
-  npm install @openzeppelin/contracts
-  npx hardhat compile
-  npx hardhat test`} />
+  <Snippet id="code-02c" lang="bash" code={`forge config
+  forge remappings
+  git submodule status`} />
 </div>
 
 ### Kontrak pertama dan test-nya
@@ -112,21 +114,22 @@ Simpan sebagai `src/Counter.sol`. Perhatikan bahwa kontrak ini sudah memakai emp
 <div class="code-block">
   <div class="code-head"><span>src/Counter.sol</span><button class="copy-btn" type="button" data-copy-target="code-02d">Salin</button></div>
   <Snippet id="code-02d" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   contract Counter {
       uint256 public count;
       address public immutable owner;
 
       event CountChanged(uint256 indexed newCount, address indexed by);
-      error NotOwner();
+      error NotOwner(address caller);
+      error AlreadyZero();
 
       constructor() {
           owner = msg.sender;
       }
 
       modifier onlyOwner() {
-          if (msg.sender != owner) revert NotOwner();
+          if (msg.sender != owner) revert NotOwner(msg.sender);
           _;
       }
 
@@ -136,7 +139,7 @@ Simpan sebagai `src/Counter.sol`. Perhatikan bahwa kontrak ini sudah memakai emp
       }
 
       function decrement() external onlyOwner {
-          require(count > 0, "Counter: sudah nol");
+          if (count == 0) revert AlreadyZero();
           count -= 1;
           emit CountChanged(count, msg.sender);
       }
@@ -151,7 +154,7 @@ Simpan sebagai `src/Counter.sol`. Perhatikan bahwa kontrak ini sudah memakai emp
 <div class="code-block">
   <div class="code-head"><span>test/Counter.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-02e">Salin</button></div>
   <Snippet id="code-02e" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   import {Test} from "forge-std/Test.sol";
   import {Counter} from "../src/Counter.sol";
@@ -170,21 +173,28 @@ Simpan sebagai `src/Counter.sol`. Perhatikan bahwa kontrak ini sudah memakai emp
       }
 
       function testDecrementRevertSaatNol() public {
-          vm.expectRevert("Counter: sudah nol");
+          vm.expectRevert(Counter.AlreadyZero.selector);
           counter.decrement();
       }
 
       function testHanyaOwnerBisaReset() public {
           counter.increment();
           vm.prank(pengguna);
-          vm.expectRevert(Counter.NotOwner.selector);
+          vm.expectRevert(abi.encodeWithSelector(Counter.NotOwner.selector, pengguna));
           counter.reset();
           assertEq(counter.count(), 1);
       }
   }`} />
 </div>
 
-Jalankan `forge test -vvv`. Kalau ketiga test lulus, kamu sudah punya fondasi yang lebih kuat daripada deploy manual tanpa test. Perhatikan `vm.prank`: ia mengubah `msg.sender` untuk panggilan berikutnya, sehingga kamu bisa menguji akses tanpa akun sungguhan.
+Simpan file kedua sebagai `test/Counter.t.sol`. `setUp()` membuat Counter baru sebelum setiap pengujian. `vm.prank` mengganti pemanggil berikutnya. `expectRevert` mencocokkan selector error dan, untuk `NotOwner`, alamat yang ditolak. Jalankan perintah berikut dan periksa ketiga hasilnya.
+
+<div class="code-block">
+  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-02f">Salin</button></div>
+  <Snippet id="code-02f" lang="bash" code={`forge build
+  forge test --match-contract CounterTest -vvv
+  forge inspect Counter abi`} />
+</div>
 
 ### Testnet, mainnet, dan jaringan lokal
 
@@ -201,21 +211,7 @@ Jalankan `forge test -vvv`. Kalau ketiga test lulus, kamu sudah punya fondasi ya
   </table>
 </div>
 
-Deploy ke testnet membutuhkan RPC URL dan private key akun uji. Jangan pernah menulis private key di file yang ikut Git. Pakai environment variable dan akun khusus yang tidak menyimpan aset berharga.
-
-<div class="code-block">
-  <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-02f">Salin</button></div>
-  <Snippet id="code-02f" lang="bash" code={`# .env (jangan di-commit)
-  SEPOLIA_RPC_URL=https://sepolia.infura.io/v3/KEY_KAMU
-  PRIVATE_KEY=0x...        # akun uji, bukan akun utama
-
-  # deploy dengan Foundry
-  forge script script/Deploy.s.sol:Deploy \\
-    --rpc-url $SEPOLIA_RPC_URL \\
-    --private-key $PRIVATE_KEY \\
-    --broadcast \\
-    --verify`} />
-</div>
+Untuk latihan lokal, Forge menjalankan EVM sendiri. Setelah compiler dan pustaka tersedia di komputer, coba `forge test --offline`. Simpan latihan Sepolia untuk <a href="#testing">Bab 20</a>.
 
 <aside class="warn">
   <span class="note-label">Kebiasaan yang mencegah bencana</span>
@@ -224,9 +220,9 @@ Deploy ke testnet membutuhkan RPC URL dan private key akun uji. Jangan pernah me
 
 <div class="practice">
   <span class="note-label">Latihan</span>
-  <p>Deploy `Counter` ke Sepolia. Lalu panggil `decrement` dari akun lain. Apa yang terjadi, dan berapa gas yang tetap dibayar?</p>
+  <p>Di Remix VM, panggil `decrement()` dari akun lain saat nilai sudah nol. Error mana yang muncul lebih dulu? Apa bedanya simulasi gagal dan transaksi gagal di jaringan?</p>
   <details>
     <summary>Lihat jawaban</summary>
-    <p>Transaksi revert dengan custom error `NotOwner()`. State tidak berubah, tetapi gas yang sudah dipakai untuk eksekusi tetap dibayar. Besarnya kecil karena kegagalan terjadi di awal fungsi, tetapi bukan nol. Ini alasan pengecekan murah sebaiknya diletakkan di depan.</p>
+    <p>`onlyOwner` berjalan lebih dulu, jadi `NotOwner(alamat)` muncul sebelum pengecekan nol. Simulasi lokal tidak menghabiskan ETH jaringan. Transaksi yang masuk blok tetap membayar gas terpakai sekalipun perubahannya batal.</p>
   </details>
 </div>

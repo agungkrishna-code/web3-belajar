@@ -6,16 +6,22 @@
     "dev": "astro dev",
     "build": "astro build && node scripts/offline.mjs",
     "preview": "astro preview",
-    "check": "astro check",
+    "check": "astro check && node curriculum/check.mjs",
+    "lint": "biome lint --diagnostic-level=warn src scripts tests curriculum/check.mjs curriculum/examples.mjs astro.config.mjs playwright.config.ts",
+    "format": "biome format --write src scripts tests curriculum/check.mjs curriculum/examples.mjs astro.config.mjs playwright.config.ts",
+    "format:check": "biome format src scripts tests curriculum/check.mjs curriculum/examples.mjs astro.config.mjs playwright.config.ts",
+    "test:unit": "node --test \"tests/unit/*.test.ts\"",
+    "check:examples": "npm run build && npm --prefix curriculum test",
+    "review:curriculum": "node curriculum/check.mjs --online",
     "test": "npm run build && playwright test --project=chromium",
     "test:browsers": "npm run build && playwright test",
     "preview:compressed": "node scripts/serve.mjs"
   },
   "dependencies": {
-    "@astrojs/mdx": "^8.2.0",
-    "@astrojs/react": "^7.1.10",
+    "@astrojs/mdx": "^8.2.1",
+    "@astrojs/react": "^7.1.11",
     "@tailwindcss/vite": "^4.3.5",
-    "astro": "^7.5.2",
+    "astro": "^7.5.3",
     "lucide-react": "^1.94.0",
     "nanostores": "^1.5.5",
     "react": "^19.3.1",
@@ -25,7 +31,8 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@playwright/test": "^1.66.0",
+    "@biomejs/biome": "2.6.12",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
@@ -34,7 +41,10 @@
     "typescript": "^5.9.3"
   },
   "overrides": {
-    "css-what": "^8.1.0"
+    "css-what": "^8.1.0",
+    "svgo": {
+      "css-select": "7.0.0"
+    }
   },
   "engines": {
     "node": ">=22.23.4"

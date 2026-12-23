@@ -9,8 +9,8 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 17<span class="chapter-type">PROYEK</span></p>
-  <h2>Denominasi: satu dashboard kecil yang memakai semua fondasi.</h2>
-  <p class="chapter-lead">Proyek ini menampilkan daftar token dari route API sendiri, memvalidasi respons di runtime, menyimpan nilai besar sebagai string di wire, menghitung dengan BigInt, dan menampilkan loading, error, serta empty state. Tidak ada wallet dan tidak ada dana. Tujuannya membuktikan fondasi, bukan membangun dApp lengkap.</p>
+  <h2>Denominasi: tampilkan jumlah token sampai digit terakhir</h2>
+  <p class="chapter-lead">Buat tabel aset dengan React dan Next.js. Server lokal mengirim jumlah dalam bentuk teks. Klien memeriksa setiap baris, mengubah jumlah ke BigInt, lalu menempatkan tanda desimal sesuai aset. Semua data contoh, tanpa dompet atau dana.</p>
   <ul class="goals">
     <li>Membuat proyek Next.js App Router dengan TypeScript.</li>
     <li>Menulis route handler yang mengembalikan data bertipe.</li>
@@ -22,7 +22,7 @@ import Snippet from "../../components/Snippet.astro"
 ### Yang akan dibangun
 
 <ul>
-  <li>Route `/api/tokens` mengembalikan tiga token contoh dengan `supplyWei` sebagai string.</li>
+  <li>Route `/api/tokens` mengembalikan tiga aset contoh dengan `supplyWei` sebagai string. Nama kolom ini mengikuti API latihan: isinya unit terkecil tiap aset. Hanya ETH yang memakai satuan wei.</li>
   <li>Halaman utama menampilkan tabel simbol, desimal, dan supply yang diformat.</li>
   <li>Tombol muat ulang memanggil API lagi. Request lama dibatalkan saat komponen dilepas.</li>
   <li>State loading, error, empty, dan success ditampilkan dengan jelas.</li>
@@ -31,26 +31,30 @@ import Snippet from "../../components/Snippet.astro"
 
 ### 01. Membuat proyek
 
+Pasang Node.js 24 LTS dan Git. Buka terminal di luar folder buku ini. Kamu perlu internet untuk mengunduh paket. Jalankan satu baris demi satu dan berhenti bila ada pesan gagal. Perintah pertama harus menampilkan `v24` di awal.
+
 <div class="code-block">
   <div class="code-head"><span>terminal</span><button class="copy-btn" type="button" data-copy-target="code-17-init">Salin</button></div>
-  <Snippet id="code-17-init" lang="bash" code={`npx create-next-app@latest denominasi
-  # TypeScript: Yes
-  # ESLint: Yes
-  # Tailwind: pilihanmu
-  # src/: No
-  # App Router: Yes
-  # Turbopack: pilihanmu
-  # import alias: @/*
-
-  cd denominasi
-  npm run dev`} />
+  <Snippet id="code-17-init" lang="bash" code={`node --version
+npm --version
+git --version
+npx create-next-app@16.5.3 denominasi --ts --app --empty --use-npm --no-src-dir --no-tailwind --eslint --import-alias "@/*" --yes
+cd denominasi
+npm install --save-exact next@16.5.3 react@19.3.1 react-dom@19.3.1
+npm install --save-dev --save-exact typescript@6.0.3 eslint-config-next@16.5.3
+npm pkg set "scripts.typecheck=next typegen && tsc --noEmit"
+npm ls next react react-dom typescript eslint-config-next --depth=0`} />
 </div>
 
-Buka `http://localhost:3000`. Pastikan halaman default muncul tanpa error sebelum menambah file. Kalau langkah ini gagal, perbaiki dulu Node, npm, dan jaringan.
+Cocokkan versi di baris terakhir. TypeScript 6.0.3 cocok dengan batas versi `eslint-config-next@16.5.3`. Pertahankan versi ini selama latihan. `next typegen` membuat tipe rute yang dipakai templat sebelum `tsc` memeriksa kode. Jalankan ESLint terpisah karena `next build` tidak menjalankannya.
+
+Buka `tsconfig.json`. Di dalam `compilerOptions`, ubah `target` menjadi `"ES2022"` agar TypeScript menerima literal seperti `1n`. Pastikan `"strict": true` dan `"paths": { "@/*": ["./*"] }`. Pertahankan pengaturan lain. Jalankan `npm run dev`, buka alamat lokal di terminal (biasanya `http://localhost:3000`), lalu hentikan server dengan Ctrl+C setelah halaman awal tampil.
 
 ### 02. Struktur file
 
-<div class="file-tree">{"denominasi/\n|-- app/\n|   |-- api/\n|   |   `-- tokens/\n|   |       `-- route.ts       respons JSON\n|   |-- layout.tsx\n|   `-- page.tsx               server component\n|-- components/\n|   `-- token-board.tsx        client component\n|-- lib/\n|   |-- units.ts               parse dan format BigInt\n|   `-- tokens.ts              fetch dan validasi\n|-- types/\n|   `-- token.ts\n`-- package.json"}</div>
+Buat folder dan file yang belum ada. Pertahankan `app/layout.tsx` dari templat. Ganti isi `app/page.tsx` pada langkah 08.
+
+<div class="file-tree">{"denominasi/\n|-- app/\n|   |-- api/\n|   |   `-- tokens/\n|   |       `-- route.ts       respons JSON\n|   |-- layout.tsx\n|   `-- page.tsx               komponen server\n|-- components/\n|   `-- token-board.tsx        komponen klien\n|-- lib/\n|   |-- units.ts               format BigInt\n|   `-- tokens.ts              fetch dan validasi\n|-- types/\n|   `-- token.ts\n|-- package.json\n|-- package-lock.json\n`-- tsconfig.json"}</div>
 
 ### 03. Tipe bersama
 
@@ -76,48 +80,31 @@ Buka `http://localhost:3000`. Pastikan halaman default muncul tanpa error sebelu
   };`} />
 </div>
 
-`TokenDto` memakai `Omit` untuk mengganti satu field. Ini lebih aman daripada menulis ulang seluruh bentuk, karena field baru otomatis mengikuti.
+`TokenDto` menjelaskan data yang dikirim lewat JSON. `Omit` membentuk tipe tanpa `supplyWei`, lalu `&` menambahkan kembali properti itu dengan tipe `string`. `Token` menyimpan hasil konversinya di memori.
 
 ### 04. Konversi unit
 
 <div class="code-block">
   <div class="code-head"><span>lib/units.ts</span><button class="copy-btn" type="button" data-copy-target="code-17-units">Salin</button></div>
-  <Snippet id="code-17-units" lang="ts" code={`export function parseUnits(value: string, decimals: number): bigint {
-    const text = value.trim();
-    if (!/^\\d+(\\.\\d*)?$/.test(text)) {
-      throw new Error("Format angka tidak valid");
-    }
-    const [whole, fraction = ""] = text.split(".");
-    if (fraction.length > decimals) {
-      throw new Error(\`Maksimal \${decimals} desimal\`);
-    }
-    const padded = (fraction + "0".repeat(decimals)).slice(0, decimals);
-    return BigInt(whole) * 10n ** BigInt(decimals) + BigInt(padded || "0");
+  <Snippet id="code-17-units" lang="ts" code={`export function formatUnits(value: bigint, decimals: number): string {
+  if (value < 0n || !Number.isInteger(decimals) || decimals < 0 || decimals > 18) {
+    throw new Error("Jumlah atau desimal di luar batas latihan");
   }
-
-  export function formatUnits(
-    value: bigint,
-    decimals: number,
-    maxFraction = 4
-  ): string {
-    const base = 10n ** BigInt(decimals);
-    const whole = value / base;
-    const raw = (value % base).toString().padStart(decimals, "0");
-    const fraction = raw.slice(0, maxFraction).replace(/0+$/, "");
-    return fraction ? \`\${whole}.\${fraction}\` : whole.toString();
-  }
-
-  export function groupDigits(value: string): string {
-    return value.replace(/\\B(?=(\\d{3})+(?!\\d))/g, ".");
-  }`} />
+  const base = 10n ** BigInt(decimals);
+  const whole = new Intl.NumberFormat("id-ID").format(value / base);
+  const fraction = (value % base).toString().padStart(decimals, "0").replace(/0+$/, "");
+  return fraction ? \`\${whole},\${fraction}\` : whole;
+}`} />
 </div>
+
+Contoh ini menerima 0 sampai 18 desimal sesuai pilihan aset di proyek. Token lain bisa punya aturan berbeda. `padStart` mengisi nol di depan sisa pembagian. Hanya nol di ujung kanan pecahan yang dibuang. Dengan begitu `formatUnits(1n, 18)` menghasilkan `0,000000000000000001`.
 
 ### 05. Route API
 
 <div class="code-block">
   <div class="code-head"><span>app/api/tokens/route.ts</span><button class="copy-btn" type="button" data-copy-target="code-17-route">Salin</button></div>
   <Snippet id="code-17-route" lang="ts" code={`import { NextResponse } from "next/server";
-  import type { TokenDto } from "@/types/token";
+  import type { TokenDto, TokensResponse } from "@/types/token";
 
   const tokens: TokenDto[] = [
     {
@@ -133,13 +120,13 @@ Buka `http://localhost:3000`. Pastikan halaman default muncul tanpa error sebelu
       symbol: "USDC",
       name: "USD Coin",
       decimals: 6,
-      supplyWei: "25000000000000",
+      supplyWei: "25000000000001",
       verified: true
     },
     {
-      id: "vault",
-      symbol: "VLT",
-      name: "MiniVault",
+      id: "contoh",
+      symbol: "CTH",
+      name: "Token Contoh",
       decimals: 18,
       supplyWei: "1000000000000000000000000",
       verified: false
@@ -147,10 +134,8 @@ Buka `http://localhost:3000`. Pastikan halaman default muncul tanpa error sebelu
   ];
 
   export async function GET() {
-    return NextResponse.json({
-      data: tokens,
-      fetchedAt: Date.now()
-    });
+    const body: TokensResponse = { data: tokens, fetchedAt: Date.now() };
+    return NextResponse.json(body);
   }`} />
 </div>
 
@@ -160,7 +145,7 @@ Dalam aplikasi nyata, data ini datang dari database atau indeks. Route handler t
 
 <div class="code-block">
   <div class="code-head"><span>lib/tokens.ts</span><button class="copy-btn" type="button" data-copy-target="code-17-fetch">Salin</button></div>
-  <Snippet id="code-17-fetch" lang="ts" code={`import type { Token, TokenDto, TokensResponse } from "@/types/token";
+  <Snippet id="code-17-fetch" lang="ts" code={`import type { Token, TokenDto } from "@/types/token";
 
   function isRecord(value: unknown): value is Record<string, unknown> {
     return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -168,18 +153,19 @@ Dalam aplikasi nyata, data ini datang dari database atau indeks. Route handler t
 
   function parseDto(value: unknown): TokenDto {
     if (!isRecord(value)) throw new Error("Token bukan object");
-    if (typeof value.id !== "string") throw new Error("id tidak valid");
-    if (typeof value.symbol !== "string") throw new Error("symbol tidak valid");
-    if (typeof value.name !== "string") throw new Error("name tidak valid");
-    if (typeof value.decimals !== "number" || !Number.isInteger(value.decimals)) {
+    if (typeof value.id !== "string" || !value.id.trim()) throw new Error("id kosong");
+    if (typeof value.symbol !== "string" || !value.symbol.trim()) throw new Error("Simbol kosong");
+    if (typeof value.name !== "string" || !value.name.trim()) throw new Error("Nama kosong");
+    if (typeof value.decimals !== "number" || !Number.isInteger(value.decimals)
+        || value.decimals < 0 || value.decimals > 18) {
       throw new Error("decimals tidak valid");
     }
-    if (typeof value.supplyWei !== "string" || !/^\\d+$/.test(value.supplyWei)) {
-      throw new Error("supplyWei harus string digit");
+    if (typeof value.supplyWei !== "string" || !/^\\d{1,78}$/.test(value.supplyWei)) {
+      throw new Error("supplyWei harus berupa teks berisi 1 sampai 78 digit");
     }
     if (typeof value.verified !== "boolean") throw new Error("verified tidak valid");
     return {
-      id: value.id,
+      id: value.id.trim(),
       symbol: value.symbol,
       name: value.name,
       decimals: value.decimals,
@@ -189,10 +175,12 @@ Dalam aplikasi nyata, data ini datang dari database atau indeks. Route handler t
   }
 
   function toToken(dto: TokenDto): Token {
-    return { ...dto, supplyWei: BigInt(dto.supplyWei) };
+    const supplyWei = BigInt(dto.supplyWei);
+    if (supplyWei >= 2n ** 256n) throw new Error("Jumlah melebihi uint256");
+    return { ...dto, supplyWei };
   }
 
-  export async function fetchTokens(signal?: AbortSignal): Promise<Token[]> {
+  export async function fetchTokens(signal: AbortSignal): Promise<Token[]> {
     const response = await fetch("/api/tokens", {
       headers: { Accept: "application/json" },
       signal
@@ -202,26 +190,42 @@ Dalam aplikasi nyata, data ini datang dari database atau indeks. Route handler t
       throw new Error(\`HTTP \${response.status}\`);
     }
 
+    if (response.status === 204) return [];
+    const type = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+    if (type !== "application/json") throw new Error("Server harus mengirim JSON");
+
     const json: unknown = await response.json();
-    if (!isRecord(json) || !Array.isArray(json.data)) {
-      throw new Error("Bentuk respons tidak dikenal");
+    if (!isRecord(json) || !Array.isArray(json.data)
+        || typeof json.fetchedAt !== "number" || !Number.isSafeInteger(json.fetchedAt)
+        || json.fetchedAt < 0) {
+      throw new Error("Daftar atau waktu pengambilan tidak valid");
     }
 
-    return json.data.map((item) => toToken(parseDto(item)));
+    const ids = new Set<string>();
+    return json.data.map((item: unknown) => {
+      const token = toToken(parseDto(item));
+      if (ids.has(token.id)) throw new Error("Ada id token yang sama");
+      ids.add(token.id);
+      return token;
+    });
   }`} />
 </div>
 
-`response.json()` mengembalikan `any` secara bawaan. Memberinya anotasi `unknown` memaksa validasi. Setelah `parseDto`, nilai `supplyWei` adalah BigInt dan sisa aplikasi tidak perlu tahu bahwa wire memakai string.
+`unknown` meminta kita memeriksa isi JSON sebelum mengakses propertinya. `parseDto` memeriksa teks, lalu `toToken` mengubahnya ke `bigint` dan menguji batas `uint256`. Setiap `id` harus unik karena React memakainya untuk mengenali baris tabel. Untuk latihan ini, respons 204 berarti daftar kosong.
 
-### 07. Client component
+### 07. Komponen React di klien
+
+Komponen React adalah fungsi bernama dengan huruf awal kapital yang mengembalikan tampilan. Tulisan seperti `<p>{title}</p>` disebut JSX. Kurung kurawal menyisipkan hasil ekspresi JavaScript. Di file `.tsx`, TypeScript juga memeriksa tipe masukan komponen, atau *props*. Halaman nanti mengirim `title` ke `TokenBoard`.
+
+`useState` menyimpan nilai antar-render. Saat tombol diklik, `reload` meminta React menampilkan status memuat dan menaikkan nomor percobaan. Tulis `onClick={reload}` supaya React memanggil fungsi saat klik. `useEffect` menjalankan permintaan setelah komponen tampil dan setiap kali `attempt` berubah.
 
 <div class="code-block">
   <div class="code-head"><span>components/token-board.tsx</span><button class="copy-btn" type="button" data-copy-target="code-17-board">Salin</button></div>
   <Snippet id="code-17-board" lang="tsx" code={`"use client";
 
-  import { useCallback, useEffect, useState } from "react";
+  import { useEffect, useState } from "react";
   import { fetchTokens } from "@/lib/tokens";
-  import { formatUnits, groupDigits } from "@/lib/units";
+  import { formatUnits } from "@/lib/units";
   import type { Token } from "@/types/token";
 
   type State =
@@ -230,62 +234,71 @@ Dalam aplikasi nyata, data ini datang dari database atau indeks. Route handler t
     | { status: "empty" }
     | { status: "error"; message: string };
 
-  export function TokenBoard() {
+  export function TokenBoard({ title }: { title: string }) {
     const [state, setState] = useState<State>({ status: "loading" });
     const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
       const controller = new AbortController();
-      setState({ status: "loading" });
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
 
-      fetchTokens(controller.signal)
+      fetchTokens(signal)
         .then((tokens) => {
+          if (controller.signal.aborted) return;
           setState(tokens.length ? { status: "success", tokens } : { status: "empty" });
         })
         .catch((error: unknown) => {
-          if (error instanceof DOMException && error.name === "AbortError") return;
+          if (controller.signal.aborted) return;
           setState({
             status: "error",
-            message: error instanceof Error ? error.message : "Gagal memuat token"
+            message: signal.aborted ? "Waktu tunggu habis."
+              : error instanceof Error && error.message.startsWith("HTTP ")
+                ? error.message : "Gagal membaca data token."
           });
         });
 
       return () => controller.abort();
     }, [attempt]);
 
-    const retry = useCallback(() => setAttempt((value) => value + 1), []);
+    function reload() {
+      setState({ status: "loading" });
+      setAttempt((value) => value + 1);
+    }
 
-    if (state.status === "loading") return <p>Memuat token...</p>;
-    if (state.status === "empty") return <p>Belum ada token.</p>;
-    if (state.status === "error") {
+    if (state.status === "loading") return <p role="status">Memuat token...</p>;
+    if (state.status !== "success") {
       return (
         <div>
-          <p>{state.message}</p>
-          <button type="button" onClick={retry}>Coba lagi</button>
+          <p role="status">{state.status === "empty" ? "Belum ada token." : state.message}</p>
+          <button type="button" onClick={reload}>Coba lagi</button>
         </div>
       );
     }
 
     return (
-      <table>
-        <thead>
-          <tr><th>Simbol</th><th>Desimal</th><th>Supply</th></tr>
-        </thead>
-        <tbody>
-          {state.tokens.map((token) => (
-            <tr key={token.id}>
-              <td>{token.symbol}</td>
-              <td>{token.decimals}</td>
-              <td>{groupDigits(formatUnits(token.supplyWei, token.decimals, 2))}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div>
+        <button type="button" onClick={reload}>Muat ulang</button>
+        <table>
+          <caption>{title}</caption>
+          <thead>
+            <tr><th>Simbol</th><th>Desimal</th><th>Jumlah</th></tr>
+          </thead>
+          <tbody>
+            {state.tokens.map((token) => (
+              <tr key={token.id}>
+                <td>{token.symbol}</td>
+                <td>{token.decimals}</td>
+                <td>{formatUnits(token.supplyWei, token.decimals)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     );
   }`} />
 </div>
 
-Perhatikan tiga hal. `useEffect` membuat controller dan membatalkannya di cleanup. Error pembatalan tidak ditampilkan sebagai kegagalan. Tombol coba lagi menaikkan `attempt`, sehingga effect berjalan lagi tanpa memindahkan logika fetch ke event handler.
+React memanggil fungsi pembersih sebelum efek berikutnya dan saat komponen dilepas. `controller.abort()` membatalkan permintaan lama. Pemeriksaan `controller.signal.aborted` mencegah hasil lama menimpa hasil baru. Batas delapan detik berasal dari sinyal terpisah agar pengguna tetap melihat pesan saat server lambat. Dalam mode pengembangan, Strict Mode bisa menjalankan satu siklus tambahan untuk menguji pembersihan ini.
 
 ### 08. Halaman dan metadata
 
@@ -293,36 +306,42 @@ Perhatikan tiga hal. `useEffect` membuat controller dan membatalkannya di cleanu
   <div class="code-head"><span>app/page.tsx</span><button class="copy-btn" type="button" data-copy-target="code-17-page">Salin</button></div>
   <Snippet id="code-17-page" lang="tsx" code={`import { TokenBoard } from "@/components/token-board";
 
+  export const metadata = { title: "Denominasi", description: "Jumlah aset contoh" };
+
   export default function Page() {
     return (
       <main style={{ maxWidth: 880, margin: "0 auto", padding: 32 }}>
         <h1>Denominasi</h1>
         <p>Daftar token contoh. Nilai besar dihitung dengan BigInt.</p>
-        <TokenBoard />
+        <TokenBoard title="Jumlah per aset" />
       </main>
     );
   }`} />
 </div>
 
-Halaman ini server component karena tidak memakai hook. `TokenBoard` client component karena memakai state, effect, dan event handler. Batasnya jelas dan tidak ada `window` di server.
+Di App Router, `page.tsx` adalah Server Component secara bawaan. Direktif `"use client"` di `token-board.tsx` menandai batas komponen interaktif. Nilai `title` berupa teks sehingga bisa dikirim dari server ke klien.
 
 ### 09. Menjalankan dan memeriksa
 
 <div class="code-block">
   <div class="code-head"><span>terminal</span><button class="copy-btn" type="button" data-copy-target="code-17-run">Salin</button></div>
-  <Snippet id="code-17-run" lang="bash" code={`npm run dev
-  # buka http://localhost:3000
-
-  npm run build
-  # build harus lulus tanpa error tipe
-
-  npx tsc --noEmit
-  # pemeriksaan tipe tambahan
-
-  git status
-  git add app components lib types
-  git commit -m "feat: dashboard token dengan BigInt"`} />
+  <Snippet id="code-17-run" lang="bash" code={`npm run lint
+npm run typecheck
+npm run build
+npm run dev`} />
 </div>
+
+Di alamat lokal tadi, buka `/api/tokens` lalu `/`. Uji satu perubahan pada `route.ts` setiap kali. Simpan, tunggu kompilasi selesai, lalu muat ulang. Kembalikan data awal sesudah tiap uji.
+
+<ul>
+  <li>Data awal: tabel berisi tiga baris. Jumlah USDC terbaca `25.000.000,000001`. Tekan Muat ulang dan lihat permintaan baru di tab Network.</li>
+  <li>Ganti `data: tokens` dengan `data: []`. Halaman menampilkan Belum ada token dan tombol Coba lagi.</li>
+  <li>Ubah `decimals: 6` menjadi `decimals: -1`, lalu coba `supplyWei: "1.2"`. Keduanya lolos pemeriksaan tipe dasar, tetapi klien harus menolak respons.</li>
+  <li>Ganti baris `return NextResponse.json(body);` dengan `return new Response(null, { status: 503 });`. Pastikan halaman menampilkan HTTP 503. Pulihkan baris lama dan coba lagi.</li>
+  <li>Tambahkan `await new Promise(resolve => setTimeout(resolve, 9000));` di awal `GET`. Periksa pesan batas waktu, lalu hapus jeda.</li>
+</ul>
+
+Hentikan server dengan Ctrl+C. Jalankan lagi `npm run lint`, `npm run typecheck`, dan `npm run build` setelah semua perubahan uji dibatalkan.
 
 ### 10. Sebelum commit
 
@@ -330,26 +349,26 @@ Proyek ini belum memakai secret, tetapi biasakan memeriksa file yang tidak boleh
 
 <div class="code-block">
   <div class="code-head"><span>.gitignore</span><button class="copy-btn" type="button" data-copy-target="code-17-ignore">Salin</button></div>
-  <Snippet id="code-17-ignore" lang="bash" code={`node_modules
-  .next
-  out
-  .env*.local
-  .DS_Store
-
-  # Jangan pernah commit private key atau seed phrase.
-  *.pem
-  *.key`} />
+  <Snippet id="code-17-ignore" lang="text" code={`node_modules/
+.next/
+out/
+.env*
+.DS_Store
+*.pem
+*.key`} />
 </div>
 
-Jalankan `git status` dan baca daftar file sebelum `git add`. Kalau `.env.local` muncul, jangan lanjut. Perbaiki `.gitignore` lebih dulu.
+Tambahkan pola yang belum ada tanpa menghapus aturan bawaan. Baca `git status` dan `git diff`. Jika folder belum menjadi repositori, jalankan `git init -b main` di dalam `denominasi`. Periksa berkas baru juga, termasuk berkas konfigurasi templat. Pastikan `.env.local` tidak terlacak.
+
+Pilih file dengan `git add app components lib types package.json package-lock.json tsconfig.json .gitignore`. Jika ini commit pertama, sertakan juga konfigurasi templat yang sudah diperiksa. Baca `git diff --staged`. Jika semua perubahan sesuai, jalankan `git commit -m "feat: tampilkan jumlah aset dengan BigInt"`.
 
 ### Gate proyek
 
 <div class="lab" id="lab-gate">
   <div class="lab-head">
     <p class="lab-kicker">Lab 13</p>
-    <h3>Buktikan, jangan hanya merasa sudah selesai.</h3>
-    <p>Centang kriteria yang benar-benar sudah kamu periksa di proyek sendiri. Checklist tersimpan di perangkat ini. Jangan centang karena sudah membaca, centang karena sudah mencoba.</p>
+    <h3>Periksa hasil proyek Denominasi</h3>
+    <p>Centang setiap uji yang berhasil di komputermu. Daftar ini tersimpan di perangkat yang kamu pakai.</p>
   </div>
   <div class="lab-body">
     <div class="gate-head">
@@ -364,7 +383,7 @@ Jalankan `git status` dan baca daftar file sebelum `git add`. Kalau `.env.local`
       <li><label><input type="checkbox" value="states" /> Loading, error, empty, dan success punya tampilan berbeda.<small>Coba matikan route atau kembalikan array kosong.</small></label></li>
       <li><label><input type="checkbox" value="abort" /> Request dibatalkan saat komponen dilepas.<small>Periksa cleanup `useEffect` dan AbortController.</small></label></li>
       <li><label><input type="checkbox" value="secret" /> Tidak ada secret di kode client atau `NEXT_PUBLIC_`.<small>Grep repository untuk key, token, dan private key.</small></label></li>
-      <li><label><input type="checkbox" value="build" /> `npm run build` dan `tsc --noEmit` lulus.<small>Build yang gagal bukan proyek selesai.</small></label></li>
+      <li><label><input type="checkbox" value="build" /> `npm run lint`, `npm run typecheck`, dan `npm run build` lulus.<small>Periksa kembali setelah mengembalikan data awal.</small></label></li>
     </ul>
     <div class="gate-bar" role="progressbar" aria-label="Progres gate proyek" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0"> <span class="gate-fill" id="gate-fill"></span> </div>
     <p class="status" id="gate-status" role="status" aria-live="polite"></p>
@@ -377,8 +396,8 @@ Jalankan `git status` dan baca daftar file sebelum `git add`. Kalau `.env.local`
   <li>Tambahkan filter chain: `/api/tokens?chain=sepolia`. Validasi query dan kembalikan 400 untuk nilai yang tidak dikenal.</li>
   <li>Tambahkan endpoint detail `/api/tokens/[id]` yang mengembalikan 404 dengan body error yang jelas.</li>
   <li>Tambahkan pencarian simbol di client dan pastikan empty state tetap muncul saat hasil pencarian kosong.</li>
-  <li>Tambahkan kolom supply dalam unit token, bukan hanya nilai mentah. Uji token 6 desimal.</li>
-  <li>Tambahkan test unit untuk `parseUnits`: nol, satu wei, terlalu banyak desimal, dan input negatif.</li>
+  <li>Tambahkan kolom jumlah mentah dengan `token.supplyWei.toString()`. Bandingkan kedua kolom untuk USDC.</li>
+  <li>Uji `formatUnits` dengan nol, satu wei, token tanpa pecahan, dan jumlah negatif.</li>
   <li>Tambahkan workflow GitHub Actions yang menjalankan typecheck dan build.</li>
 </ul>
 

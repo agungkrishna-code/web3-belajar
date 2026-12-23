@@ -10,7 +10,7 @@ import Snippet from "../../components/Snippet.astro"
 <header class="chapter-head">
   <p class="chapter-mark">Rujukan</p>
   <h2>Glosarium dan cheatsheet.</h2>
-  <p class="chapter-lead">Tempat kembali saat ada istilah yang lupa. Ringkas, bukan pengganti bab.</p>
+  <p class="chapter-lead">Cari arti istilah di bawah atau periksa urutan kerja saat menguji proyek Denominasi.</p>
 </header>
 
 <h3>Glosarium</h3>
@@ -41,6 +41,10 @@ import Snippet from "../../components/Snippet.astro"
     <dd>Aturan browser yang membatasi request lintas origin. Server harus mengirim header izin yang sesuai.</dd>
   </div>
   <div>
+    <dt>Dependensi</dt>
+    <dd>Paket yang dibutuhkan proyek. `package.json` memisahkan paket aplikasi dan alat pengembangan seperti TypeScript.</dd>
+  </div>
+  <div>
     <dt>Discriminated union</dt>
     <dd>Union beberapa bentuk object dengan properti penanda literal, misalnya `kind` atau `status`.</dd>
   </div>
@@ -54,7 +58,7 @@ import Snippet from "../../components/Snippet.astro"
   </div>
   <div>
     <dt>fetch</dt>
-    <dd>API HTTP berbasis promise. Hanya reject saat gagal jaringan atau pembatalan, bukan saat status 4xx atau 5xx.</dd>
+    <dd>Fungsi untuk mengirim permintaan. Status 4xx dan 5xx tetap menghasilkan respons. Gangguan jaringan atau pembatalan bisa menyebabkan promise ditolak.</dd>
   </div>
   <div>
     <dt>Floating point</dt>
@@ -105,8 +109,16 @@ import Snippet from "../../components/Snippet.astro"
     <dd>Mengubah nilai JavaScript menjadi string JSON. BigInt melempar TypeError.</dd>
   </div>
   <div>
+    <dt>JSX dan TSX</dt>
+    <dd>JSX menulis tampilan di dalam JavaScript. File TypeScript yang memakai JSX berekstensi `.tsx`.</dd>
+  </div>
+  <div>
     <dt>Literal type</dt>
     <dd>Tipe yang hanya mengizinkan nilai spesifik, misalnya `"native"` atau `11155111`.</dd>
+  </div>
+  <div>
+    <dt>Lockfile</dt>
+    <dd>Catatan versi paket hasil pemasangan. npm memakai `package-lock.json` saat menjalankan `npm ci`.</dd>
   </div>
   <div>
     <dt>Microtask</dt>
@@ -130,11 +142,15 @@ import Snippet from "../../components/Snippet.astro"
   </div>
   <div>
     <dt>parseUnits</dt>
-    <dd>Konversi string desimal ke integer unit terkecil. Di Viem dan ethers, fungsi ini menangani desimal token.</dd>
+    <dd>Fungsi untuk mengubah teks desimal ke jumlah unit terkecil. `formatUnits` mengubahnya kembali menjadi teks tampilan.</dd>
   </div>
   <div>
     <dt>Promise</dt>
     <dd>Object yang mewakili hasil async dengan tiga keadaan: pending, fulfilled, rejected.</dd>
+  </div>
+  <div>
+    <dt>Props</dt>
+    <dd>Masukan yang diberikan komponen induk ke komponen React lain, misalnya judul tabel.</dd>
   </div>
   <div>
     <dt>Pull request</dt>
@@ -147,6 +163,14 @@ import Snippet from "../../components/Snippet.astro"
   <div>
     <dt>Staging area</dt>
     <dd>Tempat menyiapkan perubahan sebelum commit. Diisi dengan `git add`.</dd>
+  </div>
+  <div>
+    <dt>State dan efek React</dt>
+    <dd>`useState` menyimpan nilai antar-render. `useEffect` menyelaraskan komponen dengan sistem luar. Fungsi pembersihnya bisa membatalkan permintaan lama.</dd>
+  </div>
+  <div>
+    <dt>Strict</dt>
+    <dd>Kelompok pemeriksaan TypeScript, termasuk kemungkinan `null` dan `undefined`. Pengaturan ini tidak memeriksa isi JSON saat aplikasi berjalan.</dd>
   </div>
   <div>
     <dt>Type guard</dt>
@@ -166,7 +190,7 @@ import Snippet from "../../components/Snippet.astro"
   </div>
   <div>
     <dt>Working tree</dt>
-    <dd>File yang sedang kamu edit di disk, sebelum masuk staging.</dd>
+    <dd>Isi folder kerja di disk. File yang sudah masuk staging tetap bisa kamu edit.</dd>
   </div>
 </dl>
 
@@ -178,16 +202,16 @@ import Snippet from "../../components/Snippet.astro"
     <ul>
       <li>`map`: array baru, panjang sama.</li>
       <li>`filter`: array baru, sebagian item.</li>
-      <li>`reduce`: satu nilai, butuh nilai awal.</li>
+      <li>`reduce`: berikan nilai awal untuk menangani array kosong.</li>
       <li>`find`: satu item atau undefined.</li>
       <li>`some` / `every`: boolean.</li>
-      <li>`sort`: memutasi, wajib comparator.</li>
+      <li>`sort` mengubah array asal. `toSorted` membuat salinan terurut.</li>
     </ul>
   </div>
   <div>
     <h3>Async</h3>
     <ul>
-      <li>`Promise.all`: semua wajib sukses.</li>
+      <li>`Promise.all`: semua wajib sukses. Kegagalan tidak membatalkan pekerjaan lain.</li>
       <li>`allSettled`: tunggu semua, boleh gagal.</li>
       <li>`race`: yang pertama selesai.</li>
       <li>`any`: yang pertama sukses.</li>
@@ -226,18 +250,16 @@ import Snippet from "../../components/Snippet.astro"
   <Snippet id="code-cheat-git" lang="bash" code={`git status                 # apa yang berubah
   git diff                   # perubahan belum di-stage
   git diff --staged          # perubahan di staging
-  git add file               # pilih file
-  git add .                  # semua yang tidak di-ignore
-  git commit -m "pesan"      # snapshot dari staging
-  git log --oneline          # riwayat singkat
-  git switch -c nama-branch  # branch baru
-  git switch main            # pindah branch
-  git merge nama-branch      # gabungkan
-  git restore file           # buang perubahan working tree
-  git restore --staged file  # keluarkan dari staging
-  git revert hash            # commit pembatalan
-  git stash / git stash pop  # simpan sementara`} />
+  git log --oneline          # riwayat singkat`} />
 </div>
+
+Untuk memilih perubahan, jalankan `git add README.md`. Untuk membatalkan pilihan, gunakan `git restore --staged README.md`. Periksa `git diff --staged` sebelum commit. `git restore README.md` tanpa `--staged` menimpa isi file kerja dengan versi di index.
+
+### Pemeriksaan Denominasi
+
+Gunakan Node.js 24 LTS, Next.js 16.5.3, React dan React DOM 19.3.1 serta TypeScript 6.0.3. Setelah menyalin proyek, jalankan `npm ci` dari folder berisi lockfile. Ulangi `npm run lint`, `npm run typecheck`, lalu `npm run build` sesudah mengubah kode.
+
+Untuk menilai saran AI, cocokkan perubahan dengan dokumentasi versi terpasang dan periksa `git diff`. Uji satu wei, daftar kosong, respons 503, dan desimal salah tipe sebelum menerima perubahan.
 
 ### Cheatsheet API
 
@@ -247,7 +269,7 @@ import Snippet from "../../components/Snippet.astro"
   <li>Body response hanya bisa dibaca sekali.</li>
   <li>429: baca `Retry-After`, jangan retry agresif.</li>
   <li>401: login ulang, jangan retry buta.</li>
-  <li>5xx: retry terbatas dengan backoff.</li>
+  <li>5xx: ulangi hanya operasi yang aman diulang, dengan jeda dan batas percobaan.</li>
   <li>Jangan taruh secret di URL atau kode client.</li>
   <li>Validasi bentuk data saat runtime.</li>
 </ul>

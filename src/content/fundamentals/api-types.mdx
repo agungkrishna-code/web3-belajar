@@ -8,8 +8,8 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 14<span class="chapter-type">TIPE</span></p>
-  <h2>TypeScript hilang saat runtime. Data dari API tidak.</h2>
-  <p class="chapter-lead">Anotasi tidak mengubah JSON yang masuk. Kalau kamu menulis `const token: Token = await res.json()`, compiler percaya padamu, tetapi server belum tentu mengirim Token. Validasi runtime adalah satu-satunya cara mengetahui bentuk data yang sebenarnya.</p>
+  <h2>Memeriksa respons API sebelum menghitung jumlah token</h2>
+  <p class="chapter-lead">Anggap hasil `await res.json()` bertipe `unknown`. Periksa apakah nilainya berupa objek, apakah semua properti wajib ada, dan apakah setiap nilai memenuhi aturan aplikasi. Setelah itu baru ubah teks jumlah ke BigInt.</p>
   <ul class="goals">
     <li>Memperlakukan hasil `JSON.parse` sebagai `unknown`.</li>
     <li>Menulis type guard yang memeriksa field wajib dan tipe primitif.</li>
@@ -50,50 +50,61 @@ import Snippet from "../../components/Snippet.astro"
 
   function parseToken(value: unknown): Token {
     if (!isRecord(value)) throw new Error("token bukan object");
-    if (typeof value.id !== "string") throw new Error("id tidak valid");
-    if (typeof value.symbol !== "string") throw new Error("symbol tidak valid");
-    if (typeof value.decimals !== "number" || !Number.isInteger(value.decimals)) {
+    if (typeof value.id !== "string" || !value.id.trim()) throw new Error("id kosong");
+    if (typeof value.symbol !== "string" || !value.symbol.trim()) throw new Error("Simbol kosong");
+    if (typeof value.decimals !== "number" || !Number.isInteger(value.decimals)
+        || value.decimals < 0 || value.decimals > 18) {
       throw new Error("decimals tidak valid");
     }
-    if (typeof value.supplyWei !== "string" || !/^\\d+$/.test(value.supplyWei)) {
-      throw new Error("supplyWei harus string digit");
+    if (typeof value.supplyWei !== "string" || !/^\\d{1,78}$/.test(value.supplyWei)) {
+      throw new Error("supplyWei harus berupa teks berisi 1 sampai 78 digit");
     }
+    const supplyWei = BigInt(value.supplyWei);
+    if (supplyWei >= 2n ** 256n) throw new Error("Jumlah melebihi uint256");
 
     return {
-      id: value.id,
+      id: value.id.trim(),
       symbol: value.symbol,
       decimals: value.decimals,
-      supplyWei: BigInt(value.supplyWei)
+      supplyWei
     };
   }`} />
 </div>
 
-Fungsi ini melakukan dua hal: memeriksa bentuk dan mengubah string menjadi BigInt. Setelah `parseToken` selesai, sisa aplikasi bisa memakai `Token` dengan percaya. Batas kepercayaan ada di satu tempat, bukan tersebar di setiap komponen.
+`parseToken` menerima satu baris contoh. Latihan ini membatasi desimal pada 0 sampai 18. Batas 78 digit mengikuti panjang maksimum `uint256`, tetapi masih ada bilangan 78 digit yang terlalu besar. Karena itu fungsi memeriksa nilainya lagi setelah konversi.
 
-### Type guard atau library validasi
+### Uji respons lengkap tanpa memasang paket
 
-Untuk dua atau tiga field, type guard manual cukup. Untuk payload besar dengan nested object, union, dan pesan error yang ramah, library seperti Zod atau Valibot lebih praktis. Yang penting bukan nama library, tetapi kebiasaan: validasi di batas, jangan di tengah render.
+Tambahkan contoh ini di bawah `parseToken` dalam file `.ts` yang sama. Coba satu per satu di editor atau jalankan file berisi kedua contoh lewat `node latihan.ts` pada Node.js 24. Jalankan juga `npm run typecheck` di proyek Bab 17 karena menjalankan file saja tidak memeriksa tipe.
 
 <div class="code-block">
-  <div class="code-head"><span>zod-contoh.ts</span><button class="copy-btn" type="button" data-copy-target="code-14-zod">Salin</button></div>
-  <Snippet id="code-14-zod" lang="ts" code={`import { z } from "zod";
+  <div class="code-head"><span>latihan.ts</span><button class="copy-btn" type="button" data-copy-target="code-14-zod">Salin</button></div>
+  <Snippet id="code-14-zod" lang="ts" code={`function parseList(body: unknown): Token[] {
+    if (!isRecord(body) || !Array.isArray(body.data)) {
+      throw new Error("data harus berupa array");
+    }
+    return body.data.map(parseToken);
+  }
 
-  const TokenSchema = z.object({
-    id: z.string(),
-    symbol: z.string().min(1),
-    decimals: z.number().int().nonnegative(),
-    supplyWei: z.string().regex(/^\\d+$/)
-  });
-
-  type TokenDto = z.infer<typeof TokenSchema>;
-
-  const parsed = TokenSchema.parse(json);
-  const supply = BigInt(parsed.supplyWei);`} />
+  const row = { id: "eth", symbol: "ETH", decimals: 18, supplyWei: "1" };
+  const cases: unknown[] = [
+    { data: [row] }, { data: [] }, null,
+    { data: [{ ...row, decimals: "18" }] },
+    { data: [{ ...row, supplyWei: 1 }] },
+    { data: [{ ...row, supplyWei: (2n ** 256n).toString() }] }
+  ];
+  for (const body of cases) {
+    try {
+      console.log(parseList(body));
+    } catch (error) {
+      console.log(error instanceof Error ? error.message : "Data tidak valid");
+    }
+  }`} />
 </div>
 
-Skema memberi tipe sekaligus validasi. Kalau kamu tidak ingin menambah dependensi, tulis guard sendiri. Yang tidak boleh adalah menulis `as Token` pada data dari jaringan lalu berharap semuanya baik-baik saja.
+Dua kasus pertama menghasilkan satu token dengan `1n` dan daftar kosong. Empat sisanya harus gagal. Jika satu baris rusak, `map` berhenti dan pemanggil menerima kesalahan. Bab 17 menambah pemeriksaan nama, status verifikasi, waktu, dan ID ganda.
 
-### State yang jujur
+### Membedakan daftar kosong dari kegagalan
 
 <div class="code-block">
   <div class="code-head"><span>state.ts</span><button class="copy-btn" type="button" data-copy-target="code-14-state">Salin</button></div>
@@ -120,7 +131,7 @@ Skema memberi tipe sekaligus validasi. Kalau kamu tidak ingin menambah dependens
   }`} />
 </div>
 
-Memisahkan `empty` dari `success` mencegah UI menampilkan tabel kosong tanpa penjelasan. Menambahkan `retryable` mencegah tombol coba lagi muncul untuk error 401 yang tidak akan berubah tanpa login ulang.
+Gunakan `empty` saat daftar valid tetapi kosong. Jika bentuk respons salah, gunakan `error`. Penanda `retryable` membantu komponen menentukan kapan perlu menawarkan percobaan ulang. Untuk 401, minta pengguna masuk kembali.
 
 ### Batas BigInt di API
 
@@ -132,7 +143,7 @@ BigInt tidak bisa melewati JSON. Di server, ubah ke string sebelum `JSON.stringi
     id: string;
     symbol: string;
     decimals: number;
-    supplyWei: string; // selalu string di wire
+    supplyWei: string;
   };
 
   function toDto(token: Token): TokenDto {
@@ -157,9 +168,9 @@ BigInt tidak bisa melewati JSON. Di server, ubah ke string sebelum `JSON.stringi
 
 <div class="practice">
   <span class="note-label">Latihan</span>
-  <p>API mengirim `{"decimals":"18","supplyWei":"1000"}`. Tulis validasi yang menolak response ini dan jelaskan mengapa menolaknya lebih baik daripada memperbaiki diam-diam.</p>
+  <p>API mengirim `{"id":"eth","symbol":"ETH","decimals":"18","supplyWei":"1000"}`. Uji dengan `parseToken`. Bagian mana yang menolak respons ini?</p>
   <details>
     <summary>Lihat jawaban</summary>
-    <p>`decimals` seharusnya number, bukan string. Validasi ketat menolak bentuk yang berbeda dari kontrak. Memperbaiki diam-diam menyembunyikan perubahan API dan bisa menyebabkan bug lain, misalnya `decimals + 1` menghasilkan "181". Lebih baik gagal di batas dengan pesan jelas.</p>
+    <p>`typeof value.decimals !== "number"` menghasilkan `true` karena `"18"` berupa teks. Jika diterima begitu saja, `decimals + 1` bisa menghasilkan `"181"`. Laporkan perubahan format itu sebelum menggunakan nilainya.</p>
   </details>
 </div>

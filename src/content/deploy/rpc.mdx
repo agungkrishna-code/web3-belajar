@@ -9,7 +9,7 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 03<span class="chapter-type">FONDASI</span></p>
-  <h2>RPC adalah pintu masuk. Ia bukan chain itu sendiri.</h2>
+  <h2>Periksa jaringan yang dijawab oleh RPC.</h2>
   <p class="chapter-lead">Wallet, Foundry, dan frontend tidak berbicara langsung ke blockchain. Mereka mengirim request JSON-RPC ke sebuah node, lalu node itu menjawab berdasarkan state yang ia miliki. Siapa yang menjalankan node, seberapa cepat ia sinkron, dan seberapa besar kuotanya, adalah bagian dari sistemmu.</p>
   <ul class="goals">
     <li>Membedakan node, provider, dan wallet provider.</li>
@@ -19,7 +19,7 @@ import Snippet from "../../components/Snippet.astro"
   </ul>
 </header>
 
-### Tiga lapisan yang sering disebut "RPC"
+### Node, provider, wallet dan transport
 
 <div class="table-wrap">
   <table>
@@ -48,8 +48,7 @@ Hampir semua yang kamu lakukan di Ethereum, dari membaca saldo sampai mengirim t
     -H "Content-Type: application/json" \\
     -d '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}'
 
-  # response
-  {"jsonrpc":"2.0","id":1,"result":"0xaa36a7"}`} />
+  # Contoh jawaban: {"jsonrpc":"2.0","id":1,"result":"0xaa36a7"}`} />
 </div>
 
 `0xaa36a7` sama dengan 11155111. Kalau endpoint menjawab chain ID lain, endpoint itu bukan Sepolia, apa pun nama yang tertulis di dashboard provider.
@@ -64,11 +63,13 @@ Hampir semua yang kamu lakukan di Ethereum, dari membaca saldo sampai mengirim t
   eth_sendRawTransaction      -> mengirim transaksi yang sudah ditandatangani
   eth_getTransactionByHash    -> detail transaksi
   eth_getTransactionReceipt   -> status, blok, gas used, dan log
-  eth_call                    -> memanggil fungsi view tanpa transaksi
+  eth_call                    -> membaca atau simulasi tanpa menyimpan perubahan
   eth_getLogs                 -> membaca event pada rentang blok`} />
 </div>
 
 Foundry dan Viem membungkus method ini. Kamu tidak perlu menulis JSON mentah setiap hari, tetapi kamu perlu membacanya saat ada error. Pesan seperti `insufficient funds`, `nonce too low`, atau `execution reverted` berasal dari lapisan ini.
+
+Untuk `eth_getBalance` dan `eth_getCode`, kirim alamat serta posisi blok, misalnya `[alamat, "latest"]`. Gunakan nomor blok yang sama saat membandingkan dua penyedia. Untuk `eth_getTransactionReceipt`, kirim `[hash]`. Jawaban `null` berarti node belum menemukan receipt. Cek jaringan, nomor blok dan hash sebelum mengambil kesimpulan. Jika respons memuat `error`, baca `code` dan `message` meski HTTP mengembalikan 200.
 
 ### Memilih endpoint
 

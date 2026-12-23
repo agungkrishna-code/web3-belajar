@@ -42,21 +42,40 @@ import Snippet from "../../components/Snippet.astro"
 Viem membungkus error dengan tipe dan cause. Untuk penolakan pengguna, kode 4001 biasanya ada di dalam cause. Jangan mencocokkan seluruh string, tetapi periksa kode dan nama error jika tersedia. Tetap sediakan fallback generik.
 
 <div class="code-block">
-  <div class="code-head"><span>Helper error yang bisa ditindaklanjuti</span><button class="copy-btn" type="button" data-copy-target="code-13-error">Salin</button></div>
-  <Snippet id="code-13-error" lang="ts" code={`type UiError = { title: string; detail: string; retry: boolean };
+  <div class="code-head"><span>lib/errors.ts</span><button class="copy-btn" type="button" data-copy-target="code-13-error">Salin</button></div>
+  <Snippet id="code-13-error" lang="ts" code={`import {
+    BaseError, ChainMismatchError, ContractFunctionRevertedError,
+    HttpRequestError, InsufficientFundsError, UserRejectedRequestError,
+  } from "viem";
+
+  type UiError = { title: string; detail: string; retry: boolean };
 
   export function toUiError(error: unknown): UiError {
-    const message = error instanceof Error ? error.message : String(error);
+    const cause = error instanceof BaseError ? error.walk((item) =>
+      item instanceof UserRejectedRequestError || item instanceof InsufficientFundsError ||
+      item instanceof ChainMismatchError || item instanceof ContractFunctionRevertedError ||
+      item instanceof HttpRequestError
+    ) : error;
 
-    if (message.includes("User rejected") || message.includes("4001")) {
+    if (cause instanceof UserRejectedRequestError ||
+      (cause instanceof Error && "code" in cause && cause.code === 4001)) {
       return {
         title: "Dibatalkan di wallet",
-        detail: "Tidak ada transaksi yang dikirim. Kamu bisa mencoba lagi.",
+        detail: "Permintaan dibatalkan di wallet.",
         retry: true,
       };
     }
 
-    if (message.includes("insufficient funds")) {
+    if (cause instanceof ContractFunctionRevertedError) {
+      const name = cause.data?.errorName;
+      const detail = name === "ZeroAmount" ? "Nominal harus lebih dari nol."
+        : name === "InsufficientBalance" ? "Penarikan melebihi saldo vault."
+        : name === "EnforcedPause" ? "Pemilik sedang menjeda vault."
+        : "Kontrak menolak panggilan. Periksa fungsi dan nominal.";
+      return { title: "Revert", detail, retry: false };
+    }
+
+    if (cause instanceof InsufficientFundsError) {
       return {
         title: "Saldo tidak cukup",
         detail: "Saldo harus menutup nominal dan biaya gas.",
@@ -64,15 +83,15 @@ Viem membungkus error dengan tipe dan cause. Untuk penolakan pengguna, kode 4001
       };
     }
 
-    if (message.includes("Chain mismatch")) {
+    if (cause instanceof ChainMismatchError) {
       return {
         title: "Chain tidak sesuai",
-        detail: "Pindah ke Sepolia sebelum mengirim transaksi.",
+        detail: "Pindah ke jaringan tujuan sebelum mengirim transaksi.",
         retry: false,
       };
     }
 
-    if (message.includes("429")) {
+    if (cause instanceof HttpRequestError && cause.status === 429) {
       return {
         title: "RPC sedang membatasi permintaan",
         detail: "Tunggu sebentar, lalu muat ulang data.",
@@ -82,13 +101,13 @@ Viem membungkus error dengan tipe dan cause. Untuk penolakan pengguna, kode 4001
 
     return {
       title: "Permintaan gagal",
-      detail: "Coba lagi. Jika tetap gagal, periksa wallet dan jaringan.",
-      retry: true,
+      detail: "Periksa aktivitas wallet dan jaringan sebelum mencoba lagi.",
+      retry: false,
     };
   }`} />
 </div>
 
-Jangan pernah menampilkan private key, seed phrase, atau isi request mentah ke UI. Error bisa memuat data sensitif dari provider. Log detail ke konsol saat pengembangan, tetapi kirim pesan yang sudah disaring ke pengguna.
+`retry` berarti pengguna boleh mencoba lagi secara sadar. Jangan mengulang transaksi otomatis. `InsufficientBalance()` berasal dari saldo vault saat penarikan dan tidak membawa argumen. Untuk menampilkan jumlah tersedia, baca `balanceOf` lagi. `InsufficientFundsError` menyangkut dana wallet untuk nominal dan biaya. Hindari mencetak isi request, token RPC atau tanda tangan ke log.
 
 ### State loading yang jujur
 

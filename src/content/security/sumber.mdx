@@ -7,34 +7,47 @@ tracked: false
 
 <header class="chapter-head">
   <p class="chapter-mark">Rujukan<span class="chapter-type">SUMBER</span></p>
-  <h2>Sumber belajar.</h2>
-  <p class="chapter-lead">Dokumentasi resmi lebih cepat berubah daripada docs ini. Saat ada perbedaan, dokumentasi versi yang kamu pakai menang. Tautan di bawah adalah titik awal, bukan jaminan bahwa kategori, API, atau rekomendasi akan tetap sama.</p>
+  <h2>Rujukan resmi per topik</h2>
+  <p class="chapter-lead">Materi, lab, dan kuis dapat dipakai luring setelah disimpan. Tautan di bawah memerlukan internet. Cocokkan versi dokumen dengan versi proyek sebelum menerapkan panduan.</p>
 </header>
 
+### Persyaratan dan proyek MiniVault
+
 <ul class="sources">
-  <li><a href="https://scs.owasp.org/sctop10/" target="_blank" rel="noopener noreferrer">OWASP Smart Contract Top 10</a><span>Kategori risiko 2026, deskripsi, dan data insiden.</span></li>
-  <li><a href="https://swcregistry.io/" target="_blank" rel="noopener noreferrer">Smart Contract Weakness Registry</a><span>Daftar kelemahan dengan contoh kode dan referensi.</span></li>
-  <li><a href="https://docs.soliditylang.org/" target="_blank" rel="noopener noreferrer">Solidity Documentation</a><span>Aritmetika, tipe, external call, dan perilaku EVM.</span></li>
-  <li><a href="https://docs.openzeppelin.com/contracts/5.x/" target="_blank" rel="noopener noreferrer">OpenZeppelin Contracts 5.x</a><span>ReentrancyGuard, AccessControl, Pausable, ECDSA, dan SafeERC20.</span></li>
-  <li><a href="https://book.getfoundry.sh/forge/tests" target="_blank" rel="noopener noreferrer">Foundry Testing</a><span>Unit test, fuzz, invariant, dan fork testing.</span></li>
-  <li><a href="https://eips.ethereum.org/EIPS/eip-712" target="_blank" rel="noopener noreferrer">EIP-712</a><span>Tanda tangan data terstruktur dan domain separator.</span></li>
-  <li><a href="https://eips.ethereum.org/EIPS/eip-1271" target="_blank" rel="noopener noreferrer">EIP-1271</a><span>Verifikasi tanda tangan untuk smart account.</span></li>
-  <li><a href="https://eips.ethereum.org/EIPS/eip-4337" target="_blank" rel="noopener noreferrer">EIP-4337</a><span>Account abstraction dengan UserOperation dan EntryPoint.</span></li>
-  <li><a href="https://eips.ethereum.org/EIPS/eip-7702" target="_blank" rel="noopener noreferrer">EIP-7702</a><span>Delegasi kode untuk EOA.</span></li>
-  <li><a href="https://docs.chain.link/data-feeds" target="_blank" rel="noopener noreferrer">Chainlink Data Feeds</a><span>Feed harga, heartbeat, deviasi, dan alamat per chain.</span></li>
-  <li><a href="https://docs.chain.link/data-feeds/l2-sequencer-feeds" target="_blank" rel="noopener noreferrer">Chainlink L2 Sequencer Feeds</a><span>Pemeriksaan status sequencer di Layer 2.</span></li>
-  <li><a href="https://aave.com/docs/aave-v3/guides/flash-loans" target="_blank" rel="noopener noreferrer">Aave V3 Flash Loans</a><span>Mekanisme, biaya, dan tanggung jawab penerima.</span></li>
-  <li><a href="https://docs.uniswap.org/" target="_blank" rel="noopener noreferrer">Uniswap Documentation</a><span>AMM, slippage, dan antarmuka router.</span></li>
-  <li><a href="https://ethereum.org/en/developers/docs/scaling/" target="_blank" rel="noopener noreferrer">Ethereum Scaling</a><span>Rollup, validium, dan model keamanan Layer 2.</span></li>
-  <li><a href="https://ethereum.org/en/developers/docs/security/" target="_blank" rel="noopener noreferrer">Ethereum Security</a><span>Panduan keamanan kontrak dan kesalahan umum.</span></li>
-  <li><a href="https://docs.ipfs.tech/" target="_blank" rel="noopener noreferrer">IPFS Documentation</a><span>Content addressing, CID, pinning, dan gateway.</span></li>
-  <li><a href="https://thegraph.com/docs/" target="_blank" rel="noopener noreferrer">The Graph Docs</a><span>Subgraph, event indexing, dan query.</span></li>
-  <li><a href="https://docs.zkproof.org/" target="_blank" rel="noopener noreferrer">ZKProof Community</a><span>Standar, makalah, dan penjelasan sistem pembuktian.</span></li>
-  <li><a href="https://github.com/crytic/slither" target="_blank" rel="noopener noreferrer">Slither</a><span>Analisis statis untuk kontrak Solidity.</span></li>
-  <li><a href="https://github.com/crytic/echidna" target="_blank" rel="noopener noreferrer">Echidna</a><span>Fuzzer properti untuk kontrak EVM.</span></li>
+  <li><a href="https://scs.owasp.org/SCSVS/">OWASP SCSVS</a><span>Kelompok kontrol, termasuk SCSVS-AUTH untuk pengelolaan akses.</span></li>
+  <li><a href="https://scs.owasp.org/sctop10/">OWASP Smart Contract Top 10</a><span>Bab 13 merujuk pada nomor kategori edisi 2026.</span></li>
+  <li><a href="https://docs.soliditylang.org/en/v0.8.39/types.html">Tipe Solidity 0.8.39</a><span>Rentang bilangan, pembagian, dan konversi.</span></li>
+  <li><a href="https://docs.soliditylang.org/en/v0.8.39/using-the-compiler.html">Compiler Solidity</a><span>Pengaturan compiler dan target EVM, termasuk prague.</span></li>
+  <li><a href="https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.6.1">OpenZeppelin Contracts 5.6.1</a><span>Catatan rilis versi yang dipakai contoh.</span></li>
+  <li><a href="https://docs.openzeppelin.com/contracts/5.x/access-control">Kontrol akses OpenZeppelin</a><span>Ownable, pemindahan hak, dan pengelolaan peran.</span></li>
+  <li><a href="https://docs.openzeppelin.com/contracts/5.x/api/utils">Utilitas OpenZeppelin</a><span>Pausable, ReentrancyGuard, dan SafeCast.</span></li>
+  <li><a href="https://getfoundry.sh/forge/tests/overview/">Pengujian Foundry</a><span>Struktur pengujian kontrak di Forge.</span></li>
+  <li><a href="https://getfoundry.sh/forge/invariant-testing">Invariant testing di Forge</a><span>Pemeriksaan sifat kontrak sepanjang rangkaian operasi.</span></li>
 </ul>
 
-<div class="warn">
-  <span class="note-label">Batas docs ini</span>
-  <p>Docs ini tidak menggantikan audit, formal verification, atau pengujian pada fork mainnet dengan dana nyata. Kategori OWASP berubah antar tahun. Contoh kode disederhanakan dan tidak siap produksi. Untuk aplikasi yang memegang dana, gunakan audit independen, multisig, monitoring, bug bounty, dan review berkelanjutan.</p>
-</div>
+### Dompet, token, dan tata kelola
+
+<ul class="sources">
+  <li><a href="https://eips.ethereum.org/EIPS/eip-20">ERC-20</a><span>Izin belanja, spender, dan allowance.</span></li>
+  <li><a href="https://eips.ethereum.org/EIPS/eip-712">EIP-712</a><span>Pesan terstruktur dan domain tanda tangan.</span></li>
+  <li><a href="https://eips.ethereum.org/EIPS/eip-2612">ERC-2612</a><span>Permit, nonce pemilik, dan tenggat dalam detik Unix.</span></li>
+  <li><a href="https://eips.ethereum.org/EIPS/eip-721">ERC-721</a><span>Hak operator koleksi dan izin per token.</span></li>
+  <li><a href="https://eips.ethereum.org/EIPS/eip-1271">ERC-1271</a><span>Pemeriksaan tanda tangan oleh akun kontrak.</span></li>
+  <li><a href="https://eips.ethereum.org/EIPS/eip-4337">ERC-4337</a><span>Operasi akun, EntryPoint, bundler, dan paymaster.</span></li>
+  <li><a href="https://eips.ethereum.org/EIPS/eip-7702">EIP-7702</a><span>Delegasi kode untuk EOA.</span></li>
+  <li><a href="https://docs.openzeppelin.com/contracts/5.x/governance">Tata kelola OpenZeppelin</a><span>Bobot suara, kuorum, masa tunggu, dan eksekusi.</span></li>
+</ul>
+
+### DeFi dan infrastruktur
+
+<ul class="sources">
+  <li><a href="https://eips.ethereum.org/EIPS/eip-4626">ERC-4626</a><span>Vault berbasis share, pratinjau, dan arah pembulatan.</span></li>
+  <li><a href="https://eips.ethereum.org/EIPS/eip-3156">ERC-3156</a><span>Biaya dan pelunasan flash loan dalam satu transaksi.</span></li>
+  <li><a href="https://docs.chain.link/data-feeds/api-reference">Chainlink Data Feeds</a><span>Skala desimal, harga, dan waktu pembaruan.</span></li>
+  <li><a href="https://docs.chain.link/data-feeds/l2-sequencer-feeds">Chainlink L2 Sequencer Uptime Feeds</a><span>Status layanan dan masa tunggu setelah pemulihan.</span></li>
+  <li><a href="https://docs.uniswap.org/contracts/v2/concepts/protocol-overview/how-uniswap-works">Cara kerja Uniswap v2</a><span>Contoh AMM dengan hasil kali cadangan konstan.</span></li>
+  <li><a href="https://ethereum.org/en/developers/docs/scaling/">Penskalaan Ethereum</a><span>Perbedaan cara penyelesaian rollup.</span></li>
+  <li><a href="https://ethereum.org/en/developers/docs/bridges/">Bridge Ethereum</a><span>Rute lintas jaringan dan asumsi kepercayaan.</span></li>
+  <li><a href="https://docs.ipfs.tech/concepts/persistence/">Penyimpanan IPFS</a><span>Pinning dan ketersediaan konten.</span></li>
+  <li><a href="https://ethereum.org/en/zero-knowledge-proofs/">Bukti zero-knowledge</a><span>Peran pembuat dan pemeriksa bukti.</span></li>
+</ul>

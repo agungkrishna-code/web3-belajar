@@ -1,14 +1,22 @@
 (() => {
   const root = document.documentElement;
-  let dark = matchMedia("(prefers-color-scheme: dark)").matches;
-  try {
-    for (const name of ["size","spacing"]) {
-      const value = localStorage.getItem("bukubesar."+name);
-      if (value) root.dataset[name] = JSON.parse(value);
+  function preference(key, options) {
+    try {
+      const saved = localStorage.getItem(key);
+      if (!saved) return;
+      const value = options.includes(saved) ? saved : JSON.parse(saved);
+      if (options.includes(value)) return value;
+    } catch {
+      return;
     }
-    const key = root.dataset.module + ".theme";
-    const saved = localStorage.getItem("bukubesar.theme") || localStorage.getItem(key);
-    if (saved) dark = saved === "dark" || JSON.parse(saved) === "dark";
-  } catch {}
-  if (dark) root.dataset.theme = "dark";
+  }
+  const themes = ['dark', 'light'];
+  const theme = preference('bukubesar.theme', themes) || preference(`${root.dataset.module}.theme`, themes);
+  const size = preference('bukubesar.size', ['large', 'xl']);
+  const spacing = preference('bukubesar.spacing', ['roomy']);
+  if (size) root.dataset.size = size;
+  if (spacing) root.dataset.spacing = spacing;
+  if (theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches) {
+    root.dataset.theme = 'dark';
+  }
 })();

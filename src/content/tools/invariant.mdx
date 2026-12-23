@@ -9,7 +9,7 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 11<span class="chapter-type">TESTING</span></p>
-  <h2>Invariant adalah janji yang harus bertahan setelah urutan apa pun.</h2>
+  <h2>Apakah saldo vault selalu cukup untuk membayar pengguna?</h2>
   <p class="chapter-lead">Unit test bertanya "apakah fungsi ini benar?". Invariant test bertanya "apakah hubungan antar state tetap benar setelah seratus panggilan acak?". Pertanyaan kedua menemukan bug yang tidak muncul di satu transaksi.</p>
   <ul class="goals">
     <li>Membedakan example test, fuzz test, dan invariant test.</li>
@@ -39,12 +39,12 @@ import Snippet from "../../components/Snippet.astro"
 
 Invariant yang baik berbentuk hubungan yang tidak boleh dilanggar. Untuk vault, contohnya: saldo ETH kontrak harus selalu lebih besar atau sama dengan total kewajiban ke pengguna. Untuk token, total supply harus sama dengan jumlah saldo semua holder. Untuk sistem suara, jumlah suara tidak boleh melebihi jumlah pemilih terdaftar.
 
-Hindari invariant yang mengulang implementasi. `assertEq(totalDeposits(), jumlahSemuaSaldo())` berguna, tetapi jika keduanya diubah di baris yang sama, test mungkin hanya mengulang kode. Pilih properti yang berasal dari aturan bisnis.
+Simpan [MiniVault dari Bab 20](#proyek-akhir) di `src/MiniVault.sol`. Buat `test/handlers` lalu simpan kedua file berikut. Karena donasi tidak menambah utang, saldo kontrak bisa melebihi `totalDeposits`. Untuk memeriksa utang secara terpisah, handler menjumlahkan nilai setoran dan penarikan yang berhasil.
 
 <div class="code-block">
   <div class="code-head"><span>test/MiniVault.invariant.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-11-invariant">Salin</button></div>
   <Snippet id="code-11-invariant" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   import {Test} from "forge-std/Test.sol";
   import {MiniVault} from "../src/MiniVault.sol";
@@ -62,25 +62,27 @@ Hindari invariant yang mengulang implementasi. `assertEq(totalDeposits(), jumlah
 
       function invariant_Solvency() public view {
           assertGe(address(vault).balance, vault.totalDeposits());
+          assertEq(handler.ghost_depositSum() - handler.ghost_withdrawSum(), vault.totalDeposits());
       }
 
       function afterInvariant() public view {
-          assertEq(
-              handler.ghost_depositSum() - handler.ghost_withdrawSum(),
-              vault.totalDeposits()
-          );
+          uint256 total;
+          for (uint256 i; i < handler.actorCount(); ++i) {
+              total += vault.balanceOf(handler.actors(i));
+          }
+          assertEq(total, vault.totalDeposits());
       }
   }`} />
 </div>
 
-### Handler: membatasi kekacauan
+### Membatasi panggilan lewat handler
 
-Fuzzer bisa memanggil fungsi apa pun di kontrak target dengan argumen apa pun. Tanpa handler, sebagian besar panggilan akan revert karena input tidak masuk akal. Handler membungkus kontrak, membatasi input, memilih aktor, dan mencatat state tambahan yang disebut ghost variable.
+`targetContract(address(handler))` mengarahkan fuzzer ke handler. Handler memilih satu dari empat akun, menyediakan ETH uji untuk setoran, dan membatasi penarikan sesuai saldo. Dua penghitung tambahan di handler disebut *ghost variable*. `afterInvariant()` memeriksa jumlah saldo semua akun sekali di akhir setiap urutan.
 
 <div class="code-block">
   <div class="code-head"><span>test/handlers/VaultHandler.sol</span><button class="copy-btn" type="button" data-copy-target="code-11-handler">Salin</button></div>
   <Snippet id="code-11-handler" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   import {Test} from "forge-std/Test.sol";
   import {MiniVault} from "../../src/MiniVault.sol";
@@ -91,35 +93,34 @@ Fuzzer bisa memanggil fungsi apa pun di kontrak target dengan argumen apa pun. T
       uint256 public ghost_withdrawSum;
 
       address[] public actors;
-      address internal currentActor;
 
       constructor(MiniVault _vault) {
           vault = _vault;
           for (uint256 i = 0; i < 4; i++) {
-              address aktor = makeAddr(string(abi.encodePacked("aktor", i)));
-              actors.push(aktor);
-              vm.deal(aktor, 100 ether);
+              actors.push(makeAddr(string.concat("aktor", vm.toString(i))));
           }
       }
 
-      modifier useActor(uint256 seed) {
-          currentActor = actors[bound(seed, 0, actors.length - 1)];
-          vm.startPrank(currentActor);
-          _;
-          vm.stopPrank();
+      function actorCount() external view returns (uint256) {
+          return actors.length;
       }
 
-      function deposit(uint256 amount, uint256 seed) external useActor(seed) {
-          amount = bound(amount, 0.01 ether, 5 ether);
+      function deposit(uint256 amount, uint256 seed) external {
+          address aktor = actors[bound(seed, 0, actors.length - 1)];
+          amount = bound(amount, 1, 5 ether);
+          vm.deal(aktor, aktor.balance + amount);
+          vm.prank(aktor);
           vault.deposit{value: amount}();
           ghost_depositSum += amount;
       }
 
-      function withdraw(uint256 amount, uint256 seed) external useActor(seed) {
-          uint256 saldo = vault.balanceOf(currentActor);
+      function withdraw(uint256 amount, uint256 seed) external {
+          address aktor = actors[bound(seed, 0, actors.length - 1)];
+          uint256 saldo = vault.balanceOf(aktor);
           if (saldo == 0) return;
 
           amount = bound(amount, 1, saldo);
+          vm.prank(aktor);
           vault.withdraw(amount);
           ghost_withdrawSum += amount;
       }
@@ -130,22 +131,22 @@ Fuzzer bisa memanggil fungsi apa pun di kontrak target dengan argumen apa pun. T
 
 <div class="code-block">
   <div class="code-head"><span>foundry.toml</span><button class="copy-btn" type="button" data-copy-target="code-11-config">Salin</button></div>
-  <Snippet id="code-11-config" lang="toml" code={`[invariant]
+  <Snippet id="code-11-config" lang="toml" code={`[profile.default.invariant]
   runs = 256
   depth = 50
-  fail_on_revert = false
+  fail_on_revert = true
   shrink_run_limit = 5000`} />
 </div>
 
-`runs` adalah jumlah urutan yang dicoba. `depth` adalah jumlah panggilan per urutan. `fail_on_revert` menentukan apakah revert di handler dianggap kegagalan. Untuk handler yang dirancang membatasi input, biasanya `false`. Untuk kontrak yang seharusnya tidak pernah revert pada input valid, `true` bisa berguna.
+Perbarui bagian yang sama di Bab 03. Forge mencoba `runs` urutan dengan maksimal `depth` panggilan per urutan. Karena handler menyiapkan input yang sah, kita memakai `fail_on_revert = true` supaya revert yang tidak terduga menggagalkan test. Uji penarikan nol dan saldo kurang secara terpisah di unit test.
 
-Untuk kampanye yang lebih dalam, Foundry 1.7+ menambahkan `check_interval`, `max_time_delay`, dan `max_block_delay`. Gunakan hanya setelah invariant dasar stabil. Menguji waktu dan blok menambah ruang pencarian dan waktu eksekusi.
+Jalankan `forge test --match-contract MiniVaultInvariantTest -vvv`. Periksa jumlah panggilan `deposit` dan `withdraw`. Jika handler selalu keluar sebelum menarik ETH, test bisa lulus tanpa pernah memeriksa dampak penarikan. Contoh ini tidak menguji jeda atau donasi.
 
 ### Membaca kegagalan invariant
 
 <div class="term">
   <div class="term-head"><span>forge test --match-test invariant&#95;Solvency -vvvv</span><span>contoh bentuk output</span></div>
-  <pre>{"[FAIL: invariant_Solvency()] runs: 12, calls: 50, reverts: 0\n  sequence:\n    1. deposit(4.0)\n    2. withdraw(4.0)\n    3. deposit(1.0)\n    4. withdraw(1.0)\n    invariant gagal: address(vault).balance (0) < totalDeposits (1)"}</pre>
+  <pre>{"[FAIL: invariant_Solvency()]\n  1. akun A menyetor 1 ETH\n  2. akun A menarik 1 ETH\n  saldo vault (0 ETH) < totalDeposits (1 ETH)"}</pre>
 </div>
 
 Output di atas adalah ilustrasi bentuk, bukan hasil proyek tertentu. Yang kamu cari adalah urutan panggilan, nilai argumen, dan state akhir. Setelah menemukannya, ubah urutan itu menjadi unit test biasa. Test regresi yang kecil lebih mudah dirawat daripada kampanye invariant yang panjang.
@@ -168,7 +169,7 @@ Output di atas adalah ilustrasi bentuk, bukan hasil proyek tertentu. Yang kamu c
       <li class="event-log-empty"><span class="log-no">--</span><span>Belum ada panggilan.</span></li>
     </ul>
     <p class="status" id="inv-status" role="status" aria-live="polite">Deposit dulu, lalu tarik. Perhatikan kedua angka.</p>
-    <p class="lab-note">Kampanye membuat urutan panggilan sendiri. Ini versi mini dari stateful fuzzing: kamu tidak memilih urutannya, kamu hanya memeriksa properti setelah setiap langkah.</p>
+    <p class="lab-note">Simulasi mengulang urutan tetap agar hasil sebelum dan sesudah perbaikan bisa dibandingkan. Forge mencoba banyak urutan dan mengecilkan urutan yang gagal.</p>
   </div>
 </div>
 

@@ -9,7 +9,7 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 19<span class="chapter-type">DEBUG</span></p>
-  <h2>Debugging adalah membaca jejak, bukan menebak.</h2>
+  <h2>Telusuri panggilan yang gagal</h2>
   <p class="chapter-lead">Transaksi yang gagal sudah memberi bukti: call mana yang berjalan, argumen apa yang masuk, dan di titik mana eksekusi berhenti. Tugasmu adalah membaca bukti itu sebelum mengubah kode.</p>
   <ul class="goals">
     <li>Membaca trace Forge dan Remix dengan urutan yang benar.</li>
@@ -51,14 +51,14 @@ import Snippet from "../../components/Snippet.astro"
   <Snippet id="code-19-trace" lang="bash" code={`# trace untuk test yang gagal
   forge test -vvv
 
-  # trace semua test, termasuk setup
+  # trace semua test dan setup untuk test yang gagal
   forge test -vvvv
 
-  # trace dengan perubahan storage
+  # semua trace, termasuk setup dan perubahan storage
   forge test -vvvvv
 
   # debug satu test secara interaktif
-  forge test --debug --match-test test_Withdraw
+  forge test --debug --match-test test_WithdrawMengirimETH
 
   # debug script deploy
   forge script script/DeployMiniVault.s.sol --debug`} />
@@ -68,18 +68,29 @@ Pada output trace, setiap baris menunjukkan call, alamat, fungsi, gas, dan hasil
 
 <div class="term">
   <div class="term-head"><span>forge test -vvv</span><span>contoh bentuk trace</span></div>
-  <pre>{"[84,231] VaultTest::test_Withdraw()\n  [45,102] MiniVault::withdraw(1.0 ETH)\n    [2,431] MiniVault::balanceOf(alice) [staticcall]\n    [9,004] Penyerang::receive() [call]\n      [3,221] MiniVault::withdraw(1.0 ETH)\n        [Revert] ReentrancyGuardReentrantCall()\n    [Revert]"}</pre>
+  <pre>{"[84,231] VaultTest::test_Withdraw()\n  [2,431] MiniVault::balanceOf(penerima) [staticcall]\n  [45,102] MiniVault::withdraw(1 ETH)\n    [9,004] Penerima::receive() [call]\n      [3,221] MiniVault::withdraw(1 ETH)\n        [Revert] ReentrancyGuardReentrantCall()\n    [Revert]\n  [Revert] TransferFailed()"}</pre>
 </div>
 
-Contoh di atas adalah ilustrasi bentuk, bukan output proyek tertentu. Revert terdalam ada di pemanggilan ulang `withdraw`, bukan di fungsi pertama. Guard menolak reentry sebelum state kedua kali diubah. Tanpa trace, kamu mungkin hanya melihat "transaksi gagal" dan menebak.
+Dalam ilustrasi ini, guard menolak panggilan ulang. Penerima meneruskan kegagalan sehingga pengiriman ETH menghasilkan `ok = false`. MiniVault lalu memicu `TransferFailed()` dan membatalkan perubahan saldo. Bedakan penyebab di bagian terdalam dengan error yang dilihat pemanggil luar.
 
 ### Console.log dan label
 
 <div class="code-block">
   <div class="code-head"><span>test/Debug.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-19-log">Salin</button></div>
-  <Snippet id="code-19-log" lang="solidity" code={`import {console} from "forge-std/console.sol";
+  <Snippet id="code-19-log" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.39;
 
-  function test_DebugWithdraw() public {
+  import {Test} from "forge-std/Test.sol";
+  import {console} from "forge-std/console.sol";
+  import {MiniVault} from "../src/MiniVault.sol";
+
+  contract DebugTest is Test {
+    MiniVault internal vault;
+    address internal alice = makeAddr("alice");
+
+    function test_DebugWithdraw() public {
+      hoax(alice, 1 ether);
+      vault.deposit{value: 1 ether}();
       console.log("saldo alice sebelum:", vault.balanceOf(alice));
       console.log("total sebelum:", vault.totalDeposits());
 
@@ -88,12 +99,15 @@ Contoh di atas adalah ilustrasi bentuk, bukan output proyek tertentu. Revert ter
 
       console.log("saldo alice sesudah:", vault.balanceOf(alice));
       console.log("total sesudah:", vault.totalDeposits());
-  }
+      assertEq(vault.balanceOf(alice), 0);
+      assertEq(alice.balance, 1 ether);
+    }
 
-  function setUp() public {
+    function setUp() public {
       vault = new MiniVault();
       vm.label(address(vault), "MiniVault");
       vm.label(alice, "alice");
+    }
   }`} />
 </div>
 
@@ -123,18 +137,18 @@ Log muncul dengan `-vv` atau lebih tinggi. Label membuat trace menampilkan nama,
 
 <div class="code-block">
   <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-19-cast">Salin</button></div>
-  <Snippet id="code-19-cast" lang="bash" code={`# jalankan ulang transaksi dan cetak trace
-  cast run 0xHash --rpc-url "$MAINNET_RPC_URL"
+  <Snippet id="code-19-cast" lang="bash" code={`# gunakan TX, VAULT, AKUN dan RPC dari Bab 17
+  cast run "$TX" --rpc-url "$RPC"
 
   # buka debugger interaktif
-  cast run 0xHash --rpc-url "$MAINNET_RPC_URL" --debug
+  cast run "$TX" --rpc-url "$RPC" --debug
 
   # trace panggilan tanpa mengirim transaksi
-  cast call 0xKontrak "withdraw(uint256)" 1ether \\
-    --from 0xUser --trace --rpc-url "$RPC_URL"`} />
+  cast call "$VAULT" "withdraw(uint256)" 1000000000000000000 \\
+    --from "$AKUN" --trace --rpc-url "$RPC"`} />
 </div>
 
-`cast run` membutuhkan node yang bisa mengakses state pada blok transaksi. Untuk transaksi lama, provider harus mendukung arsip. Jika tidak, coba `cast run --quick` atau gunakan provider lain. Jangan mengandalkan replay untuk transaksi yang bergantung pada state yang sudah tidak tersedia.
+`cast run` merekonstruksi transaksi memakai state historis. Pastikan Anvil belum direset. Di jaringan publik, transaksi lama bisa memerlukan RPC arsip. `--quick` melewati transaksi sebelumnya dalam blok yang sama sehingga hasilnya bisa berbeda. Opsi itu tetap membutuhkan akses ke state awal.
 
 ### Debugger Remix
 
@@ -149,11 +163,11 @@ Untuk transaksi di Remix, klik Debug di terminal. Gunakan call trace untuk memil
   <div class="lab-body">
     <ul class="trace-list" id="trace-list" role="list" aria-label="Trace transaksi">
       <li><button class="trace-row" type="button" data-trace="0" style="--indent:10px" aria-pressed="true"><span>VaultTest::test&#95;Withdraw()</span> <span class="tr-gas">&#91;84,231&#93;</span></button></li>
-      <li><button class="trace-row" type="button" data-trace="1" style="--indent:25px"><span>MiniVault::withdraw(1.0 ETH)</span> <span class="tr-gas">&#91;45,102&#93;</span></button></li>
-      <li><button class="trace-row" type="button" data-trace="2" style="--indent:40px"><span>MiniVault::balanceOf(alice)</span> <span class="tr-gas">&#91;2,431&#93; staticcall</span></button></li>
-      <li><button class="trace-row" type="button" data-trace="3" style="--indent:40px"><span>Penyerang::receive()</span> <span class="tr-gas">&#91;9,004&#93; call</span></button></li>
-      <li><button class="trace-row" type="button" data-trace="4" style="--indent:55px"><span class="tr-bad">MiniVault::withdraw(1.0 ETH)</span> <span class="tr-gas">&#91;3,221&#93;</span></button></li>
-      <li><button class="trace-row" type="button" data-trace="5" style="--indent:70px"><span class="tr-bad">&#91;Revert&#93; ReentrancyGuardReentrantCall()</span></button></li>
+      <li><button class="trace-row" type="button" data-trace="1" style="--indent:25px" aria-pressed="false"><span>MiniVault::balanceOf(penerima)</span> <span class="tr-gas">&#91;2,431&#93; staticcall</span></button></li>
+      <li><button class="trace-row" type="button" data-trace="2" style="--indent:25px" aria-pressed="false"><span>MiniVault::withdraw(1.0 ETH)</span> <span class="tr-gas">&#91;45,102&#93;</span></button></li>
+      <li><button class="trace-row" type="button" data-trace="3" style="--indent:40px" aria-pressed="false"><span>Penerima::receive()</span> <span class="tr-gas">&#91;9,004&#93; call</span></button></li>
+      <li><button class="trace-row" type="button" data-trace="4" style="--indent:55px" aria-pressed="false"><span class="tr-bad">MiniVault::withdraw(1.0 ETH)</span> <span class="tr-gas">&#91;3,221&#93;</span></button></li>
+      <li><button class="trace-row" type="button" data-trace="5" style="--indent:70px" aria-pressed="false"><span class="tr-bad">&#91;Revert&#93; ReentrancyGuardReentrantCall()</span></button></li>
     </ul>
     <div class="trace-detail" id="trace-detail" aria-live="polite">Pilih satu baris trace.</div>
     <div class="field"> <label for="trace-cause">Di mana akar kegagalannya?</label> <select id="trace-cause"> <option value="">Pilih jawaban</option> <option value="guard">Pemanggilan ulang ditolak ReentrancyGuard</option> <option value="balance">balanceOf mengembalikan nilai salah</option> <option value="gas">Test kehabisan gas sebelum withdraw</option> </select> </div>

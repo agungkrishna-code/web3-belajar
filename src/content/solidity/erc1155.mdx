@@ -25,41 +25,49 @@ Pada ERC-721, setiap id unik dan hanya satu pemilik. Pada ERC-20, semua unit ide
 
 <div class="code-block">
   <div class="code-head"><span>Interface inti</span><button class="copy-btn" type="button" data-copy-target="code-18a">Salin</button></div>
-  <Snippet id="code-18a" lang="solidity" code={`function balanceOf(address account, uint256 id)
-      external view returns (uint256);
+  <Snippet id="code-18a" lang="solidity" code={`// SPDX-License-Identifier: MIT
+  pragma solidity ^0.8.39;
 
-  function balanceOfBatch(address[] calldata accounts, uint256[] calldata ids)
-      external view returns (uint256[] memory);
+  interface IItem {
+      function balanceOf(address account, uint256 id)
+          external view returns (uint256);
 
-  function setApprovalForAll(address operator, bool approved) external;
+      function balanceOfBatch(address[] calldata accounts, uint256[] calldata ids)
+          external view returns (uint256[] memory);
 
-  function safeTransferFrom(
-      address from,
-      address to,
-      uint256 id,
-      uint256 value,
-      bytes calldata data
-  ) external;
+      function setApprovalForAll(address operator, bool approved) external;
 
-  function safeBatchTransferFrom(
-      address from,
-      address to,
-      uint256[] calldata ids,
-      uint256[] calldata values,
-      bytes calldata data
-  ) external;`} />
+      function isApprovedForAll(address account, address operator)
+          external view returns (bool);
+
+      function safeTransferFrom(
+          address from,
+          address to,
+          uint256 id,
+          uint256 value,
+          bytes calldata data
+      ) external;
+
+      function safeBatchTransferFrom(
+          address from,
+          address to,
+          uint256[] calldata ids,
+          uint256[] calldata values,
+          bytes calldata data
+      ) external;
+  }`} />
 </div>
 
-Event-nya: `TransferSingle(operator, from, to, id, value)` dan `TransferBatch(operator, from, to, ids, values)`. Untuk approval, `ApprovalForAll(account, operator, approved)`. Wallet dan indexer harus mendengarkan keduanya.
+`IItem` hanya menampilkan fungsi item. ERC-1155 juga memakai ERC-165 untuk deteksi antarmuka. Pantau `TransferSingle` dan `TransferBatch` untuk saldo, serta `ApprovalForAll` untuk izin. Persetujuan operator berlaku untuk semua id milik pemberi izin dalam kontrak itu. Cabut dengan `setApprovalForAll(operator, false)`.
 
 ### URI dan metadata
 
-`uri(id)` mengembalikan template URI, misalnya `https://api.contoh.com/token/{id}.json`. Klien mengganti `{id}` dengan id token dalam heksadesimal 64 digit, sesuai spesifikasi. Beberapa implementasi mengembalikan URI berbeda per id, tetapi standar hanya menjanjikan template.
+Ekstensi metadata `uri(id)` bersifat opsional. Jika URI memuat `{id}`, klien menggantinya dengan 64 digit heksadesimal huruf kecil tanpa `0x`, dengan nol di depan. Untuk id 10, hasilnya 63 nol diikuti `a`. Domain `example.org` berikut hanya contoh.
 
 <div class="code-block">
   <div class="code-head"><span>src/ItemGame.sol</span><button class="copy-btn" type="button" data-copy-target="code-18b">Salin</button></div>
   <Snippet id="code-18b" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   import {ERC1155} from "@openzeppelin/contracts/token/ERC1155/ERC1155.sol";
   import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
@@ -73,9 +81,11 @@ Event-nya: `TransferSingle(operator, from, to, id, value)` dan `TransferBatch(op
       mapping(uint256 => uint256) public totalMinted;
 
       error SupplyHabis();
+      error BatchTidakValid();
+      error ItemTidakValid();
 
       constructor()
-          ERC1155("https://api.contoh.com/item/{id}.json")
+          ERC1155("https://example.org/item/{id}.json")
           Ownable(msg.sender)
       {
           maxSupply[GOLD] = 1_000;
@@ -84,9 +94,14 @@ Event-nya: `TransferSingle(operator, from, to, id, value)` dan `TransferBatch(op
       }
 
       function mint(address to, uint256 id, uint256 amount) external onlyOwner {
-          if (totalMinted[id] + amount > maxSupply[id]) revert SupplyHabis();
-          totalMinted[id] += amount;
+          _catat(id, amount);
           _mint(to, id, amount, "");
+      }
+
+      function _catat(uint256 id, uint256 amount) private {
+          if (maxSupply[id] == 0 || amount == 0) revert ItemTidakValid();
+          if (amount > maxSupply[id] - totalMinted[id]) revert SupplyHabis();
+          totalMinted[id] += amount;
       }
 
       function mintBatch(
@@ -94,11 +109,11 @@ Event-nya: `TransferSingle(operator, from, to, id, value)` dan `TransferBatch(op
           uint256[] calldata ids,
           uint256[] calldata amounts
       ) external onlyOwner {
+          if (ids.length == 0 || ids.length > 3 || ids.length != amounts.length) {
+              revert BatchTidakValid();
+          }
           for (uint256 i = 0; i < ids.length; i++) {
-              if (totalMinted[ids[i]] + amounts[i] > maxSupply[ids[i]]) {
-                  revert SupplyHabis();
-              }
-              totalMinted[ids[i]] += amounts[i];
+              _catat(ids[i], amounts[i]);
           }
           _mintBatch(to, ids, amounts, "");
       }
@@ -109,7 +124,9 @@ Event-nya: `TransferSingle(operator, from, to, id, value)` dan `TransferBatch(op
   }`} />
 </div>
 
-`_mintBatch` lebih murah daripada memanggil `_mint` berkali-kali karena satu panggilan menghasilkan satu event batch dan mengurangi overhead. Namun ia tetap menulis saldo untuk setiap id. Untuk koleksi besar, pertimbangkan harga dan batas block gas.
+`mintBatch` memasangkan id dan jumlah berdasarkan indeks. Kontrak ini memeriksa panjang dua array dan membatasi satu penerbitan hingga tiga entri. Hitung batas per id sebelum memanggil `_mintBatch`, termasuk jika id berulang. Jika satu entri ditolak, seluruh perubahan batal.
+
+Penerima yang memiliki kode harus memberi respons yang sesuai melalui `onERC1155Received` atau `onERC1155BatchReceived`. Pertimbangkan callback ini saat menyusun perubahan state. OpenZeppelin Contracts 5.6.1 memancarkan `TransferSingle` untuk satu entri dan `TransferBatch` untuk beberapa entri. Bandingkan biaya dengan `forge test --gas-report` untuk kasusmu.
 
 ### Perbandingan standar
 
@@ -123,7 +140,7 @@ Event-nya: `TransferSingle(operator, from, to, id, value)` dan `TransferBatch(op
       <tr><td>Identitas</td><td>Saldo per alamat</td><td>Owner per tokenId</td><td>Saldo per id per alamat</td></tr>
       <tr><td>Transfer batch</td><td>Tidak</td><td>Tidak</td><td>Ya</td></tr>
       <tr><td>Mint banyak jenis</td><td>Satu kontrak per token</td><td>Satu kontrak per koleksi</td><td>Satu kontrak untuk semua id</td></tr>
-      <tr><td>Dukungan marketplace</td><td>Luas</td><td>Paling luas untuk NFT</td><td>Baik, tetapi tidak semua</td></tr>
+      <tr><td>Izin</td><td>Jumlah per spender</td><td>Per token atau operator</td><td>Operator untuk semua id</td></tr>
       <tr><td>Cocok untuk</td><td>Mata uang, poin, saham</td><td>Seni, tiket unik, domain</td><td>Game item, tiket bertingkat, edisi</td></tr>
     </tbody>
   </table>
@@ -135,16 +152,16 @@ Event-nya: `TransferSingle(operator, from, to, id, value)` dan `TransferBatch(op
   <li>Kamu punya banyak jenis item dan ingin satu alamat kontrak.</li>
   <li>Pengguna sering memindahkan beberapa item sekaligus, dan kamu ingin menghemat gas.</li>
   <li>Sebagian id fungible dan sebagian unik dalam satu sistem.</li>
-  <li>Kamu siap dengan kenyataan bahwa dukungan marketplace tidak seluas ERC-721.</li>
+  <li>Wallet dan marketplace tujuan mendukung saldo per id dan transfer batch.</li>
 </ul>
 
-Jangan memilih ERC-1155 hanya karena terlihat modern. Kalau kamu hanya punya satu koleksi NFT unik, ERC-721 lebih sederhana dan lebih diterima. Kalau kamu hanya punya satu token mata uang, ERC-20 lebih tepat. Gunakan ERC-1155 ketika model multi-id benar-benar dibutuhkan.
+Untuk koleksi dengan satu pemilik per id, `ownerOf` ERC-721 bisa menyederhanakan aplikasi. Untuk satu jenis token yang bisa dibagi, pertimbangkan ERC-20.
 
 <div class="lab" id="lab-erc1155">
   <div class="lab-head">
     <p class="lab-kicker">Lab 10</p>
     <h3>Transfer batch</h3>
-    <p>Pilih akun, atur jumlah Gold, Silver, dan Pass, lalu kirim semuanya ke Bob dalam satu panggilan. Bandingkan dengan tiga transfer terpisah.</p>
+    <p>Pilih akun penerima stok awal. Tombol mint menyimulasikan tindakan pemilik kontrak. Kirim Gold, Silver, dan Pass ke akun lain. Coba jumlah Pass di atas saldo dan periksa apakah saldo Gold tetap.</p>
   </div>
   <div class="lab-body">
     <div class="account-bar" role="group" aria-label="Pilih pengirim"> <button class="account-btn" type="button" data-1155-account="alice" aria-pressed="true">Alice</button> <button class="account-btn" type="button" data-1155-account="bob" aria-pressed="false">Bob</button> </div>
@@ -178,13 +195,13 @@ Jangan memilih ERC-1155 hanya karena terlihat modern. Kalau kamu hanya punya sat
     <div class="lab-actions"> <button class="btn btn-primary btn-small" id="b1155-mint" type="button">Mint stok awal</button> <button class="btn btn-quiet btn-small" id="b1155-send" type="button">safeBatchTransferFrom()</button> </div>
     <p class="status" id="b1155-status" role="status" aria-live="polite">Mint stok awal dulu, lalu kirim batch ke Bob.</p>
     <ul class="event-log" id="b1155-log" aria-label="Log transfer batch"></ul>
-    <p class="lab-note">Satu event `TransferBatch` mewakili semua id. Bandingkan dengan tiga transaksi ERC-721 atau ERC-20 yang masing-masing membayar biaya dasar.</p>
+    <p class="lab-note">Satu `TransferBatch` mencatat tiga id. Lab membatasi penerbitan gabungan kedua akun sesuai kontrak. Gold maksimal 1.000, Silver 10.000 dan Pass 100. Gunakan bilangan bulat dan isi minimal satu jumlah positif.</p>
   </div>
 </div>
 
 <aside class="note">
-  <span class="note-label">Bukan pengganti universal</span>
-  <p>ERC-1155 menghemat gas untuk banyak id, tetapi tidak otomatis kompatibel dengan semua marketplace dan tooling NFT. Kalau ekosistem sekitar membutuhkan ERC-721, memaksakan ERC-1155 bisa menambah friksi dan biaya integrasi.</p>
+  <span class="note-label">Periksa dukungan aplikasi</span>
+  <p>Uji tampilan saldo untuk dua pemilik dengan id yang sama. Periksa juga apakah aplikasi menampilkan setiap perubahan dalam `TransferBatch`.</p>
 </aside>
 
 <div class="practice">

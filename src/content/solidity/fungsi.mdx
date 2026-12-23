@@ -10,7 +10,7 @@ import Snippet from "../../components/Snippet.astro"
 <header class="chapter-head">
   <p class="chapter-mark">Bab 04<span class="chapter-type">DASAR</span></p>
   <h2>Fungsi, visibility, dan mutability.</h2>
-  <p class="chapter-lead">Fungsi adalah satu-satunya cara kontrak melakukan sesuatu. Siapa yang boleh memanggil, apa yang boleh diubah, dan siapa yang membayar, semuanya ditentukan di signature.</p>
+  <p class="chapter-lead">Visibility menentukan dari mana kode bisa memanggil fungsi. Mutability membatasi perubahan data atau penerimaan ETH. Untuk membatasi pengguna tertentu, periksa juga identitas pemanggil.</p>
   <ul class="goals">
     <li>Menulis fungsi dengan parameter dan return yang jelas.</li>
     <li>Memilih public, external, internal, atau private.</li>
@@ -24,10 +24,11 @@ import Snippet from "../../components/Snippet.astro"
 <div class="code-block">
   <div class="code-head"><span>Fungsi.sol</span><button class="copy-btn" type="button" data-copy-target="code-04a">Salin</button></div>
   <Snippet id="code-04a" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   contract Fungsi {
       mapping(address => uint256) public saldo;
+      error SaldoKurang(uint256 diminta, uint256 tersedia);
 
       // nama fungsi, parameter, visibility, mutability, return
       function tambah(uint256 jumlah) external returns (uint256 saldoBaru) {
@@ -47,7 +48,7 @@ import Snippet from "../../components/Snippet.astro"
 
       // fungsi internal, hanya dipakai di dalam kontrak atau turunannya
       function _kurangi(address akun, uint256 jumlah) internal {
-          require(saldo[akun] >= jumlah, "saldo kurang");
+          if (saldo[akun] < jumlah) revert SaldoKurang(jumlah, saldo[akun]);
           saldo[akun] -= jumlah;
       }
 
@@ -69,19 +70,19 @@ Nama parameter dan return boleh berbeda. <em>Named return</em> membuat variabel 
     </thead>
     <tbody>
       <tr><td>`public`</td><td>Bisa</td><td>Bisa</td><td>Bisa</td><td>Bisa dipanggil dari mana saja</td></tr>
-      <tr><td>`external`</td><td>Bisa</td><td>Hanya lewat `this.f()`</td><td>Tidak</td><td>Paling murah untuk parameter calldata</td></tr>
+      <tr><td>`external`</td><td>Bisa</td><td>Lewat `this.f()`</td><td>Lewat `this.f()`</td><td>Panggilan eksternal baru</td></tr>
       <tr><td>`internal`</td><td>Tidak</td><td>Bisa</td><td>Bisa</td><td>Fungsi bantuan</td></tr>
       <tr><td>`private`</td><td>Tidak</td><td>Bisa</td><td>Tidak</td><td>Bukan rahasia on-chain</td></tr>
     </tbody>
   </table>
 </div>
 
-Perbedaan `public` dan `external` lebih dari gaya. Fungsi `external` membaca argumen langsung dari calldata, sehingga lebih murah untuk array dan struct besar. `public` menyalin argumen ke memory. Sebaliknya, `public` bisa dipanggil dari dalam kontrak tanpa panggilan eksternal. Aturan praktis: pakai `external` untuk pintu masuk, `internal` untuk logika bersama, dan `public` hanya bila memang perlu dipanggil dari dalam dan luar.
+Fungsi `public` bisa dipanggil langsung dari dalam kontrak. Untuk fungsi `external`, `this.f()` membuat panggilan baru sehingga `msg.sender` di `f` menjadi alamat kontrak itu sendiri. Keduanya bisa memakai parameter `calldata` untuk membaca array tanpa salinan awal ke `memory`.
 
 ### Mutability: apa yang boleh dilakukan
 
 <ul>
-  <li><strong>view</strong> membaca state tetapi tidak mengubahnya. Pemanggilan dari luar gratis karena tidak perlu transaksi. Dari dalam transaksi, tetap memakai gas.</li>
+  <li><strong>view</strong> boleh membaca state tanpa mengubahnya. Saat aplikasi memakai `eth_call`, pengguna tidak membayar gas jaringan. Di dalam transaksi, fungsi yang sama tetap memakai gas.</li>
   <li><strong>pure</strong> tidak membaca maupun mengubah state. Ia hanya memakai argumen dan konstanta. Ini janji terkuat dan paling mudah diuji.</li>
   <li><strong>payable</strong> boleh menerima ETH. Fungsi tanpa `payable` akan revert jika dikirim `msg.value > 0`.</li>
   <li><strong>nonpayable</strong> (default) tidak menerima ETH dan boleh mengubah state.</li>
@@ -91,17 +92,13 @@ Compiler akan menolak fungsi `view` yang menulis storage, tetapi tidak bisa mend
 
 ### Selector: empat byte pertama
 
-Panggilan eksternal tidak menyebut nama fungsi. Yang dikirim adalah <strong>function selector</strong>, yaitu empat byte pertama dari `keccak256("namaFungsi(tipeArgumen,...)")`, diikuti argumen yang di-encode 32 byte per nilai.
+Pada panggilan fungsi lewat ABI, empat byte pertama dari hash Keccak-256 atas nama dan tipe parameter baku membentuk <strong>function selector</strong>. Setelah selector, ABI menyusun argumen dalam kelipatan 32 byte. Tipe dinamis seperti `string` membutuhkan penunjuk posisi, panjang, dan isi.
 
 <div class="code-block">
   <div class="code-head"><span>Selector</span><button class="copy-btn" type="button" data-copy-target="code-04b">Salin</button></div>
-  <Snippet id="code-04b" lang="solidity" code={`transfer(address,uint256)
-  // keccak256 -> 0xa9059cbb...
-
-  // contoh calldata:
-  // 0xa9059cbb
-  // 0000000000000000000000001111...2222
-  // 00000000000000000000000000000000000000000000000000000000000f4240`} />
+  <Snippet id="code-04b" lang="bash" code={`cast sig "transfer(address,uint256)"
+  # 0xa9059cbb
+  cast calldata "transfer(address,uint256)" 0x1111111111111111111111111111111111111111 1000000`} />
 </div>
 
 Overloading membuat dua fungsi dengan nama sama dan tipe parameter berbeda. Selector-nya berbeda, tetapi overloading menyulitkan pembaca dan alat. Untuk kontrak baru, hindari overloading kecuali ada alasan kuat.
@@ -113,9 +110,10 @@ Dua fungsi khusus menangani panggilan yang tidak cocok dengan fungsi mana pun. `
 <div class="code-block">
   <div class="code-head"><span>Penerima.sol</span><button class="copy-btn" type="button" data-copy-target="code-04c">Salin</button></div>
   <Snippet id="code-04c" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   contract Penerima {
+      error FungsiTidakAda(bytes4 selector);
       event Diterima(address indexed dari, uint256 jumlah);
 
       receive() external payable {
@@ -124,7 +122,7 @@ Dua fungsi khusus menangani panggilan yang tidak cocok dengan fungsi mana pun. `
 
       fallback() external payable {
           // dipanggil untuk calldata tak dikenal
-          revert("fungsi tidak ada");
+          revert FungsiTidakAda(msg.sig);
       }
   }`} />
 </div>
@@ -141,7 +139,7 @@ Dua fungsi khusus menangani panggilan yang tidak cocok dengan fungsi mana pun. `
     <div class="lab-actions"> <button class="btn btn-quiet btn-small" type="button" data-vis="public">public()</button> <button class="btn btn-quiet btn-small" type="button" data-vis="external">external()</button> <button class="btn btn-quiet btn-small" type="button" data-vis="internal">internal()</button> <button class="btn btn-quiet btn-small" type="button" data-vis="private">private()</button> </div>
     <p class="status" id="vis-status" role="status" aria-live="polite">Pilih pemanggil, lalu salah satu fungsi.</p>
     <p class="readout" id="vis-readout" aria-live="polite"></p>
-    <p class="lab-note">Dari dalam kontrak, `external` hanya bisa dipanggil sebagai `this.external()`, yang berarti panggilan eksternal baru dan memakai gas tambahan. Itu bukan cara umum memanggil fungsi internal.</p>
+    <p class="lab-note">Tombol menunjukkan visibility. Jika fungsi bernama `f` bertipe `external`, panggil `this.f()` dari dalam kontrak. Untuk berbagi logika tanpa mengubah pemanggil, gunakan fungsi `internal`.</p>
   </div>
 </div>
 
@@ -151,14 +149,14 @@ Solidity mendukung function type, misalnya `function(uint256) external returns (
 
 <aside class="note">
   <span class="note-label">Aturan praktis</span>
-  <p>Mulai dari yang paling tertutup. Jadikan fungsi `external` hanya jika memang perlu dipanggil dari luar, `internal` untuk logika bersama, dan `private` untuk detail yang tidak boleh diwarisi. Jangan membuat semuanya `public` karena malas memilih.</p>
+  <p>Pilih `external` untuk fungsi yang hanya dipanggil dari luar, `internal` untuk logika bersama dengan turunan, dan `private` untuk detail yang hanya digunakan kontrak itu sendiri.</p>
 </aside>
 
 <div class="practice">
   <span class="note-label">Latihan</span>
-  <p>Kenapa fungsi `external` lebih murah daripada `public` saat menerima `uint256[] calldata` berisi ratusan elemen?</p>
+  <p>Kamu hanya perlu membaca array besar dari luar. Apakah memilih `external` saja cukup untuk menghindari salinan ke memory?</p>
   <details>
     <summary>Lihat jawaban</summary>
-    <p>Karena `external` membaca array langsung dari calldata tanpa menyalinnya ke memory. `public` menyalin argumen ke memory agar bisa dipanggil dari dalam kontrak. Untuk data besar, penyalinan itu menambah biaya. Kalau fungsi tidak perlu dipanggil internal, `external` lebih tepat.</p>
+    <p>Perhatikan lokasi datanya. `uint256[] memory` membuat salinan saat masuk dari luar. `uint256[] calldata` memungkinkan pembacaan langsung, baik pada fungsi `public` maupun `external`.</p>
   </details>
 </div>

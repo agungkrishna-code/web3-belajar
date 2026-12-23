@@ -9,8 +9,8 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 03<span class="chapter-type">BAHASA</span></p>
-  <h2>Fungsi adalah unit terkecil yang bisa kamu percaya.</h2>
-  <p class="chapter-lead">Fungsi bukan hanya pembungkus kode. Ia menentukan input, output, dan state yang boleh diingat. Closure memungkinkan state itu hidup tanpa variabel global. Arrow function mengubah perilaku `this`. Semuanya perlu dipilih dengan sengaja.</p>
+  <h2>Dua penghitung dengan nilai masing-masing</h2>
+  <p class="chapter-lead">Sebuah fungsi menerima masukan lewat parameter dan mengembalikan hasil lewat `return`. Jika hasilnya juga berupa fungsi, fungsi itu bisa tetap mengakses variabel tempat ia dibuat. Kita akan memakai sifat ini untuk menghitung klik secara terpisah.</p>
   <ul class="goals">
     <li>Membedakan declaration, expression, dan arrow function.</li>
     <li>Memakai parameter default, rest, dan spread dengan benar.</li>
@@ -43,8 +43,8 @@ Function declaration bisa dipanggil sebelum barisnya karena hoisting. Function e
     return harga * jumlah + biayaLain.reduce((sum, item) => sum + item, 0);
   }
 
-  const angka = [2, 3, 4];
-  const hasil = tambah(...angka); // spread menjadi argumen terpisah
+  const angka = [2, 3];
+  console.log(tambah(...angka)); // 5
 
   console.log(total(10, 2, 1, 1)); // 22`} />
 </div>
@@ -82,7 +82,7 @@ Closure terjadi ketika fungsi mengakses variabel dari lingkup luar setelah lingk
   counterA.read();      // 2, tidak terpengaruh counterB`} />
 </div>
 
-Closure juga dipakai di hook React. Nilai state yang dibaca di dalam callback adalah nilai pada render saat callback dibuat, bukan nilai terbaru. Itu bukan bug React; itu cara closure bekerja. Kalau kamu butuh nilai terbaru, pakai functional update atau ref.
+Pada `total(10, 2, 1, 1)`, parameter *rest* `...biayaLain` mengumpulkan dua angka terakhir ke array `[1, 1]`. Saat memanggil `tambah(...angka)`, *spread* memisahkan isi array menjadi dua argumen. Di dalam `createCounter`, `increment` dan `reset` berbagi `value` dari pemanggilan yang sama.
 
 <div class="lab" id="lab-closure">
   <div class="lab-head">
@@ -136,6 +136,6 @@ Fungsi murni hanya bergantung pada argumen dan tidak mengubah apa pun di luar di
   <p>Buat fungsi `createRateLimiter(limit)` yang mengembalikan fungsi. Setiap pemanggilan menambah hitungan. Kalau hitungan melebihi limit, kembalikan `false`; jika belum, `true`. Jelaskan variabel mana yang tertutup closure.</p>
   <details>
     <summary>Lihat jawaban</summary>
-    <p>`function createRateLimiter(limit) { let used = 0; return () => { used += 1; return used <= limit; }; }`. Variabel `used` tertutup dan hanya bisa diakses oleh fungsi yang dikembalikan. Setiap limiter punya `used` sendiri.</p>
+    <p>`function createRateLimiter(limit) { let used = 0; return () => { used += 1; return used <= limit; }; }`. Fungsi hasilnya mengingat `used` dan `limit`. Coba panggil hasil `createRateLimiter(2)` tiga kali. Urutannya `true`, `true`, `false`. Hitungan contoh ini tidak diatur ulang berdasarkan waktu.</p>
   </details>
 </div>

@@ -8,19 +8,19 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 05<span class="chapter-type">BAHASA</span></p>
-  <h2>Modul adalah batas. Batas yang baik menyembunyikan detail.</h2>
-  <p class="chapter-lead">Satu file berisi semuanya terasa cepat sampai file itu berumur dua minggu. Module memberi nama, batas, dan urutan dependensi. ES Module adalah standar yang dipakai browser, Node, dan Next.js. Memahaminya membuat error import tidak lagi terasa acak.</p>
+  <h2>Memakai fungsi dari file lain dan mengelola paket npm</h2>
+  <p class="chapter-lead">Jika dua halaman perlu menampilkan ETH, simpan fungsi format di satu file. `export` membuatnya tersedia untuk modul lain. `import` mengambil fungsi itu dengan menyebut nama dan lokasi modul.</p>
   <ul class="goals">
     <li>Menulis named export dan default export dengan alasan yang jelas.</li>
     <li>Memahami `package.json`, `type: module`, dan path import.</li>
     <li>Mengenali side effect dan modul yang dievaluasi sekali.</li>
-    <li>Menyusun struktur folder untuk proyek TypeScript dan Next.js.</li>
+    <li>Memilih `npm install` atau `npm ci` dan memeriksa perubahan versi.</li>
   </ul>
 </header>
 
 ### Named export lebih mudah dilacak
 
-Gunakan named export untuk hampir semua hal. Nama yang diimpor harus sama, editor bisa mencarinya, dan refactor lebih aman. Default export berguna untuk satu hal utama per file, misalnya page Next.js, tetapi ia mudah diberi nama berbeda di setiap file dan lebih sulit dicari.
+Contoh berikut memakai TypeScript dan Next.js. Coba di proyek Bab 17 sebelum mengganti halaman utamanya. `: bigint` menandai tipe masukan, sedangkan `: string` sesudah kurung menandai tipe hasil. Jika ingin mencoba JavaScript biasa sekarang, gunakan contoh dua file `.mjs` di akhir bab.
 
 <div class="grid-2">
   <div>
@@ -29,10 +29,11 @@ Gunakan named export untuk hampir semua hal. Nama yang diimpor harus sama, edito
       <div class="code-head"><span>named export</span><button class="copy-btn" type="button" data-copy-target="code-05-named">Salin</button></div>
       <Snippet id="code-05-named" lang="ts" code={`export const WEI_PER_ETH = 10n ** 18n;
 
-  export function formatEth(wei: bigint, maxFraction = 4): string {
+  export function formatEth(wei: bigint): string {
+    if (wei < 0n) throw new Error("Saldo tidak boleh negatif");
     const whole = wei / WEI_PER_ETH;
     const raw = (wei % WEI_PER_ETH).toString().padStart(18, "0");
-    const fraction = raw.slice(0, maxFraction).replace(/0+$/, "");
+    const fraction = raw.replace(/0+$/, "");
     return fraction ? \`\${whole}.\${fraction}\` : whole.toString();
   }
 
@@ -51,7 +52,7 @@ Gunakan named export untuk hampir semua hal. Nama yang diimpor harus sama, edito
     return (
       <p>
         {formatEth(1500000000000000000n)} ETH
-        untuk {shortAddress("0x1234567890abcdef")}
+        untuk {shortAddress("0x1234567890123456789012345678901234567890")}
       </p>
     );
   }`} />
@@ -59,34 +60,46 @@ Gunakan named export untuk hampir semua hal. Nama yang diimpor harus sama, edito
   </div>
 </div>
 
-Perhatikan dua gaya import. `import { formatEth }` mengambil named export. `import Page from` mengambil default export. Mencampur keduanya dalam satu file diperbolehkan, tetapi jangan membuat aturan yang hanya diketahui oleh penulis aslinya.
+Gunakan kurung kurawal untuk ekspor bernama, misalnya `import { formatEth as tampilkan } from "@/lib/format"`. Nama lokalnya sekarang `tampilkan`. Satu modul juga bisa memiliki satu `default export` seperti `Page` yang dipakai Next.js sebagai halaman.
 
 ### package.json dan type module
 
-Di Node, ekstensi `.js` bisa berarti CommonJS atau ES Module tergantung `package.json`. Proyek modern biasanya memakai `"type": "module"`. Next.js dan bundler menangani sendiri, jadi kamu jarang menulis konfigurasi ini, tetapi error `Cannot use import statement outside a module` berasal dari sini.
+Node.js membaca `.mjs` sebagai ES Module. Untuk file `.js`, tulis `"type": "module"` pada `package.json` terdekat bila ingin menyatakan pilihan itu secara eksplisit. Di proyek Next.js, pertahankan pengaturan templat. Berikut bagian `package.json` yang perlu kamu kenali setelah mengikuti Bab 17. Jangan menimpa seluruh file karena masih ada paket tipe dan pengaturan lain.
 
 <div class="code-block">
   <div class="code-head"><span>package.json</span><button class="copy-btn" type="button" data-copy-target="code-05-package">Salin</button></div>
   <Snippet id="code-05-package" lang="json" code={`{
-    "name": "pondasi-lab",
+    "name": "denominasi",
     "private": true,
-    "type": "module",
     "scripts": {
       "dev": "next dev",
       "build": "next build",
       "start": "next start",
-      "typecheck": "tsc --noEmit"
+      "lint": "eslint",
+      "typecheck": "next typegen && tsc --noEmit"
     },
     "dependencies": {
-      "next": "^15",
-      "react": "^19",
-      "react-dom": "^19"
+      "next": "16.5.3",
+      "react": "19.3.1",
+      "react-dom": "19.3.1"
     },
     "devDependencies": {
-      "typescript": "^5"
+      "eslint-config-next": "16.5.3",
+      "typescript": "6.0.3"
     }
   }`} />
 </div>
+
+### Versi paket dan lockfile
+
+`dependencies` berisi paket yang dipakai aplikasi. `devDependencies` memuat alat pengembangan seperti TypeScript. `npm run typecheck` menjalankan perintah bernama `typecheck` di `scripts`. Baca isinya sebelum menjalankan skrip dari proyek orang lain.
+
+<ul>
+  <li>Untuk menambah atau mengganti paket, gunakan `npm install`. Contoh `npm install --save-exact react@19.3.1 react-dom@19.3.1` menyimpan versi persis. Rentang `^19.3.1` juga mengizinkan pembaruan minor dan patch sampai sebelum 20.0.0.</li>
+  <li>`package-lock.json` mencatat versi hasil pemasangan, termasuk paket yang dibutuhkan paket lain. Periksa `git diff -- package.json package-lock.json` lalu simpan kedua file di Git. Abaikan folder `node_modules`.</li>
+  <li>Sesudah menyalin repositori tepercaya dengan lockfile, pakai `npm ci`. npm menghapus `node_modules` yang ada dan berhenti jika manifest dan lockfile tidak cocok. Periksa penyebab selisih sebelum memperbarui paket.</li>
+  <li>Periksa `npm ls --depth=0` dan syarat versi paket pendamping (*peer dependencies*). Jika dua paket meminta versi yang bertentangan, cari pasangan yang kompatibel di dokumentasi. Uji perubahan dengan `npm run lint`, `npm run typecheck`, dan `npm run build`.</li>
+</ul>
 
 ### Path import dan alias
 
@@ -101,8 +114,7 @@ Path relatif `../../../lib` rapuh saat folder dipindah. Alias `@/` yang dikonfig
       "strict": true,
       "module": "esnext",
       "moduleResolution": "bundler",
-      "jsx": "preserve",
-      "baseUrl": ".",
+      "jsx": "react-jsx",
       "paths": {
         "@/*": ["./*"]
       }
@@ -115,29 +127,28 @@ Path relatif `../../../lib` rapuh saat folder dipindah. Alias `@/` yang dikonfig
 Modul dijalankan sekali saat pertama kali diimpor. Nilai yang diekspor adalah live binding: perubahan pada variabel yang diekspor terlihat oleh pengimpor. Ini berbeda dari menyalin nilai. Side effect di level atas modul, seperti `console.log`, koneksi database, atau pembacaan `window`, akan berjalan saat modul pertama kali dimuat.
 
 <div class="code-block">
-  <div class="code-head"><span>counter-module.js</span><button class="copy-btn" type="button" data-copy-target="code-05-live">Salin</button></div>
-  <Snippet id="code-05-live" lang="js" code={`// state.js
+  <div class="code-head"><span>state.mjs dan main.mjs</span><button class="copy-btn" type="button" data-copy-target="code-05-live">Salin</button></div>
+  <Snippet id="code-05-live" lang="js" code={`// state.mjs
   export let count = 0;
   export function increment() {
     count += 1;
   }
 
-  // main.js
-  import { count, increment } from "./state.js";
+  // main.mjs
+  import { count, increment } from "./state.mjs";
   console.log(count); // 0
   increment();
-  console.log(count); // 1, live binding
-
-  // Hindari side effect berat di level modul.
-  // Jalankan koneksi di fungsi init agar bisa dikontrol.`} />
+  console.log(count); // 1, live binding`} />
 </div>
+
+Pisahkan kode di penanda `// main.mjs`. Simpan kedua file di folder yang sama, lalu jalankan `node main.mjs`. Hasilnya `0` dan `1`. Coba hilangkan ekstensi `.mjs` dari jalur impor, baca pesan Node, lalu kembalikan ekstensinya.
 
 <aside class="note">
   <span class="note-label">Struktur yang disarankan</span>
   <p>Pisahkan `lib/` untuk logika murni, `types/` untuk tipe bersama, `app/` untuk route, dan `components/` untuk UI. Jangan membuat barrel file besar yang mengimpor semuanya; ia memperlambat build dan menyembunyikan dependensi.</p>
 </aside>
 
-<div class="file-tree">{"pondasi-lab/\n|-- app/\n|   |-- layout.tsx\n|   `-- page.tsx\n|-- components/\n|   `-- token-table.tsx\n|-- lib/\n|   |-- format.ts          fungsi murni, mudah diuji\n|   `-- api.ts             fetch dan validasi\n|-- types/\n|   `-- token.ts           tipe bersama\n`-- package.json"}</div>
+<div class="file-tree">{"denominasi/\n|-- app/\n|   |-- layout.tsx\n|   `-- page.tsx\n|-- components/\n|   `-- token-board.tsx\n|-- lib/\n|   |-- units.ts           format jumlah aset\n|   `-- tokens.ts          fetch dan validasi\n|-- types/\n|   `-- token.ts           tipe bersama\n|-- package.json\n`-- package-lock.json"}</div>
 
 <div class="practice">
   <span class="note-label">Latihan</span>

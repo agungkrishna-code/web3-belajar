@@ -9,8 +9,8 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 11<span class="chapter-type">ANGKA</span></p>
-  <h2>Number baik untuk tampilan. Number buruk untuk saldo.</h2>
-  <p class="chapter-lead">Number adalah floating point 64 bit. Ia bisa menyimpan pecahan, tetapi tidak semua pecahan tepat. Untuk koordinat, persentase, atau animasi, itu cukup. Untuk wei, itu bencana. Bab ini memisahkan kapan Number boleh dan kapan harus diganti.</p>
+  <h2>Kapan dua bilangan bulat terbaca sama?</h2>
+  <p class="chapter-lead">Coba bandingkan `9007199254740992` dan `9007199254740993` di lab. Keduanya terbaca sama oleh Number. Perbedaannya tetap terlihat jika kamu mengubah teks asli langsung ke BigInt.</p>
   <ul class="goals">
     <li>Menjelaskan mengapa 0.1 + 0.2 tidak sama dengan 0.3.</li>
     <li>Mengenali batas `Number.MAX_SAFE_INTEGER`.</li>
@@ -56,34 +56,28 @@ Number menyimpan tanda, eksponen, dan mantissa. Banyak pecahan desimal tidak pun
     <p class="status" id="safe-status" role="status" aria-live="polite"></p>
     <aside class="note">
       <span class="note-label">Contoh batas</span>
-      <p>`2^53 - 1 = 9007199254740991` adalah integer terbesar yang dijamin tepat. Di atasnya, dua bilangan berbeda bisa menjadi Number yang sama. BigInt tidak punya batas praktis seperti ini.</p>
+      <p>Batas aman Number adalah `-(2^53 - 1)` sampai `2^53 - 1`. Sebagian angka di luar batas masih tepat, tetapi angka tetangganya bisa terbaca sama. Selisih nol saja belum membuktikan nilai itu aman.</p>
     </aside>
   </div>
 </div>
 
-### Uang: integer, bukan float
+### Menyimpan jumlah dalam satuan terkecil
 
 Untuk uang fiat, simpan dalam satuan terkecil, misalnya sen. Untuk kripto, simpan wei atau unit terkecil token. Jangan menyimpan `12.34` sebagai float lalu berharap penjumlahan seratus kali tetap tepat. Konversi ke tampilan hanya di lapisan presentasi.
 
 <div class="code-block">
   <div class="code-head"><span>money.js</span><button class="copy-btn" type="button" data-copy-target="code-11-money">Salin</button></div>
-  <Snippet id="code-11-money" lang="js" code={`// Buruk: float untuk uang
-  const price = 12.34;
-  const total = price * 100; // 1234.0000000000002
+  <Snippet id="code-11-money" lang="js" code={`console.log(0.29 * 100); // 28.999999999999996
+  const priceCents = 29n;
+  const totalCents = priceCents * 100n;
 
-  // Lebih baik: integer sen
-  const priceCents = 1234n;
-  const totalCents = priceCents * 100n; // 123400n
-  const display = (Number(totalCents) / 100).toFixed(2);
+  function formatCents(cents) {
+    const amount = cents < 0n ? -cents : cents;
+    const fraction = (amount % 100n).toString().padStart(2, "0");
+    return \`\${cents < 0n ? "-" : ""}\${amount / 100n},\${fraction}\`;
+  }
 
-  // Untuk nilai besar, jangan Number-kan totalCents.
-  // Format BigInt ke string dengan pembagian dan sisa.
-  function formatCents(cents, decimals = 2) {
-    const base = 10n ** BigInt(decimals);
-    const whole = cents / base;
-    const fraction = (cents % base).toString().padStart(decimals, "0");
-    return \`\${whole}.\${fraction}\`;
-  }`} />
+  console.log(formatCents(totalCents)); // "29,00"`} />
 </div>
 
 ### Format tampilan
@@ -102,10 +96,11 @@ Untuk uang fiat, simpan dalam satuan terkecil, misalnya sen. Untuk kripto, simpa
     maximumFractionDigits: 18
   }).format(1500000000000000000n); // "1,500,000,000,000,000,000"
 
-  // Untuk token, bulatkan hanya di tampilan.
-  const display = new Intl.NumberFormat("id-ID", {
-    maximumFractionDigits: 4
-  }).format(Number(formatUnits(wei, 18)));`} />
+  const wei = 1_000_000_000_000_000_001n;
+  const base = 10n ** 18n;
+  const whole = new Intl.NumberFormat("id-ID").format(wei / base);
+  const fraction = (wei % base).toString().padStart(18, "0");
+  console.log(\`\${whole},\${fraction} ETH\`); // 1,000000000000000001 ETH`} />
 </div>
 
 <aside class="warn">

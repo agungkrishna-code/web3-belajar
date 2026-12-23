@@ -9,7 +9,7 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 01<span class="chapter-type">FONDASI</span></p>
-  <h2>Toolchain adalah rangkaian, bukan satu aplikasi.</h2>
+  <h2>Alat untuk setiap langkah pengujian</h2>
   <p class="chapter-lead">Menulis kontrak hanya satu bagian kecil. Sebelum kontrak sampai ke jaringan, ia harus dikompilasi, diuji, di-deploy, dipanggil, dan diperiksa. Setiap langkah punya alat dan jenis kegagalan sendiri.</p>
   <ul class="goals">
     <li>Memetakan lima pekerjaan dalam siklus hidup kontrak.</li>
@@ -19,7 +19,7 @@ import Snippet from "../../components/Snippet.astro"
   </ul>
 </header>
 
-### Lima pekerjaan, bukan satu
+### Dari kode Solidity ke transaksi lokal
 
 Pemula sering menyebut semuanya "deploy". Padahal satu kontrak melewati beberapa pekerjaan yang berbeda. Compiler mengubah source menjadi bytecode dan ABI. Test runner menjalankan fungsi di EVM sementara. Node lokal menyediakan chain untuk dicoba. Script menyusun transaksi deploy. CLI membaca dan menulis ke chain setelah kontrak hidup.
 
@@ -49,7 +49,7 @@ Remix menggabungkan editor, compiler, VM, dan debugger dalam browser. OpenZeppel
 
 ### Kenapa test ditulis dalam Solidity
 
-Test Foundry adalah kontrak Solidity yang mewarisi `forge-std/Test.sol`. Artinya kamu memakai bahasa yang sama dengan kontrak, bisa memanggil fungsi internal, dan tidak perlu berpindah konteks ke JavaScript. Ini mempercepat iterasi, tetapi juga berarti test bisa melakukan hal yang tidak bisa dilakukan transaksi biasa lewat cheatcode.
+Contoh kita mewarisi `Test` dari `forge-std/Test.sol`. Kontrak test memanggil fungsi `public` dan `external` seperti pemanggil lain. Untuk menguji fungsi `internal` secara langsung, kamu perlu kontrak turunan yang menyediakan fungsi pembungkus. Mulailah dengan hasil yang terlihat dari luar.
 
 Test tidak membuktikan kontrak bebas bug. Test membuktikan bahwa perilaku tertentu yang kamu pikirkan sudah diperiksa. Fuzz test memperluas jangkauan input. Invariant test memperluas jangkauan urutan panggilan. Audit manusia tetap diperlukan untuk asumsi yang tidak kamu sadari.
 
@@ -64,14 +64,13 @@ Test tidak membuktikan kontrak bebas bug. Test membuktikan bahwa perilaku terten
   # 3. trace saat gagal
   forge test -vvv
 
-  # 4. node lokal di terminal lain
-  anvil
+  # 4. jalankan anvil --hardfork prague di terminal lain (Bab 14)
+  cast chain-id --rpc-url http://127.0.0.1:8545
 
-  # 5. deploy ke node lokal
-  forge script script/Deploy.s.sol --rpc-url http://127.0.0.1:8545 --broadcast
-
-  # 6. panggil kontrak
-  cast call $ALAMAT "count()(uint256)" --rpc-url http://127.0.0.1:8545`} />
+  # 5. simulasi setelah menyiapkan script Bab 15
+  forge script script/DeployMiniVault.s.sol:DeployMiniVault \\
+    --rpc-url http://127.0.0.1:8545 \\
+    --sender 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266`} />
 </div>
 
 ### Yang tidak diselesaikan tool
@@ -87,7 +86,7 @@ Test tidak membuktikan kontrak bebas bug. Test membuktikan bahwa perilaku terten
 <div class="lab" id="lab-pipeline">
   <div class="lab-head">
     <p class="lab-kicker">Lab 01</p>
-    <h3>Jalankan pipeline, lalu patahkan gerbangnya.</h3>
+    <h3>Hentikan deploy saat test gagal</h3>
     <p>Pipeline di bawah meniru urutan build, test, deploy, panggil, dan baca state. Nyalakan kegagalan test dan lihat langkah mana yang harus berhenti.</p>
   </div>
   <div class="lab-body">
@@ -102,7 +101,7 @@ Test tidak membuktikan kontrak bebas bug. Test membuktikan bahwa perilaku terten
     <div class="lab-actions"> <button class="btn btn-primary" id="pipeline-run" type="button">Jalankan pipeline</button> <button class="btn btn-quiet" id="pipeline-reset" type="button">Reset</button> </div>
     <p class="status" id="pipeline-status" role="status" aria-live="polite">Belum dijalankan.</p>
     <pre class="cmd-out" id="pipeline-log" aria-live="polite">{"$ menunggu perintah"}</pre>
-    <p class="lab-note">Di dunia nyata, deploy tetap mungkin dilakukan walau test gagal. Pipeline yang baik membuat langkah itu menolak berjalan, atau setidaknya berteriak sebelum dana masuk.</p>
+    <p class="lab-note">Forge tidak otomatis menjalankan semua test saat deploy. Bab 13 menunjukkan cara mengatur CI agar melaporkan kegagalan pada setiap perubahan.</p>
   </div>
 </div>
 

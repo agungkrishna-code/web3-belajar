@@ -9,8 +9,8 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 12<span class="chapter-type">TIPE</span></p>
-  <h2>TypeScript bukan JavaScript yang lebih sulit. Ia compiler yang menolak tebakan.</h2>
-  <p class="chapter-lead">TypeScript menambahkan pemeriksaan statis di atas JavaScript. Tujuannya bukan membuat kode lebih panjang, tetapi membuat kesalahan bentuk data terlihat sebelum aplikasi berjalan. Compiler bisa membantu atau melawan, tergantung apakah tipenya mewakili kenyataan.</p>
+  <h2>Memeriksa tipe sebelum menjalankan program</h2>
+  <p class="chapter-lead">Jika fungsi menerima `bigint`, TypeScript bisa menandai panggilan dengan teks `"1"` sebelum program berjalan. Untuk respons API, kita tetap perlu memeriksa nilai yang benar-benar dikirim server.</p>
   <ul class="goals">
     <li>Membedakan inferensi dan anotasi tipe.</li>
     <li>Memilih `interface`, `type`, union, dan literal type.</li>
@@ -18,6 +18,12 @@ import Snippet from "../../components/Snippet.astro"
     <li>Membedakan `unknown`, `any`, dan `never`.</li>
   </ul>
 </header>
+
+### Mencoba mode strict
+
+Gunakan langkah 01 Bab 17 untuk menyiapkan proyek bila ingin menjalankan pemeriksaan sekarang. Buat `latihan.ts` di akar proyek, salin ketiga contoh bab ini secara berurutan, lalu jalankan `npm run typecheck`. Di `tsconfig.json`, `"strict": true` mengaktifkan satu kelompok pemeriksaan. Contohnya, `noImplicitAny` menandai parameter yang tipenya tidak bisa disimpulkan dan `strictNullChecks` memisahkan nilai kosong dari nilai yang tersedia.
+
+Coba tambahkan `const found = [eth].find(item => item.id === "usdc");` lalu `console.log(found.symbol);`. TypeScript memperingatkan bahwa `found` mungkin `undefined`. Ganti dengan `console.log(found?.symbol ?? "Tidak ditemukan");` lalu ulangi pemeriksaan. Hapus file percobaan sebelum menguji proyek akhir.
 
 ### Mulai dari inferensi
 
@@ -31,9 +37,8 @@ TypeScript sudah bisa menebak tipe dari nilai awal. Kamu tidak perlu menulis ano
   const tags = ["erc20", "testnet"]; // string[]
 
   // Anotasi di batas fungsi
-  function formatUnits(value: bigint, decimals: number): string {
-    const base = 10n ** BigInt(decimals);
-    return \`\${value / base}.\${value % base}\`;
+  function labelWei(value: bigint): string {
+    return \`\${value} wei\`;
   }
 
   // Object dan interface
@@ -82,7 +87,7 @@ TypeScript sudah bisa menebak tipe dari nilai awal. Kamu tidak perlu menulis ano
 
   type Payment =
     | { kind: "native"; amountWei: bigint }
-    | { kind: "token"; amountWei: bigint; token: \`0x\${string}\` };
+    | { kind: "token"; amountRaw: bigint; token: \`0x\${string}\` };
 
   type ApiState =
     | { status: "idle" }
@@ -106,19 +111,22 @@ Union hanya berguna kalau kamu bisa mempersempitnya. TypeScript membaca `typeof`
     }
 
     // Di sini payment sudah pasti cabang token
-    return \`\${payment.token}: \${payment.amountWei} unit\`;
+    return \`\${payment.token}: \${payment.amountRaw} unit\`;
   }
 
   function isToken(value: unknown): value is Token {
-    if (value === null || typeof value !== "object") return false;
-    const candidate = value as Record<string, unknown>;
-    return typeof candidate.symbol === "string"
-      && typeof candidate.decimals === "number"
-      && typeof candidate.supplyWei === "string";
+    if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+    return "id" in value && typeof value.id === "string" && value.id.trim() !== ""
+      && "symbol" in value && typeof value.symbol === "string" && value.symbol.trim() !== ""
+      && "decimals" in value && typeof value.decimals === "number"
+      && Number.isInteger(value.decimals) && value.decimals >= 0 && value.decimals <= 18
+      && "supplyWei" in value && typeof value.supplyWei === "bigint"
+      && value.supplyWei >= 0n && value.supplyWei < 2n ** 256n
+      && (!("verified" in value) || typeof value.verified === "boolean");
   }`} />
 </div>
 
-`value is Token` adalah type predicate. Ia memberi tahu compiler bahwa fungsi mengembalikan boolean sekaligus mempersempit nilai. Predikat hanya boleh dipakai kalau pemeriksaannya benar-benar membuktikan bentuk tersebut. Kalau tidak, kamu berbohong kepada compiler.
+`value is Token` adalah predikat tipe. Saat fungsi mengembalikan `true`, TypeScript mengizinkan akses ke properti `Token`. Uji dengan `isToken(eth)` dan `isToken({ ...eth, supplyWei: "1" })`. Hasil kedua harus `false` karena fungsi ini memeriksa data di memori. Bab 14 mengubah teks dari JSON ke `bigint` terlebih dahulu.
 
 <div class="lab" id="lab-narrow">
   <div class="lab-head">
@@ -136,12 +144,12 @@ Union hanya berguna kalau kamu bisa mempersempitnya. TypeScript membaca `typeof`
       <div class="check-row" data-answer="ya">
         <p>Setelah `if (payment.kind === "token")`, apakah `payment.token` bisa diakses?</p>
         <select aria-label="Akses field token setelah narrowing"> <option value="">Pilih</option> <option value="ya">Ya, karena cabang sudah token</option> <option value="tidak">Tidak, harus memakai any</option> <option value="runtime">Hanya saat runtime</option> </select>
-        <p class="why" hidden="">Narrowing membuat field khusus cabang tersedia. Casting ke any justru membuang pemeriksaan yang sudah kamu bayar.</p>
+        <p class="why" hidden="">Setelah memeriksa `kind`, TypeScript tahu bahwa cabang ini memiliki properti `token`.</p>
       </div>
       <div class="check-row" data-answer="never">
         <p>Pada `switch` exhaustive, tipe apa yang tersisa di default jika semua kasus ditangani?</p>
         <select aria-label="Tipe pada default exhaustive"> <option value="">Pilih</option> <option value="any">any</option> <option value="unknown">unknown</option> <option value="never">never</option> <option value="void">void</option> </select>
-        <p class="why" hidden="">`never` menandakan nilai yang tidak mungkin ada. Kalau kamu menambah cabang baru dan lupa menanganinya, compiler akan mengeluh.</p>
+        <p class="why" hidden="">`never` menandakan nilai yang tidak mungkin ada. Di Bab 13, `assertNever` membantu menemukan cabang baru yang belum ditangani.</p>
       </div>
     </div>
     <div class="lab-actions"> <button class="btn btn-primary" id="narrow-check" type="button">Periksa jawaban</button> <button class="btn btn-quiet" id="narrow-reset" type="button">Ulangi</button> </div>
@@ -167,7 +175,7 @@ Union hanya berguna kalau kamu bisa mempersempitnya. TypeScript membaca `typeof`
 
 <aside class="warn">
   <span class="note-label">strict bukan opsional</span>
-  <p>Aktifkan `"strict": true`. Tanpa itu, `strictNullChecks` bisa mati dan `null` diperlakukan seperti nilai biasa. Error yang muncul saat strict biasanya bug nyata, bukan gangguan.</p>
+  <p>Dalam mode strict, nilai `error` di `catch` bertipe `unknown` secara bawaan. Gunakan `error instanceof Error ? error.message : "Gagal membaca data"`. JavaScript juga mengizinkan `throw` dengan nilai lain seperti teks.</p>
 </aside>
 
 <div class="practice">

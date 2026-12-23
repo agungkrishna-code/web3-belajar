@@ -8,8 +8,8 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 04<span class="chapter-type">PRAKTIK</span></p>
-  <h2>Wallet development bukan wallet kedua. Ia batas kerja.</h2>
-  <p class="chapter-lead">Wallet utama menyimpan aset yang tidak boleh hilang. Wallet development menyimpan kunci yang boleh dipakai untuk eksperimen, boleh bocor di lingkungan lokal, dan tidak pernah menyentuh uang nyata. Memisahkan keduanya melindungi aset dan melatih kebiasaan yang benar.</p>
+  <h2>Pisahkan akun latihan dari aset pribadi.</h2>
+  <p class="chapter-lead">Buat wallet baru dengan seed tersendiri untuk mencoba dApp. Untuk deploy lewat terminal, buat akun di keystore terenkripsi. Jaga kedua kuncinya: siapa pun yang memegang kunci owner bisa menghentikan penarikan MiniVault.</p>
   <ul class="goals">
     <li>Membuat akun khusus untuk deploy dan pengujian.</li>
     <li>Menyimpan kunci di keystore atau environment, bukan di kode.</li>
@@ -30,7 +30,7 @@ import Snippet from "../../components/Snippet.astro"
       <tr><td>Wallet utama</td><td>Aset pribadi dan interaksi sehari-hari</td><td>Nyata</td><td>Tidak</td></tr>
       <tr><td>Wallet development</td><td>Connect ke dApp latihan, klaim faucet, uji UI</td><td>Test ETH</td><td>Ya</td></tr>
       <tr><td>Deployer</td><td>Menandatangani transaksi deploy</td><td>Test ETH secukupnya</td><td>Ya</td></tr>
-      <tr><td>Owner kontrak</td><td>Menerima hak admin dan konfigurasi</td><td>Tidak perlu saldo</td><td>Ya, tetapi pisahkan dari deployer bila mungkin</td></tr>
+      <tr><td>Owner kontrak</td><td>Mengatur pause dan unpause</td><td>Perlu gas saat mengirim transaksi admin</td><td>Ya, awalnya deployer pada deploy langsung MiniVault</td></tr>
     </tbody>
   </table>
 </div>
@@ -39,7 +39,7 @@ Untuk latihan, satu wallet development bisa merangkap deployer dan owner. Untuk 
 
 ### Membuat wallet development
 
-Pilih satu jalur. Jangan mencampur seed wallet utama dengan profil development. Cara paling aman di browser adalah profil browser terpisah dengan ekstensi wallet baru, atau wallet baru di ekstensi yang sama dengan akun terpisah. Beri nama yang jelas, misalnya <strong>dev-sepolia-01</strong>.
+Gunakan profil browser terpisah dengan ekstensi wallet dari penerbit resmi. Buat wallet dengan seed baru dan beri nama yang jelas, misalnya <strong>dev-sepolia-01</strong>. Menambah akun di bawah seed lama masih mengaitkan pemulihan kedua akun dengan rahasia yang sama.
 
 <ol class="steps">
   <li>
@@ -70,21 +70,13 @@ Foundry bisa memakai akun yang disimpan sebagai keystore terenkripsi. Ini jauh l
 
 <div class="code-block">
   <div class="code-head"><span>Membuat dan memakai keystore Foundry</span><button class="copy-btn" type="button" data-copy-target="code-04-keystore">Salin</button></div>
-  <Snippet id="code-04-keystore" lang="bash" code={`# membuat akun baru, lalu impor sebagai keystore
-  cast wallet new
-  cast wallet import deployer-dev --interactive
-
-  # melihat daftar akun dan alamatnya
+  <Snippet id="code-04-keystore" lang="bash" code={`mkdir -p "$HOME/.foundry/keystores"
+  cast wallet new "$HOME/.foundry/keystores" deployer-dev
   cast wallet list
-  cast wallet address --account deployer-dev
-
-  # memakai akun pada transaksi
-  cast send 0xAlamatTujuan --value 0.001ether \\
-    --account deployer-dev \\
-    --rpc-url "$SEPOLIA_RPC_URL"`} />
+  cast wallet address --account deployer-dev`} />
 </div>
 
-`cast wallet import` meminta private key dan password. Private key tidak ditulis ke file proyek. Keystore tersimpan di folder Foundry di profil pengguna. Jangan menyalin folder itu ke repositori.
+Jalankan di Bash dengan Foundry 1.7.1. Masukkan sandi hanya di prompt lokal. Jika `deployer-dev` sudah ada, lewati pembuatan dan periksa alamatnya. Tanpa lokasi penyimpanan, `cast wallet new` bisa mencetak kunci mentah. Simpan cadangan terenkripsi di luar repo. Minta test ETH untuk alamat deployer dan, jika berbeda, alamat wallet yang akan menguji frontend.
 
 <div class="warn">
   <span class="note-label">Private key di environment bukan solusi ideal</span>
@@ -97,9 +89,10 @@ Setiap transaksi dari satu akun memakai nonce yang berurutan. Kalau kamu menjala
 
 <div class="code-block">
   <div class="code-head"><span>Melihat nonce dan saldo</span><button class="copy-btn" type="button" data-copy-target="code-04-nonce">Salin</button></div>
-  <Snippet id="code-04-nonce" lang="bash" code={`cast nonce 0xAlamatDeployer --rpc-url "$SEPOLIA_RPC_URL"
-  cast balance 0xAlamatDeployer --rpc-url "$SEPOLIA_RPC_URL" --ether
-  cast chain-id --rpc-url "$SEPOLIA_RPC_URL"`} />
+  <Snippet id="code-04-nonce" lang="bash" code={`DEV_ADDRESS="$(cast wallet address --account deployer-dev)"
+  cast chain-id --rpc-url "$SEPOLIA_RPC_URL"
+  cast nonce "$DEV_ADDRESS" --rpc-url "$SEPOLIA_RPC_URL"
+  cast balance "$DEV_ADDRESS" --rpc-url "$SEPOLIA_RPC_URL" --ether`} />
 </div>
 
 Nonce juga memengaruhi alamat kontrak dengan `CREATE`. Jika kamu mengirim transaksi lain dari akun yang sama sebelum deploy, alamat kontrak berubah. Ini bukan masalah selama kamu mencatat alamat hasil deploy, bukan menebaknya.

@@ -1,0 +1,27 @@
+import { initTypeCheckLab } from './type-check.js';
+import { initClosureLab } from './closure.js';
+import { initPipelineLab } from './pipeline.js';
+import { initEventLoopLab } from './event-loop.js';
+import { initAsyncLab } from './async.js';
+import { initJsonLab } from './json.js';
+import { initApiLab } from './api.js';
+import { initWeiLab } from './wei.js';
+import { initSafeIntegerLab } from './safe-integer.js';
+import { initNarrowingLab } from './narrowing.js';
+import { initUtilityLab } from './utility-types.js';
+import { initGitLab } from './git.js';
+import { initProjectGate } from './project-gate.js';
+
+initTypeCheckLab();
+initClosureLab();
+initPipelineLab();
+initEventLoopLab();
+initAsyncLab();
+initJsonLab();
+initApiLab();
+initWeiLab();
+initSafeIntegerLab();
+initNarrowingLab();
+initUtilityLab();
+initGitLab();
+initProjectGate();

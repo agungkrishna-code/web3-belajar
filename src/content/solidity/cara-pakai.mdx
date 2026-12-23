@@ -6,28 +6,28 @@ kind: "home-block"
 tracked: false
 ---
 
-<h2>Belajar Solidity butuh tiga hal: editor, compiler, dan jaringan uji.</h2>
+<h2>Mulai dengan simulasi di browser.</h2>
 
-<p class="block-lead">Kamu tidak perlu memasang semuanya hari ini. Mulai dari Remix di browser, lalu pindah ke Foundry saat kontrakmu mulai punya banyak file dan test.</p>
+<p class="block-lead">Setelah mengunduh materi untuk dibaca offline, kamu bisa menjalankan lab dan kuis tanpa koneksi. Untuk mencoba kode Solidity sungguhan, ikuti <a href="#setup">Bab 02</a>. Akses awal ke Remix dan unduhan alat memerlukan internet.</p>
 
 <ul class="usage-list">
   <li>
     <h3>Remix untuk hari pertama</h3>
-    <p>Buka remix.ethereum.org, buat file, compile, lalu deploy ke jaringan uji lewat MetaMask. Cocok untuk melihat hubungan antara kode, transaksi, dan state.</p>
+    <p>Salin Counter ke Remix. Pilih compiler 0.8.39 dan target EVM Prague, lalu jalankan di Remix VM dengan akun simulasi.</p>
   </li>
   <li>
     <h3>Foundry untuk proyek</h3>
-    <p>Test ditulis dalam Solidity, cepat, dan mendukung fuzz serta fork test. Hardhat juga pilihan baik, terutama kalau timmu memakai JavaScript.</p>
+    <p>Gunakan Foundry 1.7.1 untuk menjalankan pengujian Solidity di komputer sendiri. Bandingkan nilai penghitung sebelum dan sesudah setiap panggilan.</p>
   </li>
   <li>
     <h3>OpenZeppelin untuk standar</h3>
-    <p>Jangan menulis ulang ERC-20 atau access control dari nol untuk produksi. Pakai kontrak yang sudah diaudit, lalu pahami setiap baris yang kamu warisi.</p>
+    <p>Contoh memakai OpenZeppelin Contracts 5.6.1. Periksa izin yang kamu tambahkan dan uji perubahan saldo, termasuk saat panggilan gagal.</p>
   </li>
 </ul>
 
-<div class="file-tree">{"web3-belajar/src/\n|-- content/solidity/      materi dan contoh kode\n|-- labs/solidity.js       logika lab\n`-- quizzes/solidity.json   bank soal\n\nproyek-latihan/          dibuat sendiri saat mulai Bab 02\n|-- foundry.toml\n|-- src/\n|   |-- Counter.sol\n|   `-- Todo.sol\n|-- test/\n|   `-- Counter.t.sol\n`-- script/\n    `-- Deploy.s.sol"}</div>
+<div class="file-tree">{"proyek-latihan/          buat di Bab 02\n|-- foundry.toml\n|-- lib/                  pustaka proyek\n|-- src/\n|   |-- Counter.sol\n|   |-- TodoList.sol\n|   `-- BasicToken.sol\n|-- test/\n|   `-- Counter.t.sol\n`-- script/\n    `-- Deploy.s.sol      tambahkan di Bab 20"}</div>
 
-Jika kamu baru mulai, baca <a href="../docs/">fondasi blockchain dan Web3</a> lebih dulu. Di <a href="../nextjs/">seri frontend Web3</a>, kamu akan membuat aplikasi yang memanggil kontrak.
+Jika kamu baru mulai, baca <a href="../docs/">fondasi blockchain dan Web3</a> lebih dulu. Lanjutkan ke <a href="../tools/">pengujian dengan Foundry</a> dan <a href="../nextjs/">frontend Web3</a> setelah menyelesaikan proyek.
 
 ### Setelah selesai, kamu bisa:
 
@@ -39,7 +39,7 @@ Jika kamu baru mulai, baca <a href="../docs/">fondasi blockchain dan Web3</a> le
   <li>Mengunci fungsi dengan modifier dan menjelaskan urutan eksekusinya.</li>
   <li>Menerima ETH dengan aman dan mengenali pola reentrancy.</li>
   <li>Membangun lima kontrak latihan dari nol dan mengujinya.</li>
-  <li>Membaca spesifikasi ERC-20, ERC-721, dan ERC-1155.</li>
+  <li>Membedakan ERC-20, ERC-721, ERC-1155, dan bagian kepemilikan vault ERC-4626.</li>
   <li>Menggunakan OpenZeppelin tanpa menyalin kode secara buta.</li>
   <li>Menulis test, deploy ke testnet, dan memverifikasi kontrak.</li>
   <li>Membaca audit report dan tahu pertanyaan yang harus diajukan.</li>
@@ -48,5 +48,5 @@ Jika kamu baru mulai, baca <a href="../docs/">fondasi blockchain dan Web3</a> le
 
 <aside class="warn">
   <span class="note-label">Sebelum mulai</span>
-  <p>Semua contoh di docs ini memakai testnet. Jangan pernah menaruh dana nyata di kontrak hasil latihan. Kode yang terlihat benar belum tentu aman, dan biaya kesalahan di mainnet bersifat permanen.</p>
+  <p>Gunakan Remix VM atau pengujian lokal. Sepolia hanya untuk latihan tambahan dengan akun khusus dan ETH uji. Jangan gunakan dana nyata atau masukkan kunci pribadi ke lab.</p>
 </aside>

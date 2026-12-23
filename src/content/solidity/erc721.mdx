@@ -10,7 +10,7 @@ import Snippet from "../../components/Snippet.astro"
 <header class="chapter-head">
   <p class="chapter-mark">Bab 17<span class="chapter-type">STANDAR</span></p>
   <h2>ERC-721: NFT.</h2>
-  <p class="chapter-lead">ERC-721 memberi setiap token id yang unik. Yang kamu miliki bukan gambar, tetapi catatan kepemilikan sebuah id. Gambar dan metadata hidup di tempat lain, dan bisa hilang.</p>
+  <p class="chapter-lead">ERC-721 mencatat pemilik setiap token unik. Untuk mengenali NFT, cocokkan jaringan, alamat kontrak, dan token id. Koleksi lain bisa memakai id yang sama.</p>
   <ul class="goals">
     <li>Membedakan kepemilikan token dan isi metadata.</li>
     <li>Menjelaskan alur mint, approve, dan safeTransferFrom.</li>
@@ -21,17 +21,17 @@ import Snippet from "../../components/Snippet.astro"
 
 ### Satu id, satu pemilik
 
-ERC-721 melacak pemilik setiap `tokenId`. Interface intinya mencakup `ownerOf`, `balanceOf`, `transferFrom`, `safeTransferFrom`, `approve`, `setApprovalForAll`, dan `tokenURI`. Event `Transfer` mencatat perpindahan, dan `Approval` mencatat izin.
+ERC-721 memakai ERC-165 untuk menyatakan dukungan antarmuka. Baca `ownerOf` dan `balanceOf` untuk memeriksa kepemilikan. `approve` dan `getApproved` mengatur dan membaca izin satu token. `setApprovalForAll` dan `isApprovedForAll` berlaku untuk semua token pemilik dalam koleksi itu. Event `Transfer`, `Approval` dan `ApprovalForAll` mencatat perubahan.
 
 Berbeda dari ERC-20, saldo tidak dipecah. Kamu memiliki token tertentu, bukan "sebagian" dari token. Karena itu NFT cocok untuk koleksi, tiket, domain, atau posisi yang unik, tetapi tidak untuk mata uang.
 
 ### Metadata: apa yang sebenarnya dibeli
 
-`tokenURI(tokenId)` mengembalikan URI, biasanya `ipfs://...` atau `https://...`. URI itu menunjuk ke JSON dengan nama, deskripsi, gambar, dan atribut. Kontrak tidak menyimpan gambar. Kalau penyimpanan off-chain mati, NFT tetap ada tetapi metadata bisa hilang.
+Ekstensi metadata opsional menambahkan `name`, `symbol`, dan `tokenURI(tokenId)`. URI bisa memuat data langsung atau menunjuk ke JSON di IPFS atau server. Contoh di bawah memakai alamat ilustrasi. Jika sumber eksternal berhenti tersedia, kepemilikan token tetap tercatat.
 
 <div class="code-block">
   <div class="code-head"><span>metadata.json</span><button class="copy-btn" type="button" data-copy-target="code-17a">Salin</button></div>
-  <Snippet id="code-17a" lang="solidity" code={`{
+  <Snippet id="code-17a" lang="json" code={`{
     "name": "Kontrak #1",
     "description": "NFT latihan dari docs Solidity.",
     "image": "ipfs://bafy.../1.png",
@@ -49,41 +49,30 @@ Untuk koleksi kecil, kamu bisa memakai <em>on-chain metadata</em> dengan data UR
 <div class="code-block">
   <div class="code-head"><span>src/Koleksi.sol</span><button class="copy-btn" type="button" data-copy-target="code-17b">Salin</button></div>
   <Snippet id="code-17b" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
   import {ERC721URIStorage} from "@openzeppelin/contracts/token/ERC721/extensions/ERC721URIStorage.sol";
-  import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+  import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
 
-  contract Koleksi is ERC721URIStorage, Ownable {
+  contract Koleksi is ERC721URIStorage, ReentrancyGuardTransient {
       uint256 private _nextId = 1;
-      uint256 public constant MAX_SUPPLY = 100;
-      uint256 public mintPrice = 0.01 ether;
+      uint256 public constant MAX_SUPPLY = 5;
 
       error SoldOut();
-      error WrongPayment();
+      error UriTidakValid();
 
       constructor()
           ERC721("Koleksi Belajar", "KBL")
-          Ownable(msg.sender)
       {}
 
-      function mint(string calldata uri) external payable returns (uint256 id) {
+      function mint(string calldata uri) external nonReentrant returns (uint256 id) {
           if (_nextId > MAX_SUPPLY) revert SoldOut();
-          if (msg.value != mintPrice) revert WrongPayment();
+          if (bytes(uri).length == 0 || bytes(uri).length > 256) revert UriTidakValid();
 
           id = _nextId++;
           _safeMint(msg.sender, id);
           _setTokenURI(id, uri);
-      }
-
-      function setMintPrice(uint256 harga) external onlyOwner {
-          mintPrice = harga;
-      }
-
-      function withdraw() external onlyOwner {
-          (bool ok, ) = payable(owner()).call{value: address(this).balance}("");
-          require(ok, "withdraw gagal");
       }
 
       function totalMinted() external view returns (uint256) {
@@ -93,6 +82,8 @@ Untuk koleksi kecil, kamu bisa memakai <em>on-chain metadata</em> dengan data UR
 </div>
 
 Saat alamat penerima memiliki kode, implementasi OpenZeppelin memeriksa apakah `onERC721Received` mengembalikan nilai yang diharapkan. Jika pemeriksaan gagal, `_safeMint` membatalkan mint. Pemeriksaan ini juga berlaku untuk EOA dengan delegasi [EIP-7702](https://eips.ethereum.org/EIPS/eip-7702). Untuk alamat tanpa kode, pemeriksaan dilewati. `_setTokenURI` berasal dari `ERC721URIStorage`, yang menyimpan URI per token di mapping tambahan dan menambah biaya storage.
+
+Siapa pun bisa mencetak token latihan gratis dan menentukan URI sendiri. Kontrak membatasi panjang URI, tetapi tidak memeriksa isi tautan. Dalam contoh ini, callback penerima berjalan sebelum `_setTokenURI`. Baca URI setelah transaksi selesai. Untuk koleksi yang perlu metadata resmi, batasi penerbit dan gunakan sumber metadata yang terverifikasi.
 
 ### Approval dan marketplace
 
@@ -123,24 +114,24 @@ Untuk menjual NFT, pemilik memberi izin ke marketplace: `approve(marketplace, to
     <ul class="data-list" id="nft-list" aria-label="Daftar NFT"></ul>
     <div class="inline-form" id="nft-transfer-wrap" hidden="">
       <div class="field"> <label for="nft-id">Token id</label> <input id="nft-id" type="number" min="1" value="1" /> </div>
-      <div class="field"> <label for="nft-action">Aksi</label> <select id="nft-action"> <option value="transfer">transferFrom</option> <option value="approve">approve</option> </select> </div>
+      <div class="field"> <label for="nft-action">Aksi</label> <select id="nft-action"> <option value="transfer">safeTransferFrom</option> <option value="approve">approve</option> </select> </div>
       <div class="field"> <label for="nft-target">Penerima</label> <select id="nft-target"> <option value="alice">Alice</option> <option value="bob">Bob</option> <option value="carol">Carol</option> </select> </div>
       <button class="btn btn-quiet" id="nft-run" type="button">Jalankan</button>
     </div>
-    <p class="lab-note">Metadata ditampilkan sebagai JSON contoh. Di kontrak nyata, URI menunjuk ke IPFS atau server, dan isinya tidak dijamin oleh blockchain.</p>
+    <p class="lab-note">Lab mengisi URI contoh tanpa mengambil data dari internet. Semua akun simulasi tidak memiliki kode. Coba beri Bob izin atas token Alice, lalu pindahkan token itu sebagai Bob. Izin per token hilang saat transfer.</p>
   </div>
 </div>
 
 <aside class="warn">
   <span class="note-label">Tautan bisa mati</span>
-  <p>NFT tidak menyimpan gambar. Kalau metadata hanya ada di server pribadi, koleksi bisa kehilangan isi saat server dimatikan. Sebelum membeli, periksa siapa yang menyimpan metadata, apakah sudah di-pin, dan apakah URI bisa diubah oleh owner kontrak.</p>
+  <p>Jika metadata hanya tersimpan di server pribadi, tautannya bisa mati. Periksa siapa yang menyimpan metadata, bagaimana file tetap tersedia, dan apakah pengelola bisa mengubah URI.</p>
 </aside>
 
 <div class="practice">
   <span class="note-label">Latihan</span>
-  <p>Kenapa `safeMint` bisa lebih aman, tetapi juga bisa membuat mint gagal untuk sebagian kontrak?</p>
+  <p>Mengapa `_safeMint` bisa gagal saat penerima memiliki kode?</p>
   <details>
     <summary>Lihat jawaban</summary>
-    <p>`safeMint` memeriksa apakah penerima kontrak mengimplementasikan `onERC721Received` dan mengembalikan selector yang benar. Ini mencegah NFT terkunci di kontrak yang tidak bisa memindahkannya. Namun kontrak yang tidak mengimplementasikan receiver akan menolak mint, sehingga mint bisa gagal. Itu perilaku yang disengaja: lebih baik gagal daripada mengirim aset ke tempat yang tidak bisa mengelolanya.</p>
+    <p>`_safeMint` menunggu selector yang benar dari `onERC721Received`. Jika pemeriksaan gagal, mint dibatalkan. Berhasil menerima token belum membuktikan bahwa penerima juga menyediakan cara mengirimnya kembali.</p>
   </details>
 </div>

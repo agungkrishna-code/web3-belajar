@@ -28,7 +28,7 @@ Tidak ada `length`, tidak ada iterasi, dan tidak ada cara menemukan key yang per
 <div class="code-block">
   <div class="code-head"><span>Mapping.sol</span><button class="copy-btn" type="button" data-copy-target="code-06a">Salin</button></div>
   <Snippet id="code-06a" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   contract Mapping {
       mapping(address => uint256) public saldo;
@@ -57,7 +57,7 @@ Tidak ada `length`, tidak ada iterasi, dan tidak ada cara menemukan key yang per
   }`} />
 </div>
 
-Mapping dengan tipe value `uint256` bisa dibuat `public`. Compiler menghasilkan getter yang menerima key dan mengembalikan value. Getter otomatis ini tidak bisa dipakai untuk mapping bersarang dengan dua level sekaligus; kamu perlu fungsi eksplisit seperti `cek` di atas.
+Untuk mapping `public`, compiler membuat fungsi baca atau getter. `saldo(akun)` menerima satu kunci, sedangkan `izin(pemilik, pemakai)` menerima dua kunci sesuai urutan mapping bersarang. Coba panggil `setIzin` dengan batas 40, lalu bandingkan hasil getter dengan `cek`. Keduanya membaca data yang sama.
 
 ### Struct: mengelompokkan field
 
@@ -68,7 +68,7 @@ Struct yang berisi field kecil bisa dipaketkan dalam storage, tetapi struct di m
 <div class="code-block">
   <div class="code-head"><span>Struct.sol</span><button class="copy-btn" type="button" data-copy-target="code-06b">Salin</button></div>
   <Snippet id="code-06b" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   contract DataPengguna {
       struct Profil {
@@ -79,12 +79,17 @@ Struct yang berisi field kecil bisa dipaketkan dalam storage, tetapi struct di m
 
       mapping(address => Profil) public profil;
       address[] public pengguna;
+      address public immutable admin = msg.sender;
+      error NamaKosong();
+      error SudahAda();
+      error BukanAdmin();
+      error TidakAktif();
 
       event ProfilDibuat(address indexed akun, string nama);
 
       function buat(string calldata nama) external {
-          require(bytes(nama).length > 0, "nama kosong");
-          require(bytes(profil[msg.sender].nama).length == 0, "sudah ada");
+          if (bytes(nama).length == 0) revert NamaKosong();
+          if (bytes(profil[msg.sender].nama).length != 0) revert SudahAda();
 
           profil[msg.sender] = Profil({nama: nama, poin: 0, aktif: true});
           pengguna.push(msg.sender);
@@ -92,13 +97,15 @@ Struct yang berisi field kecil bisa dipaketkan dalam storage, tetapi struct di m
       }
 
       function tambahPoin(address akun, uint64 jumlah) external {
+          if (msg.sender != admin) revert BukanAdmin();
           Profil storage p = profil[akun]; // pointer ke storage
-          require(p.aktif, "tidak aktif");
+          if (!p.aktif) revert TidakAktif();
           p.poin += jumlah;                // mengubah data asli
       }
 
-      function nonaktifkan(address akun) external {
-          profil[akun].aktif = false;
+      function nonaktifkan() external {
+          if (!profil[msg.sender].aktif) revert TidakAktif();
+          profil[msg.sender].aktif = false;
       }
 
       function jumlahPengguna() external view returns (uint256) {
@@ -113,23 +120,28 @@ Perhatikan `Profil storage p = profil[akun]`. Kata `storage` membuat `p` menjadi
 
 Untuk daftar yang perlu diiterasi, kamu bisa memakai `Profil[]` atau `mapping(uint256 => Profil)` plus array id. Yang kedua lebih umum karena id tetap stabil dan penghapusan tidak menggeser indeks.
 
-`delete` mengembalikan semua field ke nilai default. Untuk struct, setiap field direset. Untuk elemen array dinamis, `delete arr[i]` mengosongkan elemen tetapi tidak memperpendek array. Untuk menghapus dan memperpendek, tukar elemen terakhir ke posisi yang dihapus lalu `pop()`, atau pakai pola mapping plus id.
+`delete` mengembalikan nilai ke default. Pada struct, Solidity melewati field mapping karena tidak memiliki daftar kunci. `delete arr[i]` mengosongkan elemen tetapi panjang array tetap. Jika urutan bebas, pindahkan elemen terakhir ke posisi itu lalu panggil `pop()`. Contoh berikut membatasi perubahan daftar pada pembuat kontrak.
 
 <div class="code-block">
   <div class="code-head"><span>HapusDenganTukar.sol</span><button class="copy-btn" type="button" data-copy-target="code-06c">Salin</button></div>
   <Snippet id="code-06c" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   contract Daftar {
       uint256[] public nilai;
+      address public immutable pemilik = msg.sender;
+      error BukanPemilik();
+      error IndeksSalah();
 
       function tambah(uint256 x) external {
+          if (msg.sender != pemilik) revert BukanPemilik();
           nilai.push(x);
       }
 
       // hapus indeks i tanpa meninggalkan lubang
       function hapus(uint256 i) external {
-          require(i < nilai.length, "indeks salah");
+          if (msg.sender != pemilik) revert BukanPemilik();
+          if (i >= nilai.length) revert IndeksSalah();
           nilai[i] = nilai[nilai.length - 1];
           nilai.pop();
       }

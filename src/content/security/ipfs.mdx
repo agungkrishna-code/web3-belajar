@@ -1,6 +1,6 @@
 ---
 order: 22
-title: "IPFS dan indexing"
+title: "IPFS dan indeks data"
 group: "Eksplorasi"
 ---
 
@@ -8,64 +8,35 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 20<span class="chapter-type">EKSPLORASI</span></p>
-  <h2>Data off-chain tetap bagian dari sistem keamanan.</h2>
-  <p class="chapter-lead">Kontrak tidak menyimpan gambar, riwayat lengkap, atau hasil pencarian. Data itu hidup di IPFS, server, atau database indexer. Setiap kali kontrak menunjuk ke sana, ia membuat janji tentang ketersediaan dan konsistensi yang tidak bisa dijamin oleh EVM. Indexer menambahkan masalah lain: reorg dan event yang terlewat.</p>
+  <h2>Riwayat kosong belum tentu berarti saldo nol</h2>
+  <p class="chapter-lead">Aplikasi dapat mengambil gambar dari IPFS dan riwayat setoran dari layanan indeks. Jika salah satu layanan terlambat, beri tahu pengguna data mana yang belum tersedia.</p>
   <ul class="goals">
-    <li>Menjelaskan content addressing dan batas IPFS.</li>
-    <li>Memilih antara metadata on-chain dan off-chain.</li>
-    <li>Merancang indexer yang tahan reorg dan gagal sebagian.</li>
-    <li>Menghindari mempercayai data indexer sebagai kebenaran on-chain.</li>
+    <li>Bedakan identitas isi berkas dari ketersediaannya.</li>
+    <li>Hubungkan riwayat event MiniVault dengan saldo pada blok yang sama.</li>
   </ul>
 </header>
 
-### IPFS: alamat berdasarkan isi
+### CID dan penyimpanan
 
-File di IPFS diidentifikasi oleh CID yang diturunkan dari isinya. Jika satu byte berubah, CID berubah. Ini membuat integritas mudah diperiksa, tetapi tidak menjamin file tetap tersedia. File hanya ada selama ada node yang menyimpannya. Pinning adalah janji untuk menyimpan, bukan janji abadi.
+IPFS mengenali konten dengan *content identifier* (CID). Klien yang memverifikasi konten terhadap CID dapat memeriksa kecocokannya. Agar berkas tetap bisa diambil, satu atau beberapa penyedia perlu menyimpan dan menyediakan salinannya. *Pinning* meminta node mempertahankan data tersebut.
 
-<div class="table-wrap">
-  <table>
-    <caption>Pilihan penyimpanan metadata.</caption>
-    <thead>
-      <tr><th scope="col">Pilihan</th><th scope="col">Kelebihan</th><th scope="col">Kekurangan</th></tr>
-    </thead>
-    <tbody>
-      <tr><td>On-chain</td><td>Selalu tersedia bersama state kontrak.</td><td>Mahal dan terbatas ukuran.</td></tr>
-      <tr><td>IPFS dengan pinning</td><td>Integritas isi dan desentralisasi penyimpanan.</td><td>Butuh pinning dan gateway yang hidup.</td></tr>
-      <tr><td>Server terpusat</td><td>Murah, mudah diubah.</td><td>Bisa dimatikan atau diubah pemiliknya.</td></tr>
-      <tr><td>Arweave</td><td>Model bayar sekali untuk penyimpanan jangka panjang.</td><td>Biaya awal dan ketergantungan pada jaringan.</td></tr>
-    </tbody>
-  </table>
-</div>
+Simpan salinan cadangan dan uji pengambilan berkas. Jika satu gateway tidak tersedia, coba jalur tepercaya lain dengan CID yang sama. Jangan masukkan informasi pribadi ke berkas publik. Jika alamat metadata dapat diganti oleh pengelola koleksi, catat juga siapa yang berwenang mengubahnya.
 
-### Indexing: dari event ke tampilan
+### Riwayat MiniVault
 
-Frontend tidak bisa membaca seluruh riwayat kontrak lewat RPC tanpa biaya besar. Indexer mendengarkan event, menyimpannya di database, lalu melayani query. Masalah muncul ketika event terlewat, blok di-reorg, atau kontrak di-upgrade dan nama event berubah.
-
-<ul>
-  <li>Simpan `blockNumber`, `blockHash`, dan `transactionHash` untuk setiap event.</li>
-  <li>Tangani reorg dengan menunggu konfirmasi atau memproses ulang dari blok yang stabil.</li>
-  <li>Jangan memakai data indexer sebagai sumber kebenaran untuk keputusan dana. Baca state kontrak langsung.</li>
-  <li>Pantau lag indexer: selisih blok terakhir dengan blok yang sudah diproses.</li>
-</ul>
+Layanan indeks (*indexer*) membaca log kontrak agar aplikasi bisa menampilkan riwayat. MiniVault mencatat dua jenis perubahan saldo pengguna:
 
 <div class="code-block">
-  <div class="code-head"><span>Event yang cukup untuk indexer</span><button class="copy-btn" type="button" data-copy-target="code-20-event">Salin</button></div>
-  <Snippet id="code-20-event" lang="solidity" code={`event Deposited(
-      address indexed owner,
-      uint256 assets,
-      uint256 shares
-  );
-
-  function deposit(uint256 assets) external {
-      uint256 shares = previewDeposit(assets);
-      _mint(msg.sender, shares);
-      emit Deposited(msg.sender, assets, shares);
-  }`} />
+  <div class="code-head"><span>Deklarasi event MiniVault</span><button class="copy-btn" type="button" data-copy-target="code-20-event">Salin</button></div>
+  <Snippet id="code-20-event" lang="solidity" code={`event Deposited(address indexed akun, uint256 jumlah);
+event Withdrawn(address indexed akun, uint256 jumlah);`} />
 </div>
 
-Field `indexed` memudahkan filter berdasarkan pemilik, tetapi topik log terbatas. Jangan menaruh data besar di event hanya karena tampilan membutuhkannya. Simpan data minimum yang cukup untuk membangun ulang state turunan.
+`akun` dapat dipakai sebagai filter. `jumlah` bernilai wei. Simpan ID jaringan, alamat kontrak, nomor dan hash blok, hash transaksi, serta indeks log. Satu transaksi bisa memuat lebih dari satu log. Gunakan identitas log untuk menghindari pencatatan ganda.
+
+Saat jaringan mengganti rangkaian blok terbaru (*reorg*), hentikan penggunaan catatan dari blok yang terganti dan proses ulang mulai dari titik yang masih valid. Tampilkan blok terakhir yang sudah diproses. Untuk membandingkan riwayat dengan `balanceOf(akun)`, gunakan jaringan, kontrak, dan blok acuan yang sama.
 
 <div class="note">
-  <span class="note-label">Ketersediaan adalah bagian dari keamanan</span>
-  <p>Jika frontend mati, pengguna masih bisa berinteraksi lewat kontrak langsung. Jika metadata mati, NFT kehilangan gambar. Jika indexer mati, riwayat transaksi tidak hilang, tetapi tampilan bisa menyesatkan. Rancang jalur cadangan untuk setiap komponen off-chain yang penting.</p>
+  <span class="note-label">Contoh rekonsiliasi</span>
+  <p>Sejak awal, satu akun menyetor 8 wei dan menarik 3 wei. Catatan saldonya 5 wei. Jika vault juga menerima donasi langsung 2 wei, tidak ada event `Deposited` tambahan. Dengan satu akun itu saja, saldo ETH kontrak 7 wei dan kewajiban 5 wei.</p>
 </div>

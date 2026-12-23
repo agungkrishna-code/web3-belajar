@@ -10,7 +10,7 @@ import Snippet from "../../components/Snippet.astro"
 <header class="chapter-head">
   <p class="chapter-mark">Bab 09<span class="chapter-type">DASAR</span></p>
   <h2>Payable dan ETH.</h2>
-  <p class="chapter-lead">Menerima ETH mudah. Mengirimnya dengan aman jauh lebih sulit. Sebagian besar eksploitasi besar berawal dari satu baris yang mengirim ETH sebelum memperbarui state.</p>
+  <p class="chapter-lead">Saat Alice menyetor 1 ETH, saldo kontrak bertambah. Agar hanya Alice yang bisa menariknya, kontrak juga perlu mencatat hak Alice dalam mapping.</p>
   <ul class="goals">
     <li>Menerima ETH lewat fungsi payable, receive, dan fallback.</li>
     <li>Membedakan transfer, send, dan call.</li>
@@ -21,30 +21,32 @@ import Snippet from "../../components/Snippet.astro"
 
 ### Masuknya ETH ke kontrak
 
-Ada tiga pintu: fungsi `payable`, `receive() external payable` untuk panggilan tanpa data, dan `fallback() external payable` untuk calldata yang tidak dikenali. `msg.value` adalah jumlah wei yang dikirim bersama panggilan. Ia bisa dibaca di fungsi payable, tetapi tidak otomatis bertambah ke saldo kontrak secara eksplisit; saldo kontrak memang bertambah.
+Fungsi `payable` boleh menerima ETH. Jika data panggilan kosong, EVM menjalankan `receive()` bila tersedia. `fallback()` menangani data yang tidak cocok dengan fungsi mana pun, termasuk data kosong jika `receive()` tidak ada. Untuk menerima ETH lewat fallback, tandai dengan `payable`. `msg.value` menunjukkan jumlah wei pada panggilan ini.
 
 Kontrak bisa menerima ETH tanpa fungsi payable jika dikirim lewat `selfdestruct` atau sebagai penerima fee validator. Jangan memakai `address(this).balance` sebagai satu-satunya sumber kebenaran akuntansi. Simpan total deposit sendiri.
 
 <div class="code-block">
   <div class="code-head"><span>Payable.sol</span><button class="copy-btn" type="button" data-copy-target="code-09a">Salin</button></div>
   <Snippet id="code-09a" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   contract Donasi {
       uint256 public total;
       mapping(address => uint256) public sumbangan;
 
       event DonasiMasuk(address indexed dari, uint256 jumlah);
+      error JumlahNol();
 
       function donasi() external payable {
-          require(msg.value > 0, "donasi nol");
-          total += msg.value;
-          sumbangan[msg.sender] += msg.value;
-          emit DonasiMasuk(msg.sender, msg.value);
+          _catatDonasi();
       }
 
       receive() external payable {
-          // transfer biasa tanpa data masuk ke sini
+          _catatDonasi();
+      }
+
+      function _catatDonasi() private {
+          if (msg.value == 0) revert JumlahNol();
           total += msg.value;
           sumbangan[msg.sender] += msg.value;
           emit DonasiMasuk(msg.sender, msg.value);
@@ -52,7 +54,7 @@ Kontrak bisa menerima ETH tanpa fungsi payable jika dikirim lewat `selfdestruct`
   }`} />
 </div>
 
-Perhatikan bahwa `receive` dan `donasi` menduplikasi logika. Untuk kontrak nyata, panggil fungsi internal `_catatDonasi()` agar tidak ada dua jalur yang bisa berbeda. Duplikasi kecil seperti ini adalah tempat bug bersembunyi.
+`receive` dan `donasi` memakai pemeriksaan yang sama di `_catatDonasi()`. Contoh ini khusus untuk Remix VM karena tidak memiliki fungsi penarikan. Gunakan ETH simulasi saja.
 
 ### Mengirim ETH: transfer, send, call
 
@@ -64,7 +66,7 @@ Perhatikan bahwa `receive` dan `donasi` menduplikasi logika. Untuk kontrak nyata
     <tbody>
       <tr><td>`transfer(amount)`</td><td>2300</td><td>Revert otomatis</td><td>Hindari. Gas 2300 terlalu kecil untuk penerima pintar</td></tr>
       <tr><td>`send(amount)`</td><td>2300</td><td>Mengembalikan false</td><td>Hindari. Sering diabaikan</td></tr>
-      <tr><td>`call{value: amount}("")`</td><td>Meneruskan sisa gas</td><td>Mengembalikan false + data</td><td>Gunakan dengan cek dan pola aman</td></tr>
+      <tr><td>`call{value: amount}("")`</td><td>Sesuai batas EVM dan pengaturan panggilan</td><td>Mengembalikan false + data</td><td>Periksa status dan perbarui saldo lebih dulu</td></tr>
     </tbody>
   </table>
 </div>
@@ -72,15 +74,22 @@ Perhatikan bahwa `receive` dan `donasi` menduplikasi logika. Untuk kontrak nyata
 <div class="code-block">
   <div class="code-head"><span>Kirim.sol</span><button class="copy-btn" type="button" data-copy-target="code-09b">Salin</button></div>
   <Snippet id="code-09b" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   contract KirimETH {
       mapping(address => uint256) public saldo;
 
       error SaldoKurang();
+      error JumlahNol();
       error TransferGagal();
 
+      function setor() external payable {
+          if (msg.value == 0) revert JumlahNol();
+          saldo[msg.sender] += msg.value;
+      }
+
       function tarik(uint256 jumlah) external {
+          if (jumlah == 0) revert JumlahNol();
           uint256 tersedia = saldo[msg.sender];
           if (jumlah > tersedia) revert SaldoKurang();
 
@@ -94,89 +103,71 @@ Perhatikan bahwa `receive` dan `donasi` menduplikasi logika. Untuk kontrak nyata
   }`} />
 </div>
 
-`call` adalah primitif paling fleksibel, tetapi juga paling berbahaya. Ia meneruskan gas dan bisa menjalankan kode arbitrer di penerima. Selalu periksa nilai kembaliannya. Periksa `ok` meski penerimanya EOA. Jika EOA telah mengaktifkan delegasi lewat [EIP-7702](https://eips.ethereum.org/EIPS/eip-7702), panggilan dapat menjalankan kode delegasinya.
+Solidity 0.8.39 menandai `send` dan `transfer` untuk ETH sebagai usang. Ini berbeda dari fungsi `transfer` pada token ERC-20. Gunakan `call` dan periksa `ok` meski penerimanya EOA. Jika EOA telah mengaktifkan delegasi lewat [EIP-7702](https://eips.ethereum.org/EIPS/eip-7702), panggilan dapat menjalankan kode delegasinya.
 
 ### Reentrancy
 
-Reentrancy terjadi ketika kontrak mengirim ETH atau memanggil kontrak lain sebelum menyelesaikan pembaruan state. Penerima bisa memanggil balik fungsi yang sama sebelum saldo dikurangi, sehingga menarik dana berkali-kali. Pola <strong>checks-effects-interactions</strong> menutup celah ini: cek dulu, ubah state, baru berinteraksi.
+Reentrancy berarti kontrak menerima panggilan baru saat panggilan sebelumnya masih berjalan. Jaga agar data yang terlihat saat itu sudah konsisten. Dalam pola <strong>checks-effects-interactions</strong> (CEI), periksa hak penarik, kurangi saldo dan total kewajiban, lalu kirim ETH. Jika pengiriman gagal, `revert` memulihkan keduanya.
 
 <div class="code-block">
   <div class="code-head"><span>Reentrancy.sol</span><button class="copy-btn" type="button" data-copy-target="code-09c">Salin</button></div>
   <Snippet id="code-09c" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
-  contract Rentan {
+  import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
+
+  contract SimpanETH is ReentrancyGuardTransient {
       mapping(address => uint256) public saldo;
-
-      function setor() external payable {
-          saldo[msg.sender] += msg.value;
-      }
-
-      function tarik() external {
-          uint256 jumlah = saldo[msg.sender];
-          require(jumlah > 0, "kosong");
-
-          // BAHAYA: kirim dulu, state belum diperbarui
-          (bool ok, ) = payable(msg.sender).call{value: jumlah}("");
-          require(ok, "gagal");
-
-          saldo[msg.sender] = 0; // terlalu telat
-      }
-  }
-
-  contract Aman {
-      mapping(address => uint256) public saldo;
-      bool private terkunci;
-
-      error Reentrant();
+      uint256 public total;
+      error JumlahNol();
+      error SaldoKurang(uint256 diminta, uint256 tersedia);
       error TransferGagal();
+      event Deposited(address indexed akun, uint256 jumlah);
+      event Withdrawn(address indexed akun, uint256 jumlah);
 
-      modifier nonReentrant() {
-          if (terkunci) revert Reentrant();
-          terkunci = true;
-          _;
-          terkunci = false;
-      }
-
-      function setor() external payable {
+      function deposit() external payable {
+          if (msg.value == 0) revert JumlahNol();
           saldo[msg.sender] += msg.value;
+          total += msg.value;
+          emit Deposited(msg.sender, msg.value);
       }
 
-      function tarik() external nonReentrant {
-          uint256 jumlah = saldo[msg.sender];
-          require(jumlah > 0, "kosong");
-
-          saldo[msg.sender] = 0; // effects
-
+      function withdraw(uint256 jumlah) external nonReentrant {
+          uint256 tersedia = saldo[msg.sender];
+          if (jumlah == 0) revert JumlahNol();
+          if (jumlah > tersedia) revert SaldoKurang(jumlah, tersedia);
+          saldo[msg.sender] = tersedia - jumlah;
+          total -= jumlah;
           (bool ok, ) = payable(msg.sender).call{value: jumlah}("");
           if (!ok) revert TransferGagal();
+          emit Withdrawn(msg.sender, jumlah);
       }
   }`} />
 </div>
 
-Guard `nonReentrant` berguna sebagai lapisan kedua, tetapi urutan operasi yang benar adalah pertahanan utama. Guard yang dipasang setelah panggilan eksternal tidak menolong. Guard juga tidak melindungi logika lintas fungsi yang tidak memakai modifier yang sama.
+Gunakan proyek Foundry dari Bab 02 untuk contoh ini. `ReentrancyGuardTransient` memakai penyimpanan sementara EIP-1153. `nonReentrant` menolak panggilan bertumpuk ke fungsi yang berbagi pengunci. Periksa juga fungsi lain yang mengubah saldo. `deposit` di sini hanya mencatat ETH masuk dan tidak membuat panggilan keluar.
 
 <div class="lab" id="lab-vault">
   <div class="lab-head">
     <p class="lab-kicker">Lab 07</p>
-    <h3>Vault dan simulasi reentrancy</h3>
-    <p>Setor dan tarik ETH dari vault. Lalu nyalakan mode rentan dan jalankan serangan untuk melihat bagaimana satu kontrak penyerang bisa menguras saldo.</p>
+    <h3>Penarikan dan pembatalan perubahan</h3>
+    <p>Setor 1 ETH, pilih penerima yang menolak ETH, lalu tarik 0,4 ETH. Bandingkan saldo dengan penarikan saat penerima menerima ETH. Periksa apakah total setoran tetap cocok.</p>
   </div>
   <div class="lab-body">
-    <div class="account-bar" role="group" aria-label="Pilih akun"> <button class="account-btn" type="button" data-vault-account="alice" aria-pressed="true">Alice</button> <button class="account-btn" type="button" data-vault-account="bob" aria-pressed="false">Bob</button> <button class="account-btn" type="button" data-vault-account="attacker" aria-pressed="false">Attacker</button> </div>
+    <div class="account-bar" role="group" aria-label="Pilih akun"> <button class="account-btn" type="button" data-vault-account="alice" aria-pressed="true">Alice</button> <button class="account-btn" type="button" data-vault-account="bob" aria-pressed="false">Bob</button> <button class="account-btn" type="button" data-vault-account="carol" aria-pressed="false">Carol</button> </div>
     <div class="inline-form">
-      <div class="field"> <label for="vault-amount">Jumlah ETH</label> <input id="vault-amount" type="text" inputmode="decimal" value="1" autocomplete="off" /> </div>
+      <div class="field"> <label for="vault-amount">Jumlah ETH</label> <input id="vault-amount" type="text" inputmode="decimal" value="1" maxlength="80" autocomplete="off" /> </div>
       <button class="btn btn-primary" id="vault-deposit" type="button">deposit()</button>
       <button class="btn btn-quiet" id="vault-withdraw" type="button">withdraw()</button>
     </div>
     <div class="inline-form">
-      <div class="field"> <label for="vault-mode">Urutan kontrak</label> <select id="vault-mode"> <option value="safe">Aman: state dulu, kirim kemudian</option> <option value="vulnerable">Rentan: kirim dulu, state kemudian</option> </select> </div>
-      <button class="btn btn-quiet" id="vault-attack" type="button">Jalankan reentrancy</button>
+      <div class="field"> <label for="vault-mode">Saat penarikan</label> <select id="vault-mode"> <option value="accept">Penerima menerima ETH</option> <option value="reject">Penerima menolak ETH</option> </select> </div>
+      <button class="btn btn-quiet" id="vault-check" type="button">Periksa total setoran</button>
     </div>
     <ul class="data-list" id="vault-balances" aria-label="Saldo akun"></ul>
     <p class="status" id="vault-status" role="status" aria-live="polite">Vault kosong. Setor ETH untuk memulai.</p>
     <ul class="event-log" id="vault-log" aria-label="Log transaksi vault"></ul>
-    <p class="lab-note">Simulasi ini memakai angka desimal sederhana, bukan wei. Penyerang memanggil balik `withdraw()` maksimal lima kali agar mudah diamati.</p>
+    <p class="lab-note">Lab menghitung dalam wei dan menampilkan ETH. Riwayat juga memuat percobaan yang batal. Di sini vault menyimpan ETH per akun. Vault ERC-4626 di Bab 16 menerbitkan token share.</p>
   </div>
 </div>
 

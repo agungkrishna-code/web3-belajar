@@ -8,8 +8,8 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 01<span class="chapter-type">FONDASI</span></p>
-  <h2>Anvil mengajarkan alurnya. Testnet mengajarkan kenyataannya.</h2>
-  <p class="chapter-lead">Di Anvil, blok dibuat saat kamu memintanya, saldo bisa kamu isi sendiri, dan tidak ada orang lain yang memakai chain. Di Sepolia, blok datang setiap sekitar 12 detik, transaksi bersaing di mempool, dan alamat kontrakmu bisa dibuka siapa pun. Perbedaan ini bukan detail. Ia mengubah cara kamu menguji dan cara kamu menunggu.</p>
+  <h2>Apa yang berubah saat MiniVault pindah ke Sepolia?</h2>
+  <p class="chapter-lead">Anvil biasanya langsung membuat blok saat menerima transaksi. Di Sepolia kamu menunggu transaksi masuk blok bersama transaksi pengguna lain. Siapa pun bisa melihat hasilnya. Kamu perlu akun baru, test ETH untuk gas dan alamat kontrak dari jaringan tujuan.</p>
   <ul class="goals">
     <li>Membedakan node lokal, testnet publik, dan mainnet.</li>
     <li>Menjelaskan apa yang sebenarnya dikirim saat kontrak di-deploy.</li>
@@ -18,7 +18,7 @@ import Snippet from "../../components/Snippet.astro"
   </ul>
 </header>
 
-### Tiga lingkungan, tiga janji
+### Pilih lingkungan untuk menguji kontrak
 
 <div class="table-wrap">
   <table>
@@ -38,7 +38,7 @@ Anvil tetap berguna setelah kamu punya Sepolia. Ia tempat tercepat untuk menguji
 
 ### Apa yang benar-benar dikirim saat deploy
 
-Deploy bukan mengunggah folder proyek. Kamu mengirim satu transaksi khusus dengan `to` kosong dan `data` berisi <strong>init code</strong>, yaitu bytecode kontrak ditambah argumen constructor yang sudah di-encode. Saat transaksi dieksekusi, EVM menjalankan init code, menyimpan runtime code di alamat baru, lalu menjalankan constructor sekali.
+Untuk deploy langsung dari wallet, transaksi punya `to` kosong. Bagian `data` berisi kode pembuatan kontrak dan argumen constructor jika ada. EVM menjalankan kode awal ini, termasuk constructor, sekali. Jika berhasil, EVM menyimpan kode hasilnya (runtime bytecode) di alamat baru. Berikut skema transaksi dengan nilai contoh.
 
 <div class="code-block">
   <div class="code-head"><span>Bentuk transaksi deploy</span><button class="copy-btn" type="button" data-copy-target="code-01-tx">Salin</button></div>
@@ -62,7 +62,7 @@ Alamat kontrak hasil `CREATE` dihitung dari alamat pengirim dan nonce-nya. Artin
   <p>Constructor berjalan saat deploy, bukan setiap kali fungsi dipanggil. Nilai yang disimpan ke storage saat constructor akan menjadi state awal. `immutable` disematkan ke bytecode, sedangkan `constant` diganti saat kompilasi.</p>
 </div>
 
-Karena itu, parameter constructor adalah bagian dari identitas kontrak. Kalau kamu mengirim alamat owner yang salah, kontrak tetap ter-deploy dan tetap berfungsi, hanya pemiliknya salah. Tidak ada tombol undo. Kamu harus men-deploy ulang, atau memakai fungsi pemulihan yang memang kamu rancang.
+MiniVault memakai `constructor() Ownable(msg.sender) {}`. Kosongkan argumen saat deploy. Pada deploy langsung, akun pengirim menjadi owner awal dan bisa memanggil `pause()` serta `unpause()`. Kalau kontrak lain (factory) yang membuat MiniVault, factory itulah `msg.sender` saat pembuatan. Selalu baca `owner()` sesudah deploy.
 
 ### Empat hal yang sering dianggap satu
 

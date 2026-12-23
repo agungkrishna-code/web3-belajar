@@ -10,7 +10,7 @@ import Snippet from "../../components/Snippet.astro"
 <header class="chapter-head">
   <p class="chapter-mark">Bab 14<span class="chapter-type">PROYEK</span></p>
   <h2>Proyek 4: Simple Wallet.</h2>
-  <p class="chapter-lead">Wallet kontrak adalah tempat menyimpan ETH dengan aturan. Di sinilah reentrancy berhenti menjadi teori dan menjadi saldo yang benar-benar bisa hilang.</p>
+  <p class="chapter-lead">Dompet ini mencatat hak setiap penyetor dalam wei. Bandingkan jumlah seluruh hak itu dengan saldo kontrak sebelum dan setelah penarikan.</p>
   <ul class="goals">
     <li>Menerima deposit dan melacak saldo per pengguna.</li>
     <li>Menerapkan checks-effects-interactions dan guard.</li>
@@ -32,16 +32,17 @@ import Snippet from "../../components/Snippet.astro"
 <div class="code-block">
   <div class="code-head"><span>src/SimpleWallet.sol</span><button class="copy-btn" type="button" data-copy-target="code-14a">Salin</button></div>
   <Snippet id="code-14a" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
-  contract SimpleWallet {
+  import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
+
+  contract SimpleWallet is ReentrancyGuardTransient {
       address public immutable owner;
       uint256 public constant MIN_DEPOSIT = 0.001 ether;
 
       mapping(address => uint256) public balanceOf;
       uint256 public totalDeposits;
 
-      bool private locked;
 
       event Deposited(address indexed from, uint256 amount);
       event Withdrawn(address indexed to, uint256 amount);
@@ -50,18 +51,10 @@ import Snippet from "../../components/Snippet.astro"
       error BelowMinimum();
       error InsufficientBalance();
       error TransferFailed();
-      error ReentrantCall();
       error NotOwner();
 
       constructor() {
           owner = msg.sender;
-      }
-
-      modifier nonReentrant() {
-          if (locked) revert ReentrantCall();
-          locked = true;
-          _;
-          locked = false;
       }
 
       modifier onlyOwner() {
@@ -98,9 +91,7 @@ import Snippet from "../../components/Snippet.astro"
           emit Withdrawn(msg.sender, amount);
       }
 
-      // ETH yang dipaksa masuk (selfdestruct / block reward) tidak masuk akuntansi.
-      // Owner boleh mengambil kelebihan, bukan dana pengguna.
-      function sweepExtra() external onlyOwner {
+      function sweepExtra() external onlyOwner nonReentrant {
           uint256 extra = address(this).balance - totalDeposits;
           if (extra == 0) return;
           (bool ok, ) = payable(owner).call{value: extra}("");
@@ -121,7 +112,7 @@ Namun `call` membuka pintu reentrancy. Karena itu guard dan CEI wajib. Guard saj
 <div class="code-block">
   <div class="code-head"><span>test/SimpleWallet.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-14b">Salin</button></div>
   <Snippet id="code-14b" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   import {Test} from "forge-std/Test.sol";
   import {SimpleWallet} from "../src/SimpleWallet.sol";
@@ -146,6 +137,7 @@ Namun `call` membuka pintu reentrancy. Karena itu guard dan CEI wajib. Guard saj
           wallet.withdraw(0.4 ether);
 
           assertEq(wallet.balanceOf(alice), 0.6 ether);
+          assertEq(wallet.totalDeposits(), 0.6 ether);
           assertEq(alice.balance, 9.4 ether);
       }
 
@@ -166,39 +158,35 @@ Namun `call` membuka pintu reentrancy. Karena itu guard dan CEI wajib. Guard saj
   }`} />
 </div>
 
-### Menguji reentrancy
+### Menguji saldo setelah pengiriman gagal
 
-Untuk membuktikan guard bekerja, buat kontrak penyerang yang memanggil `withdraw` lagi di `receive`. Pada versi aman, panggilan kedua harus revert dengan `ReentrantCall`. Pada versi rentan, penyerang bisa menarik lebih dari saldonya. Test serangan adalah dokumentasi hidup tentang alasan desainmu.
+`withdraw` dan `sweepExtra` memakai pengunci yang sama dari OpenZeppelin Contracts 5.6.1. Uji juga pembatalan perubahan secara terpisah. Dalam pengujian ini, kontrak penguji menolak ETH. `TransferFailed()` harus mengembalikan saldo pengguna dan total kewajiban ke nilai awal.
 
 <div class="code-block">
-  <div class="code-head"><span>test/Attacker.sol</span><button class="copy-btn" type="button" data-copy-target="code-14c">Salin</button></div>
+  <div class="code-head"><span>test/WalletSaldo.t.sol</span><button class="copy-btn" type="button" data-copy-target="code-14c">Salin</button></div>
   <Snippet id="code-14c" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
-  interface IWallet {
-      function deposit() external payable;
-      function withdraw(uint256 amount) external;
-  }
+  import {Test} from "forge-std/Test.sol";
+  import {SimpleWallet} from "../src/SimpleWallet.sol";
 
-  contract Attacker {
-      IWallet private wallet;
-      uint256 private amount;
-
-      constructor(address walletAddress) {
-          wallet = IWallet(walletAddress);
-      }
-
-      function attack() external payable {
-          amount = msg.value;
-          wallet.deposit{value: msg.value}();
-          wallet.withdraw(amount);
-      }
+  contract WalletSaldoTest is Test {
+      error TidakMenerimaETH();
 
       receive() external payable {
-          // pada versi aman, panggilan ini revert dan seluruh serangan batal
-          if (address(wallet).balance >= amount) {
-              wallet.withdraw(amount);
-          }
+          revert TidakMenerimaETH();
+      }
+
+      function testFuzzSaldoPulih(uint256 jumlah) public {
+          SimpleWallet wallet = new SimpleWallet();
+          vm.deal(address(this), 1 ether);
+          wallet.deposit{value: 1 ether}();
+          jumlah = bound(jumlah, 1, 1 ether);
+          vm.expectRevert(SimpleWallet.TransferFailed.selector);
+          wallet.withdraw(jumlah);
+          assertEq(wallet.balanceOf(address(this)), 1 ether);
+          assertEq(wallet.totalDeposits(), 1 ether);
+          assertEq(address(wallet).balance, 1 ether);
       }
   }`} />
 </div>

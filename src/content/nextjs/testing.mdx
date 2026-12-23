@@ -8,7 +8,7 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 15<span class="chapter-type">PRODUKSI</span></p>
-  <h2>Uji di chain yang bisa di-reset sebelum memakai chain yang tidak bisa.</h2>
+  <h2>Uji deposit di Anvil, lalu ulangi di Sepolia.</h2>
   <p class="chapter-lead">Anvil memberi chain lokal dengan akun berisi ETH, blok instan, dan state yang bisa dihapus. Sepolia memberi lingkungan yang lebih mirip produksi dengan faucet. Mulai dari Anvil, lalu pindah ke Sepolia setelah alur utama stabil.</p>
   <ul class="goals">
     <li>Menjalankan Anvil dan menghubungkan MetaMask ke chain lokal.</li>
@@ -22,49 +22,50 @@ import Snippet from "../../components/Snippet.astro"
 
 <div class="code-block">
   <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-15-anvil">Salin</button></div>
-  <Snippet id="code-15-anvil" lang="bash" code={`anvil
-  # RPC: http://127.0.0.1:8545
-  # Chain id: 31337
-  # Akun 0: 0xf39F...2266
-  # Private key akun 0 (publik, hanya untuk latihan):
-  # 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80`} />
+  <Snippet id="code-15-anvil" lang="bash" code={`anvil --host 127.0.0.1 --chain-id 31337`} />
 </div>
 
-Impor private key akun 0 ke MetaMask, lalu tambahkan network dengan RPC `http://127.0.0.1:8545` dan chain id `31337`. Jangan memakai akun ini di mainnet. Private key Anvil adalah konstanta publik; siapa pun yang tahu alamatnya bisa menguras dana jika kamu mengirim aset nyata ke sana.
+Biarkan terminal pertama berjalan. Buat akun baru di profil browser khusus latihan. Tambahkan jaringan lokal dengan RPC `http://127.0.0.1:8545`, chain ID `31337` dan simbol ETH. Salin alamat publik akun latihan untuk menerima ETH lokal. Kunci privat akun bawaan Anvil diketahui umum. Gunakan akun bawaan itu hanya sebagai pengirim lokal dan jangan mengekspos RPC Anvil ke internet.
 
-Deploy kontrak dari proyek Foundry Stage 4:
+Buka terminal Bash atau WSL kedua di proyek Foundry Tahap 4 dengan kontrak Bab 17. Pastikan akun pertama Anvil sesuai dengan `SENDER`. Konfirmasi chain ID `31337` sebelum melanjutkan. Masukkan alamat akun latihan saat diminta, lalu alamat `Deployed to` dari hasil deploy.
 
 <div class="code-block">
   <div class="code-head"><span>Deploy ke Anvil</span><button class="copy-btn" type="button" data-copy-target="code-15-deploy">Salin</button></div>
-  <Snippet id="code-15-deploy" lang="bash" code={`forge create src/MiniVault.sol:MiniVault \\
-    --rpc-url http://127.0.0.1:8545 \\
-    --private-key 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
-
-  # salin Deployed to: 0x...
-  # lalu di .env.local
-  NEXT_PUBLIC_VAULT_ADDRESS=0x...
-  NEXT_PUBLIC_CHAIN_ID=31337`} />
+  <Snippet id="code-15-deploy" lang="bash" code={`RPC=http://127.0.0.1:8545
+  SENDER=0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266
+  cast chain-id --rpc-url "$RPC"
+  read -rp "Alamat wallet uji: " AKUN
+  cast send "$AKUN" --value 1ether --rpc-url "$RPC" --unlocked --from "$SENDER"
+  forge create src/MiniVault.sol:MiniVault --rpc-url "$RPC" --unlocked --from "$SENDER" --broadcast
+  read -rp "Deployed to: " VAULT
+  cast code "$VAULT" --rpc-url "$RPC"
+  cast call "$VAULT" "owner()(address)" --rpc-url "$RPC"
+  cast call "$VAULT" "paused()(bool)" --rpc-url "$RPC"`} />
 </div>
+
+Hasil `cast code` harus lebih panjang dari `0x`, `owner()` harus sama dengan pengirim deploy, dan `paused()` harus `false`. Di `.env.local` proyek Next.js, isi `NEXT_PUBLIC_ANVIL_VAULT` dengan alamat hasil deploy dan `NEXT_PUBLIC_CHAIN_ID=31337`. Mulai ulang `npm run dev`. Jika Anvil dimulai ulang tanpa state tersimpan, periksa ulang saldo dan deploy.
 
 ### Sepolia: testnet dengan faucet
 
-Sepolia adalah testnet Ethereum. Chain id-nya 11155111. ETH di sana tidak bernilai nyata, tetapi tetap jangan memakai private key yang menyimpan aset. Ambil ETH dari faucet resmi atau penyedia yang kamu percaya, lalu deploy kontrak yang sama. Periksa alamat kontrak di explorer sebelum menempelkannya ke env.
+Gunakan akun testnet terpisah dan faucet Sepolia. Siapkan `SEPOLIA_RPC` dan `ETHERSCAN_API_KEY` di lingkungan terminal Foundry. Cek chain ID `11155111`. Impor deployer uji sekali lewat prompt interaktif, simpan kata sandi keystore dengan aman dan jangan gunakan akun bawaan Anvil di jaringan publik.
 
 <div class="code-block">
   <div class="code-head"><span>Deploy ke Sepolia</span><button class="copy-btn" type="button" data-copy-target="code-15-sepolia">Salin</button></div>
-  <Snippet id="code-15-sepolia" lang="bash" code={`# gunakan keystore, bukan private key di shell history
+  <Snippet id="code-15-sepolia" lang="bash" code={`cast chain-id --rpc-url "$SEPOLIA_RPC"
   cast wallet import deployer --interactive
 
   forge create src/MiniVault.sol:MiniVault \\
-    --rpc-url $SEPOLIA_RPC \\
+    --rpc-url "$SEPOLIA_RPC" \\
     --account deployer \\
     --broadcast
 
-  # verifikasi source
-  forge verify-contract 0xALAMAT src/MiniVault.sol:MiniVault \\
-    --chain sepolia \\
-    --etherscan-api-key $ETHERSCAN_API_KEY`} />
+  read -rp "Deployed to: " VAULT
+  forge verify-contract "$VAULT" src/MiniVault.sol:MiniVault \\
+    --chain sepolia --watch \\
+    --etherscan-api-key "$ETHERSCAN_API_KEY"`} />
 </div>
+
+Cocokkan kode dan pemilik di explorer. Isi `NEXT_PUBLIC_SEPOLIA_VAULT`, setel `NEXT_PUBLIC_CHAIN_ID=11155111`, lalu mulai ulang server Next.js. Jangan menyalin kredensial terminal ke variabel publik.
 
 ### Apa yang diuji manual
 
@@ -79,6 +80,8 @@ Sepolia adalah testnet Ethereum. Chain id-nya 11155111. ETH di sana tidak bernil
   <li>Tanda tangani pesan, ubah pesan, lalu verifikasi harus gagal.</li>
   <li>Refresh halaman dan pastikan state tidak berisi data akun lama.</li>
   <li>Matikan Anvil di tengah alur dan lihat pesan error RPC.</li>
+  <li>Di Anvil, jalankan `cast send "$VAULT" "pause()" --rpc-url "$RPC" --unlocked --from "$SENDER"`. Tunggu pembacaan berikutnya. Pastikan deposit terkunci, lalu ulangi dengan `unpause()`.</li>
+  <li>Jika menguji smart wallet, periksa dukungan batching dan verifikasi tanda tangan kontrak pada jaringan yang sama.</li>
 </ol>
 
 <aside class="note">

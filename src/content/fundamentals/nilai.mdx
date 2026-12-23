@@ -10,8 +10,8 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 02<span class="chapter-type">BAHASA</span></p>
-  <h2>Nilai punya tipe. Kesamaan punya aturan. Jangan menebak.</h2>
-  <p class="chapter-lead">JavaScript tidak meminta kamu menulis tipe, tetapi setiap nilai tetap punya tipe. Sebagian besar bug pemula berasal dari dua kebiasaan: memakai `==` dan menganggap semua angka bisa diperlakukan sama. Bab ini memasang aturan dasarnya.</p>
+  <h2>Membedakan angka, teks, dan nilai kosong</h2>
+  <p class="chapter-lead">Kolom masukan bisa berisi teks `"5"` meski yang terlihat angka 5. Coba `"5" + 1` dan `5 + 1`. Hasil pertama `"51"`, hasil kedua `6`. Periksa tipe sebelum menghitung.</p>
   <ul class="goals">
     <li>Menyebut tujuh primitive dan membedakannya dari object.</li>
     <li>Memahami `typeof null`, `NaN`, dan nilai falsy.</li>
@@ -22,7 +22,9 @@ import Snippet from "../../components/Snippet.astro"
 
 ### Tujuh primitive, satu object
 
-Primitive disalin berdasarkan nilai. Object disalin berdasarkan referensi. Ini bukan detail akademis: kalau kamu mengirim object ke fungsi lalu mengubahnya, pemanggil ikut melihat perubahan. Kalau kamu mengirim string, pemanggil tidak terpengaruh.
+Pakai `const` saat nama variabel akan terus menunjuk nilai yang sama. Pakai `let` jika perlu mengganti nilainya, misalnya penghitung klik. Deklarasikan keduanya di blok `{ ... }` tempat kamu memakainya.
+
+JavaScript menyalin nilai saat kamu mengisi variabel atau mengirim argumen. Untuk objek, nilai yang disalin adalah referensi. Setelah `const a = { saldo: 1n }; const b = a;`, perintah `b.saldo = 2n` ikut mengubah `a.saldo`. `const` mencegah pemberian nilai baru ke `b`, sedangkan properti objek masih bisa berubah.
 
 <div class="grid-2">
   <div>
@@ -49,7 +51,7 @@ Primitive disalin berdasarkan nilai. Object disalin berdasarkan referensi. Ini b
   </div>
 </div>
 
-### Tabel yang menyelamatkan waktu
+### Memeriksa tipe dan membandingkan nilai
 
 <div class="table-wrap">
   <table>
@@ -117,18 +119,13 @@ Primitive disalin berdasarkan nilai. Object disalin berdasarkan referensi. Ini b
     balanceWei: 0n
   };
 
-  user.address?.city;              // undefined, tidak melempar error
-  user.address.city;               // TypeError
-
-  user.balanceWei ?? 0n;           // 0n, karena 0n bukan null/undefined
-  user.missing ?? 10n;             // 10n
-  user.missing || 10n;             // 10n, tetapi juga mengganti 0 atau ""
-
-  // Jangan menelan kesalahan bentuk data.
-  const city = typeof user.address === "object" && user.address !== null
-    ? user.address.city
-    : "tidak diketahui";`} />
+  console.log(user.address?.city ?? "belum diisi");
+  console.log(user.balanceWei ?? 10n); // 0n
+  console.log(user.balanceWei || 10n); // 10n
+  console.log(user.missing ?? 10n);    // 10n`} />
 </div>
+
+`||` memakai nilai pengganti jika nilai kiri dianggap salah (*falsy*), termasuk `0`, `0n`, `false` dan teks kosong. `??` hanya mengganti `null` dan `undefined`. Jika saldo belum tersedia, tampilkan keterangan itu agar pembaca bisa membedakannya dari saldo nol.
 
 <aside class="warn">
   <span class="note-label">Jangan pakai == untuk menebak</span>

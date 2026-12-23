@@ -9,10 +9,10 @@ labs: 1
 <header class="chapter-head">
   <p class="chapter-mark">Bab 03</p>
   <h2>Public key dan private key.</h2>
-  <p class="chapter-lead">Satu kunci untuk membuktikan, satu kunci untuk menjaga. Kamu tidak pernah membagikan yang kedua, dan tidak ada layanan pelanggan yang boleh memintanya.</p>
+  <p class="chapter-lead">Private key dipakai untuk menandatangani pesan. Orang lain bisa memeriksa tanda tangan itu dengan public key. Untuk menerima ETH, kamu cukup memberikan alamat dan nama jaringan.</p>
   <ul class="goals">
     <li>Menjelaskan peran private key, public key, dan address.</li>
-    <li>Memahami kenapa alamat aman dibagikan, sedangkan private key tidak.</li>
+    <li>Membedakan alamat akun yang berasal dari kunci dengan alamat kontrak.</li>
     <li>Membedakan seed phrase, private key, dan akun wallet.</li>
     <li>Mengenali pola penyimpanan kunci yang berbahaya.</li>
   </ul>
@@ -20,28 +20,26 @@ labs: 1
 
 ### Dua kunci, satu pasangan
 
-Kriptografi kunci publik memakai sepasang kunci yang dibuat bersamaan. <strong>Private key</strong> adalah angka rahasia yang sangat besar. Dari angka itu diturunkan <strong>public key</strong>, lalu dari public key diturunkan <strong>address</strong>.
+Pada **externally owned account (EOA)** Ethereum, wallet menurunkan public key dari private key, lalu menghitung alamat dari public key. Siapa pun yang memegang private key EOA itu dapat menandatangani transaksi langsung dari alamat tersebut.
 
-Private key dipakai untuk menandatangani pesan. Public key dipakai untuk memverifikasi bahwa tanda tangan itu dibuat oleh pemilik private key yang sesuai. Kamu bisa membagikan public key dan address ke siapa saja. Kamu tidak boleh membagikan private key, bahkan kepada "admin" atau "support" yang mengaku dari wallet resmi.
+**Akun kontrak** mendapat alamat saat kontrak dibuat. Alamat ini ditentukan oleh aturan pembuatan kontrak. Kode kontrak menentukan tindakan yang diizinkan. Misalnya, kas komunitas bisa mensyaratkan persetujuan dua dari tiga pengurus. Setiap pengurus memakai kunci sendiri.
 
 <div class="note">
-  <span class="note-label">Analogi yang berguna</span>
-  <p>Private key seperti cetakan kunci fisik. Public key seperti gembok yang bisa kamu bagikan. Orang lain bisa memasang pesan di dalam kotak dan mengunci dengan gembokmu, tetapi hanya kamu yang bisa membukanya. Untuk tanda tangan digital, arahnya sedikit berbeda: kamu yang menghasilkan bukti, orang lain yang memeriksa dengan public key.</p>
+  <span class="note-label">Siapa yang boleh bertindak?</span>
+  <p>Smart account memakai kode untuk menjalankan aturan akun. Akun kontrak bisa menjalankan aturan ini. Sejak Pectra, EOA juga bisa menunjuk kode untuk dijalankan di alamatnya melalui EIP-7702. Kunci asli EOA tetap berwenang. <a href="#wallet">Bab 04</a> membahas izin yang perlu kamu periksa.</p>
 </div>
 
 ### Alamat bukan kunci
 
-Address Ethereum adalah 20 byte terakhir dari hash Keccak-256 public key, ditulis dengan awalan `0x`. Panjangnya 42 karakter. Alamat adalah identitas publik yang aman dibagikan untuk menerima aset atau berinteraksi dengan kontrak.
+Alamat Ethereum ditulis dengan awalan `0x` dan 40 karakter heksadesimal (20 byte). Khusus EOA, nilainya adalah 20 byte terakhir dari hash Keccak-256 atas koordinat public key tanpa awalan format. Alamat EOA dan kontrak terlihat sama panjang.
 
-Di Ethereum, public key biasanya tidak muncul di transaksi sehari-hari. Wallet menyimpan public key, lalu menurunkan address. Saat kamu menandatangani transaksi, signature memungkinkan node memulihkan public key dan memeriksa address yang sesuai. Itulah sebabnya address saja cukup untuk memverifikasi.
+Untuk memeriksa transaksi EOA, node memakai isi transaksi dan tanda tangan untuk memperoleh public key dan alamat pengirim. Orang yang tahu alamatmu bisa membaca saldo dan riwayat publik. Pertimbangkan dampak privasinya sebelum menautkan alamat ke profilmu.
 
-Huruf besar-kecil pada alamat Ethereum punya fungsi checksum. Kalau satu huruf diubah, checksum tidak cocok dan wallet yang baik akan menolak alamat itu. Selalu salin alamat utuh, jangan mengetik ulang dari layar.
+Campuran huruf besar dan kecil dalam format ERC-55 (EIP-55) membantu mendeteksi salah ketik. Alamat yang lolos pemeriksaan masih bisa milik orang yang salah. Cocokkan alamat lengkap dan jaringan dengan penerima melalui saluran yang kamu percaya.
 
-### Kenapa 256 bit cukup
+### Menjaga akses akun
 
-Private key Ethereum adalah angka 256 bit. Ruang kemungkinannya sekitar 2 pangkat 256. Menebak secara acak tidak praktis dengan teknologi saat ini. Yang biasanya bocor bukan angkanya, melainkan cara penyimpanannya: screenshot, catatan cloud, clipboard, atau situs palsu yang meminta kamu menempelkan seed phrase.
-
-Karena itu, kualitas keacakan juga penting. Jangan membuat private key dari kata sandi, tanggal lahir, atau potongan lagu. Pakai wallet yang menggunakan generator acak yang benar.
+Gunakan fasilitas pembuatan kunci dari wallet tepercaya. Simpan cadangan pemulihan secara terpisah dari perangkat utama. Jangan memasukkan private key atau frasa pemulihan ke lab, formulir web, atau percakapan dengan layanan dukungan.
 
 <div class="lab" id="lab-kunci">
   <div class="lab-head">
@@ -59,22 +57,23 @@ Karena itu, kualitas keacakan juga penting. Jangan membuat private key dari kata
       <div class="lab-actions"> <button class="btn btn-quiet btn-small" id="key-private-toggle" type="button" aria-expanded="false" aria-controls="key-private">Tampilkan private key demo</button> </div>
       <p class="readout" id="key-private" hidden=""></p>
     </div>
-    <p class="inst-note">Demo ini memakai ECDSA P-256. Ethereum memakai secp256k1 dan Keccak-256. Konsepnya sama, tetapi kunci demo ini jangan dipakai untuk dompet sungguhan.</p>
+    <p class="inst-note">Lab memakai P-256 dan menghitung sidik jari kunci publik dengan SHA-256. Transaksi langsung EOA memakai secp256k1. Sejak Fusaka, kontrak Ethereum juga bisa memeriksa tanda tangan P-256, misalnya untuk passkey. Kunci lab hanya untuk latihan.</p>
   </div>
 </div>
 
 ### Seed phrase, private key, dan wallet
 
 <ul>
-  <li><strong>Seed phrase</strong> (12 atau 24 kata) adalah master secret yang bisa menurunkan banyak private key. Siapa pun yang punya frasa ini bisa memulihkan seluruh wallet, termasuk akun yang belum kamu pakai.</li>
-  <li><strong>Private key</strong> mengendalikan satu akun. Kalau bocor, aset di akun itu bisa dipindahkan.</li>
+  <li><strong>Seed phrase</strong> adalah frasa pemulihan, sering kali 12 atau 24 kata. Frasa ini memulihkan kunci yang diturunkan darinya. Akun impor atau akun dengan frasa sandi tambahan bisa memerlukan cadangan lain.</li>
+  <li><strong>Private key</strong> EOA memberi kendali langsung atas akun itu. Kunci yang sama juga bisa memiliki peran dalam satu atau beberapa akun kontrak.</li>
+  <li><strong>Smart account</strong> bisa mendukung passkey, pengurus cadangan, atau masa tunggu pemulihan. Periksa cara memulihkan akses jika perangkat hilang. Tidak semua wallet memakai seed phrase.</li>
   <li><strong>Wallet aplikasi</strong> menyimpan kunci terenkripsi di perangkat atau meminta hardware wallet menandatangani. Wallet bukan tempat menyimpan koin; koin ada di state blockchain.</li>
   <li><strong>Wallet custodial</strong> di exchange memegang kunci untukmu. Kamu punya klaim pada exchange, bukan kendali langsung atas alamat.</li>
 </ul>
 
 <aside class="warn">
   <span class="note-label">Penting</span>
-  <p>Siapa pun yang punya seed phrase atau private key bisa memindahkan aset. Tidak ada tombol undo dan tidak ada pusat yang bisa membatalkan transaksi. Tim resmi wallet tidak pernah meminta seed phrase, private key, atau kode verifikasi lewat chat.</p>
+  <p>Anggap salinan seed phrase sama sensitifnya dengan semua kunci yang dapat dipulihkan darinya. Mengganti PIN aplikasi tidak mengubah kunci tersebut.</p>
 </aside>
 
 ### Kesalahan yang sering terjadi
@@ -82,7 +81,7 @@ Karena itu, kualitas keacakan juga penting. Jangan membuat private key dari kata
 <ul>
   <li>Menyimpan seed phrase di screenshot, Notes, Google Drive, atau chat pribadi.</li>
   <li>Mengetik private key ke situs yang mengaku sebagai "wallet recovery".</li>
-  <li>Mengira "connect wallet" memberi situs akses penuh ke dana. Connect hanya membagikan alamat; transaksi tetap butuh tanda tangan.</li>
+  <li>Mengira izin token yang pernah diberikan ikut hilang saat wallet diputus dari situs.</li>
   <li>Memakai kunci yang sama untuk semua hal, lalu menempelkannya ke skrip atau file proyek.</li>
   <li>Membeli "wallet baru" dari tautan iklan, lalu memasukkan seed phrase ke aplikasi palsu.</li>
 </ul>

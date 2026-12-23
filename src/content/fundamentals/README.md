@@ -1,6 +1,6 @@
 # Pondasi: docs belajar fondasi pemrograman untuk Web3
 
-Docs web statis untuk tahap 1: JavaScript ES6+, TypeScript, async/await, JSON dan API, Git dan GitHub, serta BigInt. Materi berbahasa Indonesia, berjalan lokal, dan tidak mengirim data ke mana pun.
+Materi tahap 1 dalam bahasa Indonesia: JavaScript modern, npm, TypeScript strict, async/await, JSON dan API, BigInt, Git, GitHub, pemeriksaan saran AI, dan dasar React. Lab memakai data lokal.
 
 Ini titik masuk sebelum [docs fondasi blockchain dan Web3](../docs/). Tahap berikutnya memakai istilah dan kode dari docs ini.
 
@@ -12,7 +12,7 @@ Jalankan `npm ci` dan `npm run dev` dari akar repo. Buka jalur `/fundamentals/` 
 ## Isi
 
 - 17 bab materi: runtime JavaScript, tipe, fungsi, array, module, promise, async/await, JSON, HTTP, BigInt, Number, TypeScript, generics, tipe API, Git, GitHub, dan proyek Next.js.
-- 13 lab interaktif: presisi Number vs BigInt, tipe dan kesamaan, closure, pipeline transaksi, event loop, simulator async, JSON, inspector status HTTP, konversi wei, batas safe integer, narrowing, utility type, dan Git staging.
+- 13 lab interaktif: tipe dan kesamaan, closure, daftar transaksi, event loop, simulator async, validasi JSON, status HTTP, konversi unit, batas bilangan bulat aman, narrowing, utility type, Git staging, dan daftar uji proyek. Perbandingan Number dan BigInt juga tersedia di pembuka.
 - 1 proyek akhir: dashboard `Denominasi` dengan route API, validasi runtime, fetch, AbortController, loading/error/empty state, dan format BigInt.
 - 20 soal uji kompetensi dengan pembahasan setiap jawaban.
 - Pencarian materi, daftar isi per bab, mode terang dan gelap, progres per bab, checklist proyek, navigasi mobile, dan toolbar mengambang (daftar isi, lanjut, ke atas).
@@ -44,43 +44,43 @@ Jalankan `npm ci` dan `npm run dev` dari akar repo. Buka jalur `/fundamentals/` 
 
 ## Enam target
 
-1. Menulis JavaScript modern: fungsi, module, array, object, dan closure.
+1. Menulis JavaScript modern dan mengelola modul, paket npm, serta lockfile.
 2. Memahami asynchronous programming: promise, microtask, async/await, error, dan pembatalan.
 3. Mengambil dan memvalidasi data dari API.
-4. Menulis TypeScript dengan tipe, interface, union, generic, dan type guard.
+4. Menulis TypeScript strict dan memakai props, state, serta efek React di Next.js.
 5. Menghitung nilai token dengan BigInt tanpa kehilangan presisi.
-6. Mencatat pekerjaan dengan Git dan mengirimnya lewat GitHub.
+6. Memeriksa saran AI dan perubahan kode sebelum membuat commit serta pull request.
 
 ## Struktur file
 
 - Materi ada di [src/content/fundamentals/](./).
-- [Logika lab](../../labs/fundamentals.js) dan [bank soal](../../quizzes/fundamentals.json) dimuat per seri.
+- [Logika lab](../../labs/fundamentals/index.js) dan [bank soal](../../quizzes/fundamentals.json) dimuat per seri.
 - Lihat [panduan proyek](../../../README.md) untuk menambah bab atau menjalankan pengujian.
 
 
 ## Asumsi versi
 
-- JavaScript ECMAScript 2020 atau lebih baru: BigInt, optional chaining, nullish coalescing.
-- TypeScript 5.x dengan `"strict": true`.
-- Next.js 15 App Router dan React 19 untuk proyek akhir.
-- Node.js 20 atau 22 LTS.
+- Browser modern dengan BigInt, `toSorted()` dan `AbortSignal.any()`.
+- TypeScript 6.0.3 dengan `"strict": true` dan `"target": "ES2022"`.
+- Next.js App Router, create-next-app dan eslint-config-next 16.5.3, React dan React DOM 19.3.1.
+- Node.js 24 LTS dan npm.
 - Git 2.40 atau lebih baru. Perintah `git switch` dan `git restore` dipakai.
 - Viem disebut sebagai pembanding untuk `parseUnits`, tetapi tidak dipasang di docs ini.
 
-Kalau kamu memakai versi lain, baca dokumentasi versi tersebut. Perubahan nama API dan opsi compiler adalah sumber error yang paling sering.
+Ikuti perintah Bab 17 di folder terpisah. Jalankan `npm run lint`, `npm run typecheck`, dan `npm run build` di `denominasi`. Simpan `package-lock.json` untuk pemasangan ulang dengan `npm ci`.
 
 ## Catatan teknis
 
 - Semua lab berjalan di browser dengan JavaScript biasa. Tidak ada request jaringan, API key, atau data yang dikirim.
 - Angka di lab dihitung nyata di browser, termasuk konversi BigInt dan event loop. Respons API dan latency adalah simulasi yang diberi label.
-- Progres, checklist, dan skor tersimpan di `localStorage` perangkat. Kunci penyimpanan: `pondasi.progress.v1`, `pondasi.quiz.v1`, `pondasi.project.v1`, dan `pondasi.theme`.
+- Progres, checklist, dan skor tersimpan di `localStorage` perangkat. Kunci penyimpanan: `pondasi.progress.v1`, `pondasi.quiz.v1`, `pondasi.project.v1`, dan `bukubesar.theme`.
 - Batas lulus ujian adalah 16 dari 20.
-- Font dimuat dari Google Fonts. Tanpa internet, font fallback sistem tetap membuat materi terbaca.
+- Simpan materi untuk penggunaan offline melalui Belajarku. Mengunduh dependensi, mengakses GitHub, dan membuka referensi eksternal memerlukan internet.
 - Contoh kode tidak dijalankan di docs ini. Untuk menjalankannya, buat proyek Next.js sendiri dan ikuti Bab 17.
 
 ## Batas cakupan
 
-Docs ini tidak membahas React dari nol, CSS tingkat lanjut, database, autentikasi, deployment produksi, atau smart contract. Fokusnya fondasi yang dipakai berulang di semua tahap berikutnya. Untuk aplikasi yang memegang dana nyata, gunakan audit, test yang kuat, dan review keamanan independen.
+Bab 17 memperkenalkan JSX, komponen, props, state, dan efek melalui tabel aset contoh. Proyek tidak memerlukan dompet, dana, autentikasi, database, atau smart contract.
 
 ## Lisensi
 

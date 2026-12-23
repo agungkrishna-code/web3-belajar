@@ -9,7 +9,7 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 17<span class="chapter-type">CLI</span></p>
-  <h2>Cast adalah tanganmu setelah kontrak hidup.</h2>
+  <h2>Baca saldo MiniVault dan kirim setoran lewat Cast</h2>
   <p class="chapter-lead">Forge men-deploy, cast berbicara dengan chain. Ia bisa membaca saldo, memanggil fungsi, mengirim transaksi, mengurai ABI, dan memeriksa storage tanpa membuka frontend.</p>
   <ul class="goals">
     <li>Membaca state chain lewat cast.</li>
@@ -21,51 +21,40 @@ import Snippet from "../../components/Snippet.astro"
 
 ### Perintah baca
 
+Gunakan Anvil yang masih aktif dari [Bab 15](#script). Jalankan `read -rp "Alamat MiniVault lokal: " VAULT` dan masukkan alamat lengkap hasil deploy lokal. Jalankan semua contoh di terminal Bash yang sama. Berhenti jika chain ID berbeda dari `31337` atau `cast code` hanya menghasilkan `0x`.
+
 <div class="code-block">
   <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-17-read">Salin</button></div>
-  <Snippet id="code-17-read" lang="bash" code={`# identitas chain
-  cast chain-id --rpc-url localhost
-  cast block-number --rpc-url localhost
-
-  # saldo dan code
-  cast balance 0xf39F...2266 --ether --rpc-url localhost
-  cast code 0xAlamatKontrak --rpc-url localhost
-
-  # panggil fungsi view
-  cast call 0xAlamatKontrak "totalDeposits()(uint256)" --rpc-url localhost
-  cast call 0xAlamatKontrak "balanceOf(address)(uint256)" 0xUser --rpc-url localhost
-
-  # storage slot mentah
-  cast storage 0xAlamatKontrak 0 --rpc-url localhost
-
-  # transaksi dan receipt
-  cast tx 0xHash --rpc-url localhost
-  cast receipt 0xHash status --rpc-url localhost`} />
+  <Snippet id="code-17-read" lang="bash" code={`RPC=http://127.0.0.1:8545
+  AKUN=0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
+  cast chain-id --rpc-url "$RPC"
+  cast block-number --rpc-url "$RPC"
+  cast code "$VAULT" --rpc-url "$RPC"
+  cast balance "$VAULT" --ether --rpc-url "$RPC"
+  cast call "$VAULT" "totalDeposits()(uint256)" --rpc-url "$RPC"
+  cast call "$VAULT" "balanceOf(address)(uint256)" "$AKUN" --rpc-url "$RPC"
+  forge inspect MiniVault storageLayout
+  cast storage "$VAULT" 2 --rpc-url "$RPC"`} />
 </div>
 
-Signature fungsi ditulis sebagai `"nama(tipe)(tipeReturn)"`. Untuk fungsi yang menerima struct atau array, gunakan signature tuple yang sesuai. Kalau ragu, ambil ABI dari artifact atau gunakan `cast interface` untuk menghasilkan interface dari ABI kontrak terverifikasi.
+Gunakan bentuk `"nama(tipe)(tipeReturn)"` agar Cast mengurai hasil `call`. Pada MiniVault dengan OpenZeppelin 5.6.1, `_owner` dan `_paused` berbagi slot 0, `balanceOf` memakai slot dasar 1, dan `totalDeposits` ada di slot 2. Cek ulang dengan `forge inspect` setelah mengganti kontrak atau pustaka. Gunakan getter untuk membaca saldo per akun.
 
 ### Perintah tulis
 
 <div class="code-block">
   <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-17-write">Salin</button></div>
-  <Snippet id="code-17-write" lang="bash" code={`# kirim ETH
-  cast send 0xPenerima --value 1ether \\
-    --account deployer --rpc-url localhost
-
-  # panggil fungsi yang mengubah state
-  cast send 0xAlamatKontrak "increment()" \\
-    --account deployer --rpc-url localhost
-
-  # deposit ke vault
-  cast send 0xAlamatKontrak "deposit()" --value 1ether \\
-    --account deployer --rpc-url localhost
-
-  # periksa status receipt (1 = sukses)
-  cast receipt 0xHash status --rpc-url localhost`} />
+  <Snippet id="code-17-write" lang="bash" code={`cast estimate "$VAULT" "deposit()" --value 1ether --from "$AKUN" --rpc-url "$RPC"
+  TX=$(cast send "$VAULT" "deposit()" --value 1ether \\
+    --from "$AKUN" --unlocked --async --rpc-url "$RPC")
+  echo "$TX"
+  cast receipt "$TX" --rpc-url "$RPC"
+  cast tx "$TX" --rpc-url "$RPC"
+  cast call "$VAULT" "totalDeposits()(uint256)" --rpc-url "$RPC"
+  cast logs --address "$VAULT" --from-block 0 --to-block latest \\
+    --rpc-url "$RPC" "Deposited(address,uint256)"`} />
 </div>
 
-`cast send` benar-benar mengirim transaksi dan membayar gas. Di Anvil, akun bisa tidak terkunci sehingga kamu memakai `--unlocked`. Di testnet, gunakan `--account` dengan keystore. Jangan pernah menempelkan private key ke perintah yang akan tersimpan di history.
+`cast estimate` memperkirakan gas. `cast send --async` mengirim transaksi dan mengembalikan hash sebelum konfirmasi. Periksa `status`, `gasUsed`, dan `effectiveGasPrice` di receipt. Status 1 berarti sukses, status 0 berarti eksekusi gagal. `--unlocked` di sini hanya untuk node Anvil sendiri. Pada Sepolia, gunakan keystore Bab 16.
 
 ### ABI dan encoding
 
@@ -75,16 +64,14 @@ Signature fungsi ditulis sebagai `"nama(tipe)(tipeReturn)"`. Untuk fungsi yang m
   cast sig "transfer(address,uint256)"
 
   # encode argumen
-  cast abi-encode "transfer(address,uint256)" 0xUser 1000000000000000000
+  cast abi-encode "transfer(address,uint256)" "$AKUN" 1000000000000000000
 
   # encode calldata lengkap
-  cast calldata "transfer(address,uint256)" 0xUser 1000000000000000000
+  DATA=$(cast calldata "transfer(address,uint256)" "$AKUN" 1000000000000000000)
+  echo "$DATA"
 
   # decode calldata
-  cast decode-calldata "transfer(address,uint256)" 0xCalldata
-
-  # interface dari ABI
-  cast interface 0xAlamatKontrak --chain sepolia --etherscan-api-key "$KEY"`} />
+  cast decode-calldata "transfer(address,uint256)" "$DATA"`} />
 </div>
 
 Encoding berguna saat memeriksa transaksi di explorer atau membangun integrasi tanpa library. Jika hasil encode berbeda dari yang kamu harapkan, periksa tipe argumen dan jumlah desimal token. Token dengan 6 desimal tidak sama dengan 18 desimal.
@@ -93,17 +80,14 @@ Encoding berguna saat memeriksa transaksi di explorer atau membangun integrasi t
 
 <div class="code-block">
   <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy-target="code-17-wallet">Salin</button></div>
-  <Snippet id="code-17-wallet" lang="bash" code={`cast wallet new
-  cast wallet import deployer --interactive
+  <Snippet id="code-17-wallet" lang="bash" code={`# opsional, setelah membuat keystore di Bab 16
   cast wallet list
-  cast wallet address --keystore ~/.foundry/keystores/deployer
-
-  # tanda tangan pesan dan verifikasi
-  cast wallet sign "halo" --keystore ~/.foundry/keystores/deployer
-  cast wallet verify --address 0xAlamat "halo" 0xSignature`} />
+  ALAMAT=$(cast wallet address --account deployer)
+  TANDA=$(cast wallet sign "latihan lokal" --account deployer)
+  cast wallet verify --address "$ALAMAT" "latihan lokal" "$TANDA"`} />
 </div>
 
-Jangan memakai `cast wallet new` untuk membuat akun produksi di mesin yang terhubung internet tanpa pemahaman risiko. Untuk latihan, tidak masalah. Untuk dana nyata, gunakan hardware wallet atau skema multisig yang sesuai.
+Perintah ini memeriksa tanda tangan pesan lokal tanpa mengirim transaksi. Tanda tangani hanya pesan yang kamu pahami dengan akun khusus latihan.
 
 <div class="lab" id="lab-cast">
   <div class="lab-head">
@@ -112,7 +96,7 @@ Jangan memakai `cast wallet new` untuk membuat akun produksi di mesin yang terhu
     <p>Pilih perintah dan lihat output yang disimulasikan. Setelah deposit, coba baca ulang total dan receipt.</p>
   </div>
   <div class="lab-body">
-    <div class="tab-list" role="group" aria-label="Perintah cast"> <button class="tab-btn" type="button" data-cast="block">cast block-number</button> <button class="tab-btn" type="button" data-cast="balance">cast balance</button> <button class="tab-btn" type="button" data-cast="call">cast call totalDeposits</button> <button class="tab-btn" type="button" data-cast="storage">cast storage 1</button> <button class="tab-btn" type="button" data-cast="send">cast send deposit</button> <button class="tab-btn" type="button" data-cast="receipt">cast receipt</button> </div>
+    <div class="tab-list" role="group" aria-label="Perintah cast"> <button class="tab-btn" type="button" data-cast="block">cast block-number</button> <button class="tab-btn" type="button" data-cast="balance">cast balance</button> <button class="tab-btn" type="button" data-cast="call">cast call totalDeposits</button> <button class="tab-btn" type="button" data-cast="storage">cast storage 2</button> <button class="tab-btn" type="button" data-cast="send">cast send deposit</button> <button class="tab-btn" type="button" data-cast="receipt">cast receipt</button> </div>
     <pre class="cmd-out" id="cast-out" aria-live="polite">{"$ pilih perintah di atas"}</pre>
     <p class="status" id="cast-status" role="status" aria-live="polite">Vault simulasi: total deposit 0 ETH.</p>
     <p class="lab-note">Output ditulis manual untuk mengajar bentuk jawaban. Angka blok, hash, dan gas bukan dari jaringan nyata. Perintah `cast send` di terminal sungguhan akan mengubah state dan membayar gas.</p>

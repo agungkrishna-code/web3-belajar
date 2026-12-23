@@ -159,6 +159,7 @@ html { scroll-padding-bottom: 85px; }
 #study legend { margin-bottom:8px; }
 #study fieldset label { flex:1 1 140px; font-weight:450; }
 #note-status { font-size:14px; color:var(--muted); }
+#note-recovery button { white-space:normal; text-align:left; }
 html[data-size="large"] { --reading-size:1.25rem; }
 html[data-size="xl"] { --reading-size:1.45rem; }
 html[data-spacing="roomy"] { --reading-lines:2.1; }

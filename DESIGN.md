@@ -6,7 +6,18 @@ Buku teknik interaktif untuk pembaca Indonesia yang baru mulai belajar Web3. Di 
 
 Pengaturan Antislop untuk desain ini adalah **Energy 2, Rhythm 2, Motion 1**. Huruf DM Sans dan aksen kobalt menyatukan sampul, indeks, dan halaman materi. Bidang isometrik pada sampul menghubungkan Ethereum, kode, kontrak, dan keamanan. Setelah pembaca memilih seri, ruang ilustrasi dipakai untuk latihan atau fakta teknis yang relevan.
 
-Komponen bersama memakai token warna di `src/styles/base.css`. Gaya beranda ada di `src/styles/home.css`. Gaya ruang baca di `src/styles/reader.css` dimuat setelah gaya lab masing-masing seri.
+Komponen bersama memakai token warna di [foundation.css](src/styles/base/foundation.css). [base.css](src/styles/base.css) menentukan urutan gaya dasar. Beranda memakai `home.css`. Setiap seri memuat satu berkas gaya lab, lalu `reader.css`. Jika beberapa seri memakai pola yang sama, letakkan gayanya di [styles/labs/](src/styles/labs/) dan impor dari seri yang memerlukannya.
+
+## Pemeriksaan setelah modernisasi kode
+
+Pada 23 Desember 2026, tampilan awal beranda dan tujuh seri dibandingkan dengan build lokal sebelum refaktor. Pengujian ini mempertahankan warna, hierarki, ukuran huruf, dan ilustrasi edisi 2026.2.
+
+| Pemeriksaan | Hasil | Bukti |
+| --- | --- | --- |
+| R-03, R-34, R-35 | PASS | 32 tangkapan layar Chromium identik pada 360 × 800 dan 1440 × 900 piksel, masing-masing dalam tema terang dan gelap. Perbandingan ini mencakup area awal layar. |
+| R-26, R-32, R-39 | PASS | [Tes navigasi](tests/navigation.spec.ts) memeriksa fokus setelah memilih hasil pencarian, menutup menu dengan Escape, dan menyalin saat izin clipboard ditolak. |
+| R-27, C-4 | PASS | [Tes penyimpanan](tests/storage.spec.ts) membuka kembali draf ketika penyimpanan gagal. [Tes offline](tests/offline.spec.ts) memulihkan berkas yang hilang dan memeriksa pergantian versi setelah tab lama ditutup. |
+| R-40 | PASS | [Tes pembelajaran](tests/learning.spec.ts) memeriksa bahwa halaman seri menunda lab sampai pembaca berinteraksi. Tautan langsung ke bab memuat lab sejak awal. |
 
 ## Laporan pemeriksaan Antislop
 

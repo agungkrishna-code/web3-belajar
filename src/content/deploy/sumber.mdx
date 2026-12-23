@@ -7,8 +7,8 @@ tracked: false
 
 <header class="chapter-head">
   <p class="chapter-mark">Rujukan<span class="chapter-type">SUMBER</span></p>
-  <h2>Sumber belajar.</h2>
-  <p class="chapter-lead">Dokumentasi resmi lebih cepat berubah daripada docs ini. Saat ada perbedaan, dokumentasi versi yang kamu pakai menang. Tautan di bawah adalah titik awal, bukan jaminan bahwa syarat dan antarmuka akan tetap sama.</p>
+  <h2>Dokumentasi jaringan dan alat deploy.</h2>
+  <p class="chapter-lead">Cek kembali status testnet, syarat faucet dan dukungan verifier sebelum deploy. Gunakan dokumentasi yang sesuai dengan versi di proyekmu. Tautan eksternal memerlukan internet.</p>
 </header>
 
 <ul class="sources">
@@ -18,14 +18,27 @@ tracked: false
   <li><a href="https://www.alchemy.com/faucets/ethereum-sepolia" target="_blank" rel="noopener noreferrer">Alchemy Sepolia Faucet</a><span>Klaim test ETH dan syarat kelayakan yang berlaku.</span></li>
   <li><a href="https://cloud.google.com/application/web3/faucet/ethereum/sepolia" target="_blank" rel="noopener noreferrer">Google Cloud Sepolia Faucet</a><span>Alternatif faucet resmi.</span></li>
   <li><a href="https://www.infura.io/faucet" target="_blank" rel="noopener noreferrer">Infura Faucet</a><span>Faucet dan ekosistem RPC Infura.</span></li>
-  <li><a href="https://faucet.quicknode.com/ethereum/sepolia" target="_blank" rel="noopener noreferrer">QuickNode Sepolia Faucet</a><span>Alternatif faucet dengan akun QuickNode.</span></li>
-  <li><a href="https://book.getfoundry.sh/guides/deploying-contracts" target="_blank" rel="noopener noreferrer">Foundry: Deploying Contracts</a><span>Deploy lokal, testnet, verifikasi, dan CREATE2.</span></li>
-  <li><a href="https://book.getfoundry.sh/reference/forge/verify-contract" target="_blank" rel="noopener noreferrer">forge verify-contract</a><span>Opsi verifikasi Etherscan, Sourcify, constructor args, dan watch.</span></li>
-  <li><a href="https://book.getfoundry.sh/forge/scripting" target="_blank" rel="noopener noreferrer">Foundry Scripting</a><span>Script deploy, broadcast, resume, dan sender.</span></li>
+  <li><a href="https://faucet.quicknode.com/ethereum/sepolia">QuickNode Sepolia Faucet</a><span>Syarat dan kuota klaim.</span></li>
+  <li><a href="https://ethereum.org/en/developers/docs/apis/json-rpc/">Ethereum JSON-RPC</a><span>Parameter blok, receipt, kode dan log.</span></li>
+  <li><a href="https://ethereum.org/en/developers/docs/consensus-mechanisms/pos/">Konsensus Ethereum</a><span>Slot, epoch dan finality.</span></li>
+  <li><a href="https://docs.base.org/base-chain/quickstart/connecting-to-base">Base Sepolia</a><span>Chain ID, RPC, explorer dan verifikasi kontrak.</span></li>
+  <li><a href="https://docs.base.org/base-chain/network-information/network-fees">Biaya Base</a><span>Komponen biaya eksekusi, data L1 dan operator.</span></li>
+  <li><a href="https://docs.base.org/base-chain/network-information/transaction-finality">Finality di Base</a><span>Tahap konfirmasi di L2 dan L1.</span></li>
+  <li><a href="https://docs.soliditylang.org/en/latest/using-the-compiler.html">Solidity Compiler</a><span>Target EVM, optimizer dan input Standard JSON.</span></li>
+  <li><a href="https://getfoundry.sh/forge/deploying/">Foundry</a><span>Jaringan, alias RPC dan akun penanda tangan.</span></li>
+  <li><a href="https://getfoundry.sh/reference/forge/verify-contract/">forge verify-contract</a><span>Verifikasi Etherscan dan Sourcify.</span></li>
+  <li><a href="https://getfoundry.sh/reference/forge/script/">forge script</a><span>Pengirim, simulasi, broadcast dan resume.</span></li>
+  <li><a href="https://getfoundry.sh/reference/cast/logs/">cast logs</a><span>Filter event per alamat dan rentang blok.</span></li>
   <li><a href="https://docs.etherscan.io/supported-chains" target="_blank" rel="noopener noreferrer">Etherscan V2 Supported Chains</a><span>Daftar chain, chain ID, dan ketersediaan free tier.</span></li>
-  <li><a href="https://docs.etherscan.io/" target="_blank" rel="noopener noreferrer">Etherscan API Documentation</a><span>API key, endpoint, rate limit, dan data on-chain.</span></li>
+  <li><a href="https://docs.etherscan.io/v2-migration">Migrasi Etherscan API V2</a><span>Endpoint bersama dan parameter chainid.</span></li>
+  <li><a href="https://docs.etherscan.io/api-reference/endpoint/verifysourcecode">Verifikasi source Solidity</a><span>Parameter permintaan dan GUID.</span></li>
+  <li><a href="https://docs.etherscan.io/api-reference/endpoint/checkverifystatus">Status verifikasi</a><span>Periksa hasil dengan GUID.</span></li>
   <li><a href="https://docs.sourcify.dev/" target="_blank" rel="noopener noreferrer">Sourcify Documentation</a><span>Verifikasi source tanpa API key dan metadata kontrak.</span></li>
-  <li><a href="https://hardhat.org/docs/guides/deployment" target="_blank" rel="noopener noreferrer">Hardhat Deployment</a><span>Hardhat 3, Ignition, network config, dan keystore.</span></li>
+  <li><a href="https://hardhat.org/docs/guides/deployment/using-ignition">Hardhat 3 dan Ignition</a><span>Modul deploy dan jurnal transaksi.</span></li>
+  <li><a href="https://hardhat.org/docs/guides/configuration-variables">Hardhat keystore</a><span>Variabel konfigurasi dan penyimpanan terenkripsi.</span></li>
+  <li><a href="https://hardhat.org/ignition/docs/guides/verify">Verifikasi Ignition</a><span>Verifikasi saat deploy atau dari ID deployment.</span></li>
+  <li><a href="https://remix-ide.readthedocs.io/en/latest/run.html">Remix Deploy &amp; Run</a><span>Remix VM dan Browser Extension.</span></li>
+  <li><a href="https://remix-ide.readthedocs.io/en/latest/contract_verification.html">Remix Contract Verification</a><span>Pengaturan layanan verifikasi dan hasilnya.</span></li>
   <li><a href="https://remix.ethereum.org/" target="_blank" rel="noopener noreferrer">Remix IDE</a><span>IDE browser untuk compile, deploy, dan verifikasi.</span></li>
   <li><a href="https://docs.metamask.io/" target="_blank" rel="noopener noreferrer">MetaMask Developer Docs</a><span>Network, provider, dan API wallet.</span></li>
   <li><a href="https://eips.ethereum.org/EIPS/eip-1559" target="_blank" rel="noopener noreferrer">EIP-1559</a><span>Base fee, priority fee, dan mekanisme biaya transaksi.</span></li>
@@ -34,7 +47,13 @@ tracked: false
   <li><a href="https://eips.ethereum.org/EIPS/eip-6963" target="_blank" rel="noopener noreferrer">EIP-6963</a><span>Penemuan beberapa provider wallet di browser.</span></li>
   <li><a href="https://viem.sh/docs/actions/wallet/addChain" target="_blank" rel="noopener noreferrer">Viem addChain</a><span>Menambahkan chain ke wallet dari frontend.</span></li>
   <li><a href="https://wagmi.sh/react/api/hooks/useSwitchChain" target="_blank" rel="noopener noreferrer">Wagmi useSwitchChain</a><span>Meminta wallet berpindah chain dan menangani status.</span></li>
-  <li><a href="https://docs.openzeppelin.com/contracts/5.x/" target="_blank" rel="noopener noreferrer">OpenZeppelin Contracts</a><span>Ownable, Pausable, ReentrancyGuard, dan komponen kontrak lain.</span></li>
+  <li><a href="https://wagmi.sh/react/guides/migrate-from-v2-to-v3">Migrasi Wagmi v3</a><span>useConnection, useConnectors dan mutate.</span></li>
+  <li><a href="https://wagmi.sh/react/api/hooks/useWaitForTransactionReceipt">Wagmi dan receipt</a><span>Konfirmasi, penggantian transaksi dan error.</span></li>
+  <li><a href="https://viem.sh/docs/contract/simulateContract">Viem simulateContract</a><span>Simulasi dan custom error dari ABI.</span></li>
+  <li><a href="https://viem.sh/docs/contract/getContractEvents">Viem getContractEvents</a><span>Pemulihan event berdasarkan blok.</span></li>
+  <li><a href="https://nextjs.org/docs/app/guides/environment-variables">Next.js App Router</a><span>Variabel publik saat build.</span></li>
+  <li><a href="https://tanstack.com/query/latest/docs/framework/react/guides/query-invalidation">TanStack Query</a><span>Perbarui data yang berubah sesudah transaksi.</span></li>
+  <li><a href="https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.6.1">OpenZeppelin Contracts 5.6.1</a><span>Rilis dependensi MiniVault.</span></li>
 </ul>
 
 <div class="warn">

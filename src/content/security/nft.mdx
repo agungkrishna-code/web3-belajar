@@ -1,6 +1,6 @@
 ---
 order: 19
-title: "NFT"
+title: "Izin NFT"
 group: "Eksplorasi"
 ---
 
@@ -8,57 +8,41 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 17<span class="chapter-type">EKSPLORASI</span></p>
-  <h2>NFT adalah token dengan metadata dan izin yang lebih rumit.</h2>
-  <p class="chapter-lead">ERC-721 dan ERC-1155 menambahkan dimensi baru: keunikan token, metadata off-chain, royalti, dan approval marketplace. Setiap dimensi membawa pertanyaan keamanan sendiri. Banyak kerugian NFT tidak berasal dari bug mint, melainkan dari tanda tangan dan izin yang diberikan pengguna kepada situs atau marketplace.</p>
+  <h2>Satu NFT atau seluruh koleksi?</h2>
+  <p class="chapter-lead">Kamu ingin menjual satu NFT. Jika dompet menampilkan `setApprovalForAll`, penerima izin dapat memindahkan seluruh NFT milik akunmu pada kontrak koleksi itu selama izin aktif.</p>
   <ul class="goals">
-    <li>Mengamankan mint: akses, batas supply, dan harga.</li>
-    <li>Memahami metadata on-chain dan off-chain.</li>
-    <li>Membedakan `approve` dan `setApprovalForAll`.</li>
-    <li>Mengenali signature mint dan replay.</li>
+    <li>Bedakan izin satu token, izin operator, dan pesanan jual.</li>
+    <li>Pastikan koleksi dan token sesuai dengan tujuan pengguna.</li>
   </ul>
 </header>
 
-### Mint yang aman
-
-<div class="code-block">
-  <div class="code-head"><span>Batas supply dan pembayaran</span><button class="copy-btn" type="button" data-copy-target="code-17-mint">Salin</button></div>
-  <Snippet id="code-17-mint" lang="solidity" code={`function mint(uint256 quantity) external payable {
-      require(quantity > 0 && quantity <= MAX_PER_TX, "jumlah salah");
-      require(totalSupply() + quantity <= MAX_SUPPLY, "habis");
-      require(msg.value == quantity * PRICE, "pembayaran salah");
-      require(!paused, "mint berhenti");
-
-      for (uint256 i = 0; i < quantity; i++) {
-          _safeMint(msg.sender, _nextTokenId());
-      }
-  }`} />
-</div>
-
-`_safeMint` memanggil `onERC721Received` pada penerima. Jika penerima adalah kontrak, ia bisa menjalankan kode. Ini bukan masalah selama state sudah konsisten sebelum mint dan tidak ada logika withdrawal di dalam callback.
-
-### Metadata dan janji permanen
-
-`tokenURI` biasanya menunjuk ke IPFS, Arweave, atau server biasa. Jika menunjuk ke server, pemilik domain bisa mengubah atau menghapus gambar. Jika menunjuk ke IPFS, file tetap ada selama ada yang menyimpan salinannya. Content addressing membuktikan kecocokan file, bukan menjamin ketersediaan selamanya.
-
-### Approval marketplace
+### Baca detail permintaan ERC-721
 
 <div class="table-wrap">
   <table>
-    <caption>Izin yang sering diminta marketplace.</caption>
-    <thead>
-      <tr><th scope="col">Izin</th><th scope="col">Cakupan</th><th scope="col">Risiko</th></tr>
-    </thead>
+    <caption>Cakupan tindakan pada satu jaringan</caption>
+    <thead><tr><th scope="col">Permintaan</th><th scope="col">Cakupan</th><th scope="col">Yang perlu diperiksa</th></tr></thead>
     <tbody>
-      <tr><td>`approve(address, tokenId)`</td><td>Satu token.</td><td>Terbatas pada token itu.</td></tr>
-      <tr><td>`setApprovalForAll(address, true)`</td><td>Semua token koleksi.</td><td>Jika alamat jahat, seluruh koleksi bisa dipindahkan.</td></tr>
-      <tr><td>Signature listing</td><td>Harga dan masa berlaku untuk satu token.</td><td>Tanda tangan tanpa nonce atau deadline bisa dipakai ulang.</td></tr>
+      <tr><td>`approve`</td><td>Satu token berdasarkan ID.</td><td>Alamat penerima izin dan ID token.</td></tr>
+      <tr><td>`setApprovalForAll`</td><td>Seluruh token akun pada kontrak koleksi, termasuk token yang diperoleh kemudian selama izin aktif.</td><td>Alamat operator, koleksi, dan nilai aktif atau nonaktif.</td></tr>
+      <tr><td>Pesanan jual</td><td>Mengikuti ketentuan pasar dan pesan yang ditandatangani.</td><td>Token, harga, mata uang, penerima, biaya, tenggat, dan cara membatalkan pesanan.</td></tr>
     </tbody>
   </table>
 </div>
 
-Drainer NFT bekerja dengan meminta `setApprovalForAll` ke alamat penyerang. Setelah izin diberikan, penyerang memindahkan semua token tanpa tanda tangan tambahan. Pengguna tidak perlu menandatangani transaksi jual untuk kehilangan koleksi.
+Jika izin lebih luas dari kebutuhan, tolak permintaan dan cari pilihan yang lebih terbatas. Untuk mencabut izin operator, setel persetujuan operator ke `false` melalui fasilitas tepercaya. Periksa kembali `isApprovedForAll` setelah transaksi terkonfirmasi. Periksa dan batalkan pesanan jual secara terpisah sesuai prosedur pasar.
 
-<div class="warn">
-  <span class="note-label">Periksa alamat, bukan tampilan</span>
-  <p>Marketplace palsu bisa menampilkan tombol "List" yang sebenarnya meminta approval. Baca detail permintaan di wallet: operator, token, dan cakupan. Cabut approval lama secara berkala, terutama setelah berinteraksi dengan situs yang tidak dikenal.</p>
+### Saat membuat NFT baru
+
+Sebelum menyetujui pembuatan token (*mint*), cocokkan biaya total, batas jumlah, penerima, dan kontrak. Untuk ERC-1155, satu ID bisa mewakili beberapa unit. Pastikan jumlah unit juga terlihat.
+
+<div class="code-block">
+  <div class="code-head"><span>Contoh catatan mint simulasi</span><button class="copy-btn" type="button" data-copy-target="code-17-mint">Salin</button></div>
+  <Snippet id="code-17-mint" lang="text" code={`Koleksi latihan A, jaringan lokal
+Penerima: Akun A
+Jumlah: 2 unit × 5 unit pembayaran = 10
+Biaya jaringan: terpisah
+Izin operator untuk koleksi lain: tidak diperlukan`} />
 </div>
+
+`tokenURI` pada ERC-721 dapat merujuk ke metadata di luar jaringan. Periksa apakah pengelola bisa mengubah rujukan dan siapa yang menyimpan salinan gambar. <a href="#ipfs">Bab 20</a> menjelaskan cara membedakan isi yang cocok dari berkas yang masih tersedia.

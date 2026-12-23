@@ -6,7 +6,7 @@ group: "Deploy"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 08<span class="chapter-type">PRAKTIK</span></p>
-  <h2>Remix menghapus terminal, bukan menghapus risiko.</h2>
+  <h2>Uji di Remix VM sebelum memilih wallet Sepolia.</h2>
   <p class="chapter-lead">Remix adalah IDE browser yang berguna untuk kontrak kecil, eksperimen cepat, dan belajar alur deploy. Ia bisa memakai VM lokal atau wallet yang terhubung ke Sepolia. Perbedaan environment adalah sumber kebingungan terbesar bagi pemula.</p>
   <ul class="goals">
     <li>Membedakan Remix VM, injected provider, dan jaringan publik.</li>
@@ -26,28 +26,28 @@ group: "Deploy"
     </thead>
     <tbody>
       <tr><td>Remix VM</td><td>Chain sementara di browser. Tidak ada hubungan dengan Sepolia.</td><td>Uji cepat logika kontrak.</td></tr>
-      <tr><td>Injected Provider, MetaMask di Sepolia</td><td>Transaksi ditandatangani wallet dan dikirim ke Sepolia.</td><td>Deploy testnet sungguhan.</td></tr>
-      <tr><td>Injected Provider, MetaMask di mainnet</td><td>Transaksi memakai uang nyata.</td><td>Tidak untuk latihan.</td></tr>
+      <tr><td>Browser Extension, wallet di Sepolia</td><td>Wallet meminta tanda tangan untuk mengirim ke Sepolia.</td><td>Deploy testnet sungguhan.</td></tr>
+      <tr><td>Browser Extension, wallet di mainnet</td><td>Transaksi memakai uang nyata.</td><td>Batalkan permintaan.</td></tr>
     </tbody>
   </table>
 </div>
 
-Kalau alamat kontrak di Remix terlihat seperti `0x5B38...` dan langsung muncul tanpa popup wallet, kamu masih di Remix VM. Alamat itu tidak ada di Sepolia dan tidak bisa dibuka di explorer.
+Lihat pilihan Environment di panel Deploy & Run Transactions. Remix VM, termasuk fork Sepolia, menyimpan perubahan di simulasi. Awalan alamat saja tidak menunjukkan jaringan.
 
 ### Alur deploy
 
 <ol class="steps">
   <li>
     <strong>Buka Remix dan buat file.</strong>
-    <p>Buat `MiniVault.sol` di folder contracts. Salin kontrak yang sudah diuji. Jangan menempel kode dari sumber yang tidak kamu pahami.</p>
+    <p>Buka [Remix](https://remix.ethereum.org/), buat `contracts/MiniVault.sol` dan salin kode Bab 07. Jika memakai impor npm langsung di browser, ganti awalan ketiga impor menjadi `@openzeppelin/contracts@5.6.1/`. Simpan salinan persis yang kamu kompilasi untuk verifikasi.</p>
   </li>
   <li>
     <strong>Compile dengan versi yang cocok.</strong>
-    <p>Pilih compiler 0.8.24 atau rentang yang sesuai. Nyalakan optimizer jika kontrak akan diverifikasi dengan pengaturan itu. Catat versi dan runs.</p>
+    <p>Pilih compiler 0.8.39, EVM `prague`, optimizer aktif 200 runs dan `viaIR` nonaktif. Pilih MiniVault pada daftar kontrak. Coba deploy di Remix VM, baca `owner()` dan uji `deposit()` dengan Value 1 wei. Pastikan `balanceOf` untuk akun itu bertambah 1.</p>
   </li>
   <li>
-    <strong>Pilih Injected Provider.</strong>
-    <p>Di panel Deploy, pilih MetaMask. Remix meminta koneksi wallet. Pastikan wallet berada di Sepolia.</p>
+    <strong>Pilih Browser Extension.</strong>
+    <p>Pilih wallet latihan di Deploy & Run, lalu cocokkan Ethereum Sepolia dan chain ID 11155111 di wallet. Tutorial lama menyebut opsi ini Injected Provider.</p>
   </li>
   <li>
     <strong>Periksa akun dan saldo.</strong>
@@ -55,7 +55,7 @@ Kalau alamat kontrak di Remix terlihat seperti `0x5B38...` dan langsung muncul t
   </li>
   <li>
     <strong>Isi constructor jika ada.</strong>
-    <p>MiniVault tidak punya argumen. Untuk kontrak lain, urutan dan tipe argumen harus sama dengan constructor.</p>
+    <p>Kosongkan argumen MiniVault dan atur Value ke 0. Constructor tidak menerima ETH. Akun pengirim menjadi owner awal.</p>
   </li>
   <li>
     <strong>Klik Deploy dan setujui di wallet.</strong>
@@ -69,11 +69,11 @@ Kalau alamat kontrak di Remix terlihat seperti `0x5B38...` dan langsung muncul t
 
 ### Verifikasi dari Remix
 
-Remix punya plugin Etherscan untuk verifikasi. Plugin ini membutuhkan API key dan pengaturan compiler yang sama. Untuk kontrak kecil, plugin cukup. Untuk proyek yang diulang dan diuji di CI, Foundry atau Hardhat lebih reproducible karena pengaturan kompilasi tersimpan di repositori.
+Di plugin **Contract Verification**, pilih jaringan, alamat dan hasil kompilasi yang dipakai saat deploy. Pilih Sourcify atau Etherscan V2. Jika perlu API key, atur di Settings plugin untuk jaringan tersebut. Cek hasil pada Receipts lalu buka halaman verifier. Catat hash, alamat, `owner()` dan tautan source. Jika verifikasi tertunda, periksa statusnya sebelum mengulang.
 
 <div class="note">
-  <span class="note-label">Remix bukan mainnet tool</span>
-  <p>Remix bisa terhubung ke mainnet, tetapi bukan berarti kamu harus memakainya untuk deploy bernilai nyata. Untuk mainnet, gunakan alur yang menyimpan konfigurasi, test, dan catatan deploy.</p>
+  <span class="note-label">Lanjutkan dari kontrak yang sudah ada</span>
+  <p>Jika sudah deploy lewat Foundry, gunakan ABI dan alamat dari manifest untuk memuat kontrak di Remix. Cocokkan jaringan dan `owner()` sebelum mencoba fungsi tulis.</p>
 </div>
 
 ### Kesalahan umum di Remix

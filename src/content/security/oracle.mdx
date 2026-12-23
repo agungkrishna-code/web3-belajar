@@ -1,122 +1,66 @@
 ---
 order: 9
-title: "Manipulasi oracle"
-group: "Tujuh vektor wajib"
+title: "Kualitas data oracle"
+group: "Perlindungan pengguna"
 labs: 1
 ---
 
 import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
-  <p class="chapter-mark">Bab 07<span class="chapter-type">VEKTOR WAJIB</span></p>
-  <h2>Kontrak tidak tahu harga. Ia hanya percaya pada sumber.</h2>
-  <p class="chapter-lead">Harga adalah data eksternal. Setiap kali kontrak memakai harga untuk mencetak, meminjamkan, atau melikuidasi, ia menciptakan jalur antara pasar dan dana pengguna. Jika sumbernya bisa digeser dalam satu transaksi, penyerang tidak perlu membobol kontrak. Ia cukup membuat kontrak membaca angka yang salah.</p>
+  <p class="chapter-mark">Bab 07<span class="chapter-type">PERLINDUNGAN</span></p>
+  <h2>Kapan aplikasi perlu menunda keputusan harga?</h2>
+  <p class="chapter-lead">Oracle menyediakan data dari luar kontrak. Pada layanan pinjaman, nilai jaminan bergantung pada harga dan waktu pembaruan. Jika data terlalu lama, tampilkan alasannya dan tunda keputusan yang membutuhkan harga itu.</p>
   <ul class="goals">
-    <li>Membedakan harga spot, TWAP, dan feed agregator.</li>
-    <li>Menghitung biaya menggeser pool dan kapan manipulasi menjadi ekonomis.</li>
-    <li>Memeriksa staleness, desimal, dan urutan update.</li>
-    <li>Memilih oracle sesuai aset dan konteks pemakaian.</li>
+    <li>Cocokkan jaringan, pasangan aset, satuan, dan waktu pembaruan.</li>
+    <li>Bedakan data kedaluwarsa dari selisih harga yang terlalu besar.</li>
   </ul>
 </header>
 
-### Tiga sumber harga
+### Baca satuan dan waktu bersama harga
 
-<div class="table-wrap">
-  <table>
-    <caption>Kekuatan dan kelemahan masing-masing sumber.</caption>
-    <thead>
-      <tr><th scope="col">Sumber</th><th scope="col">Cara kerja</th><th scope="col">Titik lemah</th></tr>
-    </thead>
-    <tbody>
-      <tr><td>Spot pool</td><td>Rasio cadangan pool saat ini.</td><td>Bisa digeser dalam satu transaksi dengan modal besar.</td></tr>
-      <tr><td>TWAP</td><td>Rata-rata harga selama beberapa blok.</td><td>Lebih lambat bereaksi dan butuh likuiditas historis.</td></tr>
-      <tr><td>Chainlink</td><td>Agregator node melaporkan harga dengan heartbeat dan deviasi.</td><td>Staleness, downtime, dan biaya untuk aset kecil.</td></tr>
-    </tbody>
-  </table>
-</div>
+Harga *spot* menggambarkan satu saat. TWAP adalah rata-rata harga berbobot waktu selama periode tertentu. TWAP dapat tertinggal saat pasar berubah cepat. Pilih sumber dan batas usia berdasarkan aset, jadwal pembaruan sumber, serta dampak keputusan.
 
-### Manipulasi spot dalam satu transaksi
-
-Pool dengan likuiditas dangkal bisa digeser dengan pinjaman instan. Penyerang membeli aset sampai harga naik, memakai harga baru untuk membuka pinjaman, lalu mengembalikan pinjaman. Setelah transaksi selesai, harga kembali, tetapi utang tetap ada dan kolateral dinilai terlalu tinggi.
+Untuk feed harga Chainlink, baca `decimals()` dan hasil `latestRoundData()`. Pada pasangan yang mensyaratkan harga positif, periksa `answer` dan `updatedAt`. Kolom lama `answeredInRound` sudah ditandai usang dalam dokumentasi. Periksa juga apakah sumber masih didukung di jaringan tujuan.
 
 <div class="code-block">
-  <div class="code-head"><span>Pemeriksaan feed yang sering terlewat</span><button class="copy-btn" type="button" data-copy-target="code-07-oracle">Salin</button></div>
-  <Snippet id="code-07-oracle" lang="solidity" code={`import {AggregatorV3Interface} from "@chainlink/contracts/src/v0.8/interfaces/AggregatorV3Interface.sol";
-
-  function getPrice() external view returns (uint256) {
-      (
-          uint80 roundId,
-          int256 answer,
-          ,
-          uint256 updatedAt,
-          uint80 answeredInRound
-      ) = feed.latestRoundData();
-
-      require(answer > 0, "harga tidak valid");
-      require(updatedAt > 0, "belum ada update");
-      require(block.timestamp - updatedAt <= MAX_STALENESS, "harga basi");
-      require(answeredInRound >= roundId, "ronde tidak lengkap");
-
-      // Normalisasi ke 18 desimal. Feed USDC memakai 8 desimal.
-      return uint256(answer) * 1e10;
-  }`} />
+  <div class="code-head"><span>Contoh kebijakan untuk harga positif</span><button class="copy-btn" type="button" data-copy-target="code-07-oracle">Salin</button></div>
+  <Snippet id="code-07-oracle" lang="text" code={`Pasangan, jaringan, dan alamat feed sesuai daftar yang disetujui.
+Harga positif, satuan kedua sumber sudah sama.
+0 < updatedAt <= waktu sekarang
+waktu sekarang - updatedAt <= usia maksimum
+selisih absolut / harga pembanding <= toleransi
+Data tidak tersedia: tunda keputusan dan beri tahu pengguna.`} />
 </div>
 
-Di Layer 2, tambahkan pemeriksaan status sequencer. Jika sequencer sedang down, harga bisa terlihat segar padahal pasar tidak bisa bereaksi. Chainlink menyediakan feed uptime khusus untuk ini.
-
-### Desain yang lebih tahan
-
-<ul>
-  <li>Gunakan TWAP dengan jendela yang lebih panjang dari satu blok, dan batas perubahan harga per blok.</li>
-  <li>Batasi jumlah pinjaman atau pencetakan per blok, sehingga manipulasi tidak cukup menguntungkan.</li>
-  <li>Pakai dua sumber dan tolak jika selisihnya melewati ambang.</li>
-  <li>Untuk aset tipis, jangan memakai pool sebagai satu-satunya harga. Gunakan harga administrasi dengan batas dan proses update yang jelas.</li>
-</ul>
+Pada L2 yang menyediakan feed status sequencer, periksa ketersediaannya dan beri waktu pemulihan setelah layanan kembali. Dokumentasikan tindakan yang tetap tersedia saat harga belum pulih, misalnya pelunasan utang jika protokol mendukungnya.
 
 <div class="lab" id="lab-oracle">
   <div class="lab-head">
     <p class="lab-kicker">Lab 05</p>
-    <h3>Berapa biaya menggeser harga, dan apakah TWAP peduli?</h3>
-    <p>Pool awal 1.000 ETH dan 2.000.000 USD. Penyerang membeli ETH untuk menaikkan harga. Model memakai rumus constant product dengan biaya 0,3 persen, lalu membandingkan harga spot dengan TWAP sederhana selama jendela yang kamu pilih.</p>
+    <h3>Periksa dua harga simulasi</h3>
+    <p>Anggap harga pembanding masih baru dan kedua sumber memakai USD per ETH. Batas berlaku inklusif. Ubah usia data menjadi 31 menit untuk melihat dampaknya.</p>
   </div>
   <div class="lab-body">
     <div class="field-row-3">
-      <div class="field"> <label for="or-pool-eth">Cadangan ETH</label> <input id="or-pool-eth" type="number" value="1000" min="1" step="10" inputmode="numeric" /> </div>
-      <div class="field"> <label for="or-pool-usd">Cadangan USD</label> <input id="or-pool-usd" type="number" value="2000000" min="1000" step="10000" inputmode="numeric" /> </div>
-      <div class="field"> <label for="or-trade">Pembelian penyerang (USD)</label> <input id="or-trade" type="number" value="200000" min="0" step="1000" inputmode="numeric" /> </div>
+      <div class="field"><label for="or-pool-eth">Harga pembanding (USD)</label><input id="or-pool-eth" type="number" required value="2000" min="1" max="1000000" /></div>
+      <div class="field"><label for="or-pool-usd">Harga feed (USD)</label><input id="or-pool-usd" type="number" required value="2040" min="1" max="1000000" /></div>
+      <div class="field"><label for="or-trade">Usia feed (menit)</label><input id="or-trade" type="number" required value="10" min="0" max="10080" /></div>
     </div>
     <div class="field-row">
-      <div class="field"> <label for="or-window">Jendela TWAP (blok)</label> <input id="or-window" type="number" value="30" min="1" max="600" step="1" inputmode="numeric" /> </div>
-      <div class="field"> <label for="or-threshold">Ambang protokol (persen)</label> <input id="or-threshold" type="number" value="2" min="0.1" max="100" step="0.1" inputmode="decimal" /> </div>
+      <div class="field"><label for="or-window">Batas usia (menit)</label><input id="or-window" type="number" required value="30" min="1" max="10080" /></div>
+      <div class="field"><label for="or-threshold">Batas selisih (%)</label><input id="or-threshold" type="number" required value="2" min="0" max="100" step="0.1" /></div>
     </div>
     <dl class="readout-grid" id="or-out">
-      <div>
-        <dt>Harga awal</dt>
-        <dd id="or-base">2.000 USD</dd>
-      </div>
-      <div>
-        <dt>Harga spot setelah beli</dt>
-        <dd id="or-spot">2.000 USD</dd>
-      </div>
-      <div>
-        <dt>Deviasi spot</dt>
-        <dd id="or-dev">0,00%</dd>
-      </div>
-      <div>
-        <dt>Deviasi TWAP</dt>
-        <dd id="or-twap">0,00%</dd>
-      </div>
-      <div>
-        <dt>Biaya putar balik</dt>
-        <dd id="or-cost">0 USD</dd>
-      </div>
-      <div>
-        <dt>Keputusan</dt>
-        <dd id="or-verdict">Menunggu</dd>
-      </div>
+      <div><dt>Pembanding</dt><dd id="or-base">-</dd></div>
+      <div><dt>Harga feed</dt><dd id="or-spot">-</dd></div>
+      <div><dt>Selisih relatif</dt><dd id="or-dev">-</dd></div>
+      <div><dt>Usia data</dt><dd id="or-twap">-</dd></div>
+      <div><dt>Selisih absolut</dt><dd id="or-cost">-</dd></div>
+      <div><dt>Keputusan</dt><dd id="or-verdict">-</dd></div>
     </dl>
-    <div class="lab-actions"> <button class="btn btn-primary" id="or-run" type="button">Hitung manipulasi</button> <button class="btn btn-quiet" id="or-reset" type="button">Nilai awal</button> </div>
-    <p class="status" id="or-status" role="status" aria-live="polite"></p>
-    <p class="lab-note">Model TWAP di sini menyederhanakan: deviasi rata-rata dianggap deviasi spot dibagi jumlah blok dalam jendela. TWAP nyata memakai akumulasi harga dan waktu, bukan pembagian sederhana. Angka biaya adalah kerugian putar balik di pool, belum termasuk gas dan bunga pinjaman.</p>
+    <div class="lab-actions"><button class="btn btn-primary" id="or-run" type="button">Periksa harga</button><button class="btn btn-quiet" id="or-reset" type="button">Nilai awal</button></div>
+    <p class="status" id="or-status" role="status">Belum diperiksa.</p>
+    <p class="lab-note">Lab membandingkan angka sebelum membulatkan tampilan. Batas contoh berlaku untuk simulasi ini saja. MiniVault tidak menggunakan oracle.</p>
   </div>
 </div>

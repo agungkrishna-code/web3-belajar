@@ -27,7 +27,7 @@ labs: 1
   <div class="pipe-step is-ok"><span class="pipe-dot">05</span><span><strong>Final</strong><small>melewati finality protokol</small></span><span class="pipe-state">finalized</span></div>
 </div>
 
-Tanda tangan bukan pengiriman. Hash bukan bukti berhasil. Receipt dengan status sukses adalah bukti eksekusi. Finality adalah bukti bahwa blok tidak akan diganti oleh reorganisasi.
+Setelah wallet menandatangani, RPC bisa menerima atau menolak pengiriman. Gunakan hash untuk mencari transaksi. Periksa receipt untuk mengetahui hasil eksekusinya, lalu periksa finality blok jika hasilnya penting.
 
 ### Apa yang ada di receipt
 
@@ -38,7 +38,7 @@ Tanda tangan bukan pengiriman. Hash bukan bukti berhasil. Receipt dengan status 
       <tr><th scope="col">Field</th><th scope="col">Arti</th></tr>
     </thead>
     <tbody>
-      <tr><td>`status`</td><td>`0x1` sukses, `0x0` revert.</td></tr>
+      <tr><td>`status`</td><td>`0x1` sukses, `0x0` eksekusi gagal, misalnya revert atau kehabisan gas.</td></tr>
       <tr><td>`blockNumber`</td><td>Blok tempat transaksi masuk.</td></tr>
       <tr><td>`gasUsed`</td><td>Gas yang benar-benar dipakai.</td></tr>
       <tr><td>`effectiveGasPrice`</td><td>Harga per gas yang dibayar.</td></tr>
@@ -52,7 +52,7 @@ Kalau status `0x0`, transaksi tetap masuk blok dan gas tetap dibayar. State reve
 
 ### Mined bukan final
 
-Ethereum bisa mengalami reorganisasi blok. Transaksi yang sudah masuk blok bisa berpindah atau hilang dari canonical chain. Finality protokol terjadi setelah dua epoch, sekitar 12,8 menit pada kondisi normal, ketika checkpoint diterima. Untuk demo testnet, satu atau dua konfirmasi biasanya cukup untuk menampilkan hasil. Untuk klaim yang melibatkan uang atau state penting, tunggu finality atau jumlah konfirmasi yang kamu tentukan sendiri.
+Reorganisasi (reorg) bisa mengganti blok dan memindahkan transaksi. Untuk demo, tampilkan hasil awal saat receipt tersedia. Dua konfirmasi berarti blok transaksi dan satu blok berikutnya. Untuk memeriksa finality di Ethereum, baca `eth_getBlockByNumber` dengan `["finalized", false]`. Tunggu sampai nomor blok final mencapai atau melewati nomor blok receipt. Baca ulang blok transaksi pada nomor itu dan cocokkan hash blok dengan `receipt.blockHash`. Jika berbeda, muat ulang receipt dan hitung ulang konfirmasinya.
 
 <div class="note">
   <span class="note-label">Konfirmasi adalah kebijakan aplikasi</span>
@@ -70,7 +70,7 @@ Jangan memakai `setTimeout(12000)` lalu menganggap transaksi selesai. Blok bisa 
 <ul>
   <li><strong>Replacement:</strong> transaksi dengan nonce yang sama dikirim ulang dengan fee lebih tinggi. Hanya satu yang akhirnya masuk. Wallet biasanya menawarkan "speed up".</li>
   <li><strong>Cancellation:</strong> kirim transaksi dengan nonce yang sama ke diri sendiri dengan nilai 0 dan fee lebih tinggi. Ini menggantikan transaksi lama jika berhasil.</li>
-  <li><strong>Dropped:</strong> transaksi hilang dari mempool karena fee terlalu rendah, node restart, atau batas waktu. Nonce masih bisa dipakai ulang.</li>
+  <li><strong>Dropped:</strong> node tidak lagi menyimpan transaksi. Node lain mungkin masih memilikinya. Bandingkan nonce `latest` dan `pending`, cek hash di explorer dan RPC lain sebelum mengambil tindakan.</li>
   <li><strong>Stuck:</strong> transaksi pending lama karena fee rendah atau nonce di belakangnya belum selesai.</li>
 </ul>
 
@@ -94,7 +94,7 @@ Jangan memakai `setTimeout(12000)` lalu menganggap transaksi selesai. Blok bisa 
       <tr><td>Sukses</td><td>Receipt status 1.</td><td>Transaksi berhasil. Tampilkan hash dan explorer.</td></tr>
       <tr><td>Revert</td><td>Receipt status 0.</td><td>Transaksi gagal di kontrak. Gas tetap dibayar.</td></tr>
       <tr><td>Diganti</td><td>Transaksi lain memakai nonce sama.</td><td>Transaksi diganti. Periksa hash baru.</td></tr>
-      <tr><td>Hilang</td><td>Tidak ada di mempool dan tidak masuk blok.</td><td>Transaksi tidak ditemukan. Coba lagi dengan nonce yang benar.</td></tr>
+      <tr><td>Belum ditemukan</td><td>Node belum menemukan transaksi.</td><td>Periksa hash di explorer dan cek nonce sebelum mengulang.</td></tr>
     </tbody>
   </table>
 </div>
@@ -103,7 +103,7 @@ Jangan memakai `setTimeout(12000)` lalu menganggap transaksi selesai. Blok bisa 
   <div class="lab-head">
     <p class="lab-kicker">Lab 07</p>
     <h3>Ikuti satu transaksi sampai final.</h3>
-    <p>Pilih hasil akhir, lalu jalankan. Lab memperlihatkan estado yang harus dibedakan UI. Semua hash dan blok adalah simulasi.</p>
+    <p>Pilih hasil akhir, lalu jalankan. Bandingkan hash dan nomor blok saat transaksi ditolak, diganti atau gagal. Lab mempersingkat waktu tunggu dan menyimulasikan finality secara terpisah.</p>
   </div>
   <div class="lab-body">
     <div class="field-row">

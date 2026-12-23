@@ -9,7 +9,7 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 08<span class="chapter-type">DATA</span></p>
-  <h2>JSON adalah format, bukan object JavaScript.</h2>
+  <h2>Membaca dan menulis teks JSON</h2>
   <p class="chapter-lead">JSON terlihat seperti object JavaScript, tetapi aturannya lebih ketat. Tidak ada komentar, tidak ada trailing comma, kunci harus string dengan tanda kutip ganda, dan tidak ada BigInt. Kesalahan kecil menghasilkan parse error yang menunjuk posisi karakter.</p>
   <ul class="goals">
     <li>Menulis JSON yang valid dan mengenali penyebab parse error.</li>
@@ -27,7 +27,7 @@ import Snippet from "../../components/Snippet.astro"
     <div class="code-block">
       <div class="code-head"><span>valid.json</span><button class="copy-btn" type="button" data-copy-target="code-08-valid">Salin</button></div>
       <Snippet id="code-08-valid" lang="json" code={`{
-    "token": "MiniVault",
+    "token": "Token Contoh",
     "decimals": 18,
     "supplyWei": "1000000000000000000000000",
     "verified": true,
@@ -42,7 +42,7 @@ import Snippet from "../../components/Snippet.astro"
       <div class="code-head"><span>invalid.json</span><button class="copy-btn" type="button" data-copy-target="code-08-invalid">Salin</button></div>
       <Snippet id="code-08-invalid" lang="json" code={`{
     // komentar tidak boleh
-    token: 'MiniVault',
+    token: 'Token Contoh',
     "decimals": 18,
     "supplyWei": 1000000000000000000000000n,
     "tags": ["erc20",],
@@ -62,16 +62,17 @@ import Snippet from "../../components/Snippet.astro"
   const token = JSON.parse(text);
   // { symbol: "ETH", supplyWei: "1000000000000000000" }
 
-  const supply = BigInt(token.supplyWei); // 1000000000000000000n
+  if (typeof token?.supplyWei !== "string" || !/^\\d{1,78}$/.test(token.supplyWei)) {
+    throw new Error("Jumlah harus berupa teks digit");
+  }
+  const supply = BigInt(token.supplyWei);
+  if (supply >= 2n ** 256n) throw new Error("Jumlah melebihi uint256");
 
   const pretty = JSON.stringify(token, null, 2);
   const compact = JSON.stringify(token);
 
-  // Replacer untuk menyembunyikan field sensitif
-  const safe = JSON.stringify(user, (key, value) => {
-    if (key === "privateKey") return undefined;
-    return value;
-  });`} />
+  const serialized = JSON.stringify({ symbol: token.symbol, supplyWei: supply.toString() });
+  console.log(pretty, compact, serialized);`} />
 </div>
 
 ### Nilai yang hilang
@@ -99,7 +100,7 @@ import Snippet from "../../components/Snippet.astro"
   <div class="lab-head">
     <p class="lab-kicker">Lab 06</p>
     <h3>Rapikan, periksa, dan temukan kesalahan JSON.</h3>
-    <p>Tempel JSON milikmu atau muat contoh rusak. Lab memakai `JSON.parse` sungguhan di browser dan melaporkan posisi kesalahan bila tersedia.</p>
+    <p>Rapikan menguji sintaks JSON. Periksa juga menguji bentuk token. Coba ganti `18` dengan `"18"` pada `decimals`, lalu tekan kedua tombol bergantian. Gunakan data contoh tanpa informasi pribadi.</p>
   </div>
   <div class="lab-body">
     <div class="json-toolbar"> <button class="btn btn-primary btn-small" id="json-format" type="button">Rapikan</button> <button class="btn btn-quiet btn-small" id="json-minify" type="button">Minify</button> <button class="btn btn-quiet btn-small" id="json-validate" type="button">Periksa</button> <button class="btn btn-quiet btn-small" id="json-broken" type="button">Contoh rusak</button> <button class="btn btn-quiet btn-small" id="json-reset" type="button">Reset</button> </div>
@@ -110,7 +111,7 @@ import Snippet from "../../components/Snippet.astro"
     <p class="status" id="json-status" role="status" aria-live="polite"></p>
     <aside class="note">
       <span class="note-label">Contoh rusak</span>
-      <p>Contoh rusak memakai literal BigInt `...n` dan komentar di dalam JSON. Keduanya terlihat wajar bagi mata JavaScript, tetapi bukan JSON yang valid. Lab akan menunjukkan pesan parse error dan posisinya.</p>
+      <p>Contoh rusak memakai akhiran `n` pada jumlah. Hapus akhiran itu dan apit semua digit dengan tanda kutip ganda. Untuk lulus pemeriksaan token, isi `symbol` dengan teks, `decimals` dengan bilangan bulat 0 sampai 18, dan `supplyWei` dengan teks desimal dalam rentang uint256.</p>
     </aside>
   </div>
 </div>
@@ -124,12 +125,14 @@ JSON yang valid belum tentu sesuai bentuk yang kamu harapkan. Server bisa mengir
   <Snippet id="code-08-validate" lang="js" code={`function isToken(value) {
     return value !== null
       && typeof value === "object"
-      && typeof value.symbol === "string"
-      && typeof value.decimals === "number"
-      && typeof value.supplyWei === "string";
+      && !Array.isArray(value)
+      && typeof value.symbol === "string" && value.symbol.trim() !== ""
+      && Number.isInteger(value.decimals) && value.decimals >= 0 && value.decimals <= 18
+      && typeof value.supplyWei === "string" && /^\\d{1,78}$/.test(value.supplyWei)
+      && BigInt(value.supplyWei) < 2n ** 256n;
   }
 
-  const data = JSON.parse(text);
+  const data = JSON.parse('{"symbol":"ETH","decimals":18,"supplyWei":"1"}');
 
   if (!isToken(data)) {
     throw new Error("Bentuk respons token tidak dikenal");
@@ -149,6 +152,6 @@ JSON yang valid belum tentu sesuai bentuk yang kamu harapkan. Server bisa mengir
   <p>Sebuah API mengirim `supplyWei` sebagai number. Mengapa nilai itu bisa salah walau JSON-nya valid? Bagaimana kamu memperbaikinya di sisi server dan klien?</p>
   <details>
     <summary>Lihat jawaban</summary>
-    <p>JSON number adalah floating point. Nilai wei di atas 2^53 bisa kehilangan presisi saat di-parse menjadi number. Server harus mengirim string desimal. Klien mem-parse string itu dengan `BigInt`, bukan `Number`. Validasi bahwa string hanya berisi digit.</p>
+    <p>JSON mengizinkan angka panjang. `JSON.parse` di JavaScript mengubah angka itu ke Number, sehingga `9007199254740993` bisa terbaca sebagai `9007199254740992`. Server perlu mengirim `"9007199254740993"` sejak awal. Klien memeriksa digit dan rentang nilainya sebelum memakai BigInt.</p>
   </details>
 </div>

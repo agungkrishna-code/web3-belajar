@@ -4,7 +4,7 @@ Reading this as: a technical field guide for Indonesian beginners learning block
 
 ## Subjek dan audiens
 
-Pembelajar tahap 2 minggu 3 yang sudah paham web dasar, belum menulis smart contract, dan butuh satu tempat untuk memahami istilah, alur, dan risiko. Docs ini juga menjadi jembatan ke proyek wallet kecil yang sudah ada di folder induk.
+Pembelajar tahap 2 minggu 3 yang sudah paham web dasar, belum menulis smart contract, dan butuh satu tempat untuk memahami istilah, alur, dan risiko. Studi kasus wallet di Bab 12 menyiapkan pembaca untuk seri Frontend Web3.
 
 ## Token
 

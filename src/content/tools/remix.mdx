@@ -9,7 +9,7 @@ import Snippet from "../../components/Snippet.astro"
 
 <header class="chapter-head">
   <p class="chapter-mark">Bab 05<span class="chapter-type">PRAKTIK</span></p>
-  <h2>Remix adalah meja kerja yang bisa dibuka di mana saja.</h2>
+  <h2>Uji akses pemilik di Remix VM</h2>
   <p class="chapter-lead">Remix menghapus hambatan instalasi. Kamu bisa menulis, mengompilasi, men-deploy ke VM browser, dan menelusuri transaksi dalam hitungan menit. Keterbatasannya baru terasa saat proyek tumbuh.</p>
   <ul class="goals">
     <li>Menjalankan alur compile, deploy, dan panggil di Remix VM.</li>
@@ -28,7 +28,7 @@ import Snippet from "../../components/Snippet.astro"
   </li>
   <li>
     <strong>Pilih compiler yang cocok</strong>
-    <p>Buka plugin Solidity Compiler. Pilih versi yang memenuhi pragma, misalnya 0.8.24 atau lebih baru. Perhatikan optimizer dan EVM version sebelum menekan Compile.</p>
+    <p>Buka Solidity Compiler, pilih 0.8.39 dan buka pengaturan lanjutan. Atur EVM Version ke `prague`, aktifkan optimizer dengan 200 runs, lalu pilih Compile Counter.sol.</p>
   </li>
   <li>
     <strong>Deploy ke Remix VM</strong>
@@ -39,15 +39,15 @@ import Snippet from "../../components/Snippet.astro"
     <p>Panggil `increment()`. Setiap klik adalah transaksi. Terminal menampilkan status, gas, dan tombol Debug. Panggil `count()` untuk membaca state tanpa transaksi.</p>
   </li>
   <li>
-    <strong>Hancurkan state dengan sengaja</strong>
-    <p>Kirim nilai yang memicu `require`, lalu baca pesan revert. State kembali, tetapi gas tetap dipakai. Ini pengalaman yang harus kamu rasakan sekali.</p>
+    <strong>Ganti akun</strong>
+    <p>Pilih akun kedua tanpa deploy ulang. Panggil `increment()` lagi. Cari `BukanOwner()` di terminal, lalu cek bahwa `count()` masih 1.</p>
   </li>
 </ol>
 
 <div class="code-block">
   <div class="code-head"><span>Counter.sol untuk Remix</span><button class="copy-btn" type="button" data-copy-target="code-05-counter">Salin</button></div>
   <Snippet id="code-05-counter" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   contract Counter {
       uint256 public count;
@@ -71,7 +71,7 @@ import Snippet from "../../components/Snippet.astro"
   }`} />
 </div>
 
-### Environment, bukan sekadar tombol deploy
+### Memilih jaringan di Deploy &amp; Run
 
 <div class="table-wrap">
   <table>
@@ -110,7 +110,7 @@ Plugin ini berguna untuk latihan cepat, tetapi tidak menggantikan test Foundry y
     <p>Simulasi ini menunjukkan perbedaan environment. Remix VM bisa langsung deploy. Browser Extension membutuhkan wallet yang tidak ada di lab ini, jadi deploy ditahan.</p>
   </div>
   <div class="lab-body">
-    <div class="remix-bar"> <label class="mono" for="remix-env">Environment <select id="remix-env"> <option value="vm">Remix VM</option> <option value="browser">Browser Extension</option> </select> </label> <span id="remix-chain">chain 31337 / akun uji</span> </div>
+    <div class="remix-bar"> <label class="mono" for="remix-env">Environment <select id="remix-env"> <option value="vm">Remix VM</option> <option value="browser">Browser Extension</option> </select> </label> <span id="remix-chain">Remix VM / akun uji</span> </div>
     <div class="remix-body">
       <div class="field"> <label for="remix-account">Akun pengirim</label> <select id="remix-account"> <option value="0x5B38Da6a701c568545dCfcB03FcB875f56beddC4">account-0</option> <option value="0xAb8483F64d9C6d1EcF9b849Ae677dD3315835cb2">account-1</option> </select> </div>
       <div class="lab-actions"> <button class="btn btn-primary" id="remix-deploy" type="button">Deploy Counter</button> <button class="btn btn-quiet" id="remix-reset" type="button">Reset VM</button> </div>
@@ -139,6 +139,6 @@ Plugin ini berguna untuk latihan cepat, tetapi tidak menggantikan test Foundry y
   <p>Deploy Counter di Remix VM, panggil `increment()` dari akun pertama, lalu ganti ke akun kedua dan coba lagi. Baca revert yang muncul, lalu jelaskan mengapa state tidak berubah.</p>
   <details>
     <summary>Lihat jawaban</summary>
-    <p>Akun kedua bukan `owner`, sehingga fungsi revert dengan `BukanOwner`. Transaksi gagal dan state `count` kembali ke nilai sebelumnya, tetapi gas tetap dibayar. Ini contoh access control yang benar dan biaya kegagalan yang nyata.</p>
+    <p>Counter menyimpan alamat pembuatnya sebagai `owner`. Akun kedua memicu `BukanOwner()` sebelum `count` bertambah. Remix VM memakai ETH simulasi. Di jaringan publik, transaksi gagal yang masuk blok tetap menghabiskan gas.</p>
   </details>
 </div>

@@ -28,11 +28,14 @@ Modifier bisa menerima argumen dan bisa dirangkai. Urutan pemasangan penting: mo
 <div class="code-block">
   <div class="code-head"><span>Modifier.sol</span><button class="copy-btn" type="button" data-copy-target="code-08a">Salin</button></div>
   <Snippet id="code-08a" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   contract Terkunci {
       address public immutable owner;
       bool public paused;
+      string public pesanTerakhir;
+      event Paused(address indexed oleh);
+      event Unpaused(address indexed oleh);
 
       error NotOwner(address pemanggil);
       error ContractPaused();
@@ -56,16 +59,18 @@ Modifier bisa menerima argumen dan bisa dirangkai. Urutan pemasangan penting: mo
           onlyOwner
           whenNotPaused
       {
-          // hanya owner dan hanya saat tidak pause
+          pesanTerakhir = pesan;
           emit PesanBaru(pesan, msg.sender);
       }
 
       function pause() external onlyOwner {
           paused = true;
+          emit Paused(msg.sender);
       }
 
       function unpause() external onlyOwner {
           paused = false;
+          emit Unpaused(msg.sender);
       }
 
       event PesanBaru(string pesan, address indexed oleh);
@@ -78,15 +83,15 @@ Jangan memakai modifier untuk logika yang perlu mengembalikan nilai atau yang te
 
 Event dicatat dalam log transaksi. Kontrak tidak bisa membacanya kembali; event bukan storage. Aplikasi, indexer, dan block explorer membacanya dari receipt. Karena itu event jauh lebih murah daripada menyimpan riwayat di storage.
 
-Maksimal tiga parameter bisa diberi `indexed` pada event biasa. Parameter indexed bisa difilter oleh aplikasi, tetapi nilainya tidak bisa dibaca langsung dari data event tanpa log khusus. Parameter non-indexed disimpan di data dan lebih mudah dibaca utuh. String dan array indexed disimpan sebagai hash, bukan nilai aslinya.
+Event biasa menyediakan hingga tiga parameter `indexed` untuk penyaringan. Aplikasi bisa membaca alamat atau angka langsung dari kolom indeks yang disebut <em>topic</em>. Untuk string, struct dan array, topic berisi hash. Letakkan teks yang perlu dibaca utuh di parameter tanpa `indexed`.
 
 <div class="code-block">
   <div class="code-head"><span>Event.sol</span><button class="copy-btn" type="button" data-copy-target="code-08b">Salin</button></div>
   <Snippet id="code-08b" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   contract Catatan {
-      event Transfer(
+      event Permintaan(
           address indexed from,
           address indexed to,
           uint256 value
@@ -94,9 +99,8 @@ Maksimal tiga parameter bisa diberi `indexed` pada event biasa. Parameter indexe
 
       event Pesan(string isi, address indexed pengirim);
 
-      function kirim(address to, uint256 value) external {
-          require(to != address(0), "alamat nol");
-          emit Transfer(msg.sender, to, value);
+      function catat(address to, uint256 value) external {
+          emit Permintaan(msg.sender, to, value);
       }
 
       function tulis(string calldata isi) external {
@@ -105,18 +109,18 @@ Maksimal tiga parameter bisa diberi `indexed` pada event biasa. Parameter indexe
   }`} />
 </div>
 
-Event tidak menggantikan return value. Transaksi tidak mengembalikan nilai ke pemanggil dengan cara yang bisa dibaca on-chain. Frontend membaca state setelah transaksi, atau membaca event dari receipt. Kalau kamu butuh nilai langsung, gunakan `view` atau `staticcall`, bukan event.
+`catat` hanya mencatat permintaan. Tidak ada aset berpindah. Kontrak pemanggil bisa menerima nilai `return` langsung dalam eksekusi yang sama. Aplikasi yang mengirim transaksi menerima hash lalu membaca event dari receipt atau memeriksa state setelah konfirmasi.
 
 ### Inheritance: menyusun dari bagian kecil
 
 Satu kontrak bisa mewarisi beberapa kontrak. Fungsi dan state internal ikut diwarisi. Fungsi yang bisa ditimpa harus ditandai `virtual` di induk dan `override` di anak. `super` memanggil implementasi berikutnya dalam rantai pewarisan.
 
-Solidity memakai C3 linearization. Daftar `is A, B, C` ditulis dari yang paling dasar ke yang paling turunan: A paling dasar, C paling turunan. `super` bergerak dari kanan ke kiri dalam daftar, jadi ia mencoba C lebih dulu, lalu B, lalu A. Ini jarang menjadi masalah kalau hierarki dirancang dangkal, tetapi bisa membingungkan kalau terlalu dalam.
+Solidity memakai algoritma C3 untuk menentukan urutan pewarisan. `super` mengikuti urutan gabungan semua induk, termasuk induk tidak langsung. Dalam contoh token Bab 16, `super._update` meneruskan pemeriksaan jeda dan batas penerbitan. Uji kedua aturan setelah menggabungkan kontrak.
 
 <div class="code-block">
   <div class="code-head"><span>Warisan.sol</span><button class="copy-btn" type="button" data-copy-target="code-08c">Salin</button></div>
   <Snippet id="code-08c" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   abstract contract Hewan {
       string public nama;
@@ -159,28 +163,22 @@ Solidity memakai C3 linearization. Daftar `is A, B, C` ditulis dari yang paling 
   }`} />
 </div>
 
-<strong>Abstract contract</strong> punya setidaknya satu fungsi tanpa implementasi dan tidak bisa di-deploy. Ia berguna sebagai kerangka bersama. <strong>Interface</strong> tidak punya state, constructor, atau implementasi; semua fungsinya `external`. Interface adalah cara standar berkomunikasi dengan kontrak lain, dan inilah yang dipakai standar token.
+Kontrak `abstract` tidak bisa di-deploy langsung dan boleh menyisakan fungsi tanpa implementasi. `interface` hanya mendeklarasikan fungsi `external` beserta tipe, error atau event yang diperlukan. Misalnya, aplikasi hanya perlu mengetahui bentuk fungsi `balanceOf` untuk membaca saldo.
 
 ### Memanggil kontrak lain lewat interface
 
 <div class="code-block">
   <div class="code-head"><span>Pemanggil.sol</span><button class="copy-btn" type="button" data-copy-target="code-08d">Salin</button></div>
   <Snippet id="code-08d" lang="solidity" code={`// SPDX-License-Identifier: MIT
-  pragma solidity ^0.8.24;
+  pragma solidity ^0.8.39;
 
   interface IERC20Minimal {
       function balanceOf(address akun) external view returns (uint256);
-      function transfer(address to, uint256 value) external returns (bool);
   }
 
   contract Pemanggil {
-      function kirimToken(
-          IERC20Minimal token,
-          address penerima,
-          uint256 jumlah
-      ) external {
-          bool ok = token.transfer(penerima, jumlah);
-          require(ok, "transfer gagal");
+      function saldoSaya(IERC20Minimal token) external view returns (uint256) {
+          return token.balanceOf(msg.sender);
       }
   }`} />
 </div>
@@ -201,8 +199,8 @@ Alamat kontrak bisa di-cast menjadi interface. Panggilan ini eksternal, berjalan
       <button class="btn btn-quiet" id="mod-pause" type="button">pause()</button>
     </div>
     <p class="status" id="mod-status" role="status" aria-live="polite">Kontrak aktif. Pemanggil: owner.</p>
-    <ul class="event-log" id="mod-log" aria-label="Log event"></ul>
-    <p class="lab-note">Custom error tidak masuk ke log karena transaksi revert membatalkan event. Hanya panggilan yang berhasil yang meninggalkan jejak.</p>
+    <ul class="event-log" id="mod-log" aria-label="Riwayat panggilan"></ul>
+    <p class="lab-note">Lab mencatat percobaan gagal agar kamu bisa membaca alasannya. Jika transaksi revert, event dari eksekusi yang batal tidak muncul di receipt.</p>
   </div>
 </div>
 
