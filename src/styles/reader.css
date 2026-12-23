@@ -74,6 +74,7 @@
 }
 .lab :is(select, input:not([type=checkbox],[type=radio],[type=range]),button),
 .hero :is(input,button), .btn, .quickbar-btn, .complete-btn, .copy-btn { min-height: 44px; }
+.lab button, .copy-btn { min-width: 44px; }
 .quickbar-actions { border-color: var(--line); border-radius: 10px; box-shadow: var(--shadow); }
 .quickbar-btn {
   min-width: 44px;

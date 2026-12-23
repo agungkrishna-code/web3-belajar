@@ -15,7 +15,8 @@
     "review:curriculum": "node curriculum/check.mjs --online",
     "test": "npm run build && playwright test --project=chromium",
     "test:browsers": "npm run build && playwright test",
-    "preview:compressed": "node scripts/serve.mjs"
+    "preview:compressed": "node scripts/serve.mjs",
+    "quality": "node scripts/quality.mjs"
   },
   "dependencies": {
     "@astrojs/mdx": "^8.2.1",
@@ -36,12 +37,14 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.12",
     "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "daisyui": "^5.8.3",
+    "lighthouse": "13.9.1",
     "sharp": "^0.35.6",
     "sirv": "^3.0.2",
     "typescript": "^5.9.3"

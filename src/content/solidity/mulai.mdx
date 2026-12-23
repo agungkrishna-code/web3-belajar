@@ -25,7 +25,7 @@ import Snippet from "../../components/Snippet.astro"
     }
   }`} />
   <div class="console-state"> <span>count()</span> <strong id="hero-count">0</strong> </div>
-  <p class="console-slot" id="hero-slot">slot 0: 0x0000...0000</p>
+  <p class="console-slot" id="hero-slot">slot 0: 0x{'0'.repeat(64)}</p>
   <div class="console-actions"> <button class="btn btn-primary btn-small" id="hero-increment" type="button">Panggil increment()</button> <button class="btn btn-quiet btn-small" id="hero-reset" type="button">Reset</button> </div>
   <p class="inst-note">Klik increment() untuk melihat angka yang sama dalam desimal dan heksadesimal. Browser menyimulasikan slot 0. Reset mengulang simulasi lokal. Pada kontrak sungguhan, transaksi yang berhasil menyimpan perubahan di blockchain.</p>
 </div>

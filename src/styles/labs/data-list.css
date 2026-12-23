@@ -43,9 +43,10 @@
 }
 
 .data-list .row-actions .btn {
-  min-height: 30px;
-  padding: 4px 8px;
-  font-size: 11px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 7px 10px;
+  font-size: 13px;
 }
 
 .data-list .btn[disabled] {

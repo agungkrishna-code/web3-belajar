@@ -61,24 +61,24 @@ function renderResults(panel: HTMLElement, results: SearchResult[], term: string
 export function initSearch(): void {
   const input = document.querySelector<HTMLInputElement>('#search-input');
   const panel = document.getElementById('search-results');
+  const status = document.getElementById('search-status');
   const wrapper = input?.closest<HTMLElement>('.search');
-  if (!input || !panel || !wrapper) return;
+  if (!input || !panel || !status || !wrapper) return;
 
   let search: ReturnType<typeof createSearch> | undefined;
   const hint = input.dataset.hint || 'Coba kata lain.';
   let links: HTMLAnchorElement[] = [];
   let rendered = '';
-  input.setAttribute('aria-expanded', 'false');
 
-  const show = (open: boolean) => {
-    if (panel.hidden === !open) return;
-    panel.hidden = !open;
-    input.setAttribute('aria-expanded', String(open));
+  const close = () => {
+    panel.hidden = true;
+    status.textContent = '';
   };
 
   const render = () => {
     const term = compact(input.value);
-    if (term.length < 2) return show(false);
+    if (term.length < 2) return close();
+    if (term === rendered && !panel.hidden) return;
     if (term !== rendered) {
       search ??= catalog ? createSearch(topics ?? [], 'catalog') : createSearch(readerEntries(), 'reader');
       const results = search(term);
@@ -88,7 +88,6 @@ export function initSearch(): void {
         links = [];
         const message = document.createElement('p');
         message.className = 'search-empty';
-        message.setAttribute('role', 'status');
         message.textContent =
           !catalog || topics
             ? `Tidak ada hasil untuk "${term}". ${hint}`
@@ -97,7 +96,10 @@ export function initSearch(): void {
       }
       rendered = term;
     }
-    show(true);
+    panel.hidden = false;
+    status.textContent = links.length
+      ? `${links.length} hasil ditampilkan untuk "${term}". Gunakan tombol panah untuk memilih.`
+      : panel.textContent;
   };
 
   input.addEventListener('input', render);
@@ -119,10 +121,10 @@ export function initSearch(): void {
     input.focus();
   });
   wrapper.addEventListener('focusout', (event) => {
-    if (!(event.relatedTarget instanceof Node && wrapper.contains(event.relatedTarget))) show(false);
+    if (!(event.relatedTarget instanceof Node && wrapper.contains(event.relatedTarget))) close();
   });
   document.addEventListener('click', (event) => {
-    if (!panel.hidden && event.target instanceof Node && !wrapper.contains(event.target)) show(false);
+    if (!panel.hidden && event.target instanceof Node && !wrapper.contains(event.target)) close();
   });
   wrapper.addEventListener('keydown', (event) => {
     if (event.isComposing) return;
@@ -130,7 +132,7 @@ export function initSearch(): void {
       event.preventDefault();
       if (event.target === input) input.blur();
       else input.focus();
-      show(false);
+      close();
       return;
     }
     const fromInput = event.target === input;
@@ -151,7 +153,7 @@ export function initSearch(): void {
   panel.addEventListener('click', (event) => {
     const link = event.target instanceof Element && event.target.closest('a');
     if (!link) return;
-    show(false);
+    close();
     input.value = '';
     if (!catalog) focusChapter(link.hash);
   });

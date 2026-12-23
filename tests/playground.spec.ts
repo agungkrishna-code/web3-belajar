@@ -2,6 +2,31 @@ import { expect, test } from '@playwright/test';
 
 test.use({ reducedMotion: 'reduce' });
 
+for (const [series, exercise] of [
+  ['fundamentals', 'bigint'],
+  ['solidity', 'counter'],
+]) {
+  test(`${exercise}: toolbar tidak menutup editor sebelum atau sesudah mendapat fokus`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.goto(`./${series}/#latihan-${exercise}`);
+    const editor = page.locator(`#kode-${exercise}`);
+    const toolbar = page.getByRole('region', { name: 'Aksi cepat belajar', includeHidden: true });
+    await expect(page.locator('[data-labs=ready]')).toBeAttached();
+    await editor.evaluate((node) => node.scrollIntoView({ block: 'end', behavior: 'instant' }));
+    await expect(page.locator('.quickbar')).toBeAttached();
+    await expect(page.locator('.quickbar')).toBeHidden();
+    await editor.click();
+    await expect(editor).toBeFocused();
+    await page.setViewportSize({ width: 360, height: 440 });
+    await expect(page.locator('.quickbar')).toBeHidden();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('[data-run]')).toBeFocused();
+    await expect(page.locator('.quickbar')).toBeHidden();
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await expect(toolbar).toBeVisible();
+  });
+}
+
 test('BigInt: jalankan, perbaiki, hentikan dan pulihkan contoh di layar kecil', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   const errors: string[] = [];

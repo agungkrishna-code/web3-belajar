@@ -3,7 +3,7 @@ import series from '../src/lib/series.json' with { type: 'json' };
 
 test.use({ reducedMotion: 'reduce', colorScheme: 'light' });
 
-for (const width of [360, 1440]) {
+for (const width of [320, 360, 390, 768, 1024, 1440]) {
   test(`tata letak dan pergantian tema pada ${width}px`, async ({ page }) => {
     test.slow();
     await page.setViewportSize({ width, height: 900 });
@@ -20,6 +20,18 @@ for (const width of [360, 1440]) {
         await expect(page.locator('html')).toHaveCSS('color-scheme', theme);
         expect(await title.boundingBox(), route).toEqual(before);
         expect(await page.evaluate(() => document.documentElement.scrollWidth), route).toBe(width);
+      }
+      if (width === 320) {
+        if (route) await expect(page.locator('[data-labs=ready]')).toBeAttached();
+        const small = await page.locator('button:visible').evaluateAll((buttons) =>
+          buttons
+            .filter((button) => {
+              const { width, height } = button.getBoundingClientRect();
+              return width < 44 || height < 44;
+            })
+            .map((button) => button.outerHTML.slice(0, 120)),
+        );
+        expect(small, route).toEqual([]);
       }
     }
   });

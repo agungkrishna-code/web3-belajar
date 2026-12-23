@@ -84,7 +84,9 @@ const chapters = await Promise.all(items.map(async item => ({
     </main>
     <aside class="toc" aria-label="Di halaman ini">
       <p class="toc-title">Di halaman ini</p>
-      <nav class="toc-nav" id="toc-nav"></nav>
+      <nav class="toc-nav" id="toc-nav">
+        {items.map(({ id, group }, i) => items[i-1]?.group !== group && <a href={'#'+id}>{group}</a>)}
+      </nav>
       <a class="toc-top" href="#mulai">Kembali ke atas</a>
     </aside>
   </div>

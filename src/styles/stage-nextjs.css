@@ -240,6 +240,10 @@
   margin: 0 0 12px;
 }
 
+.account-picker[hidden] {
+  display: none;
+}
+
 .account-btn {
   display: flex;
   flex-direction: column;

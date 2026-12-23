@@ -23,7 +23,7 @@ tracked: false
     <div> <label for="prec-a">Jumlah A (ETH)</label> <input id="prec-a" type="text" inputmode="decimal" value="0.1" autocomplete="off" spellcheck="false" /> </div>
     <div> <label for="prec-b">Jumlah B (ETH)</label> <input id="prec-b" type="text" inputmode="decimal" value="0.2" autocomplete="off" spellcheck="false" /> </div>
   </div>
-  <div class="precision-output" aria-live="polite"> <span>Number</span> <strong id="prec-number">0.30000000000000004</strong> <span>BigInt</span> <strong id="prec-bigint">300000000000000000 wei</strong> </div>
-  <p class="precision-verdict" id="prec-verdict"></p>
+  <div class="precision-output" aria-live="polite"> <span>Number</span> <strong id="prec-number">0.30000000000000004</strong> <span>BigInt</span> <strong id="prec-bigint">300000000000000000 wei<span class="precision-gap"> = 0.3 ETH</span></strong> </div>
+  <p class="precision-verdict precision-gap" id="prec-verdict">Hasil Number berbeda karena pembulatan. BigInt menjumlahkan wei sebagai bilangan bulat.</p>
   <p class="precision-note">Pakai titik atau koma untuk pecahan, tanpa pemisah ribuan. Lab mengubah teks menjadi wei sebelum menjumlahkannya. Satu ETH setara dengan 10 pangkat 18 wei.</p>
 </div>

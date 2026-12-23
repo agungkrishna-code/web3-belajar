@@ -42,7 +42,7 @@ export function initQuickBar(chapters: readonly Chapter[]) {
   const behavior = () => (reduce.matches ? 'instant' : 'smooth');
   const bar = document.createElement('div');
   bar.className = 'quickbar';
-  bar.setAttribute('role', 'group');
+  bar.setAttribute('role', 'region');
   bar.setAttribute('aria-label', 'Aksi cepat belajar');
 
   const panel = document.createElement('div');
@@ -69,6 +69,14 @@ export function initQuickBar(chapters: readonly Chapter[]) {
   actions.append(toc, next, top);
   bar.append(panel, actions);
   document.body.append(bar);
+
+  const playground = document.querySelector('.playground');
+  if (playground) {
+    const observer = new IntersectionObserver(([entry]) => {
+      bar.classList.toggle('over-playground', entry.isIntersecting);
+    });
+    observer.observe(playground);
+  }
 
   let current = -1;
   const setOpen = (open: boolean) => {

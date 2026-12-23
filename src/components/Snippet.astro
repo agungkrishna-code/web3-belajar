@@ -4,8 +4,12 @@ import type { BundledLanguage } from 'shiki';
 
 interface Props { id?: string; code: string; lang: BundledLanguage | 'text' }
 const { code, lang, id } = Astro.props;
+const lines = code.replace(/\r?\n$/, '').split('\n').length;
 ---
 <Code code={code} lang={lang} theme="github-dark-high-contrast" wrap={null} transformers={[{
+  pre(node) {
+    node.properties.style = `${node.properties.style || ''};--snippet-height:${lines}lh`;
+  },
   line(node) {
     // Plain tokens inherit the foreground color from the highlighted block.
     node.children = node.children.flatMap(child =>

@@ -30,23 +30,46 @@ jobs:
       - run: npm run test:unit
       - run: npm run check
       - run: npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-root
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
       - run: npm --prefix curriculum test -- --forge
       - if: always() && github.event_name != 'pull_request'
         run: npm run review:curriculum
 
   browsers:
+    needs: examples
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
-        base: ['/']
-        include:
-          - browser: chromium
-            base: /web3-belajar/
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist-root
+          path: dist/
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npx playwright test --project=${{ matrix.browser }}
+
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
-      BASE_PATH: ${{ matrix.base }}
+      BASE_PATH: /web3-belajar/
+      PLAYWRIGHT_HTML_OPEN: never
     steps:
       - uses: actions/checkout@v7
         with:
@@ -57,5 +80,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: npx playwright test --project=${{ matrix.browser }}
+      - id: chromium
+        run: npx playwright install --with-deps chromium
+      - run: npx playwright test --project=chromium --reporter=list,html
+      - if: ${{ !cancelled() && steps.chromium.outcome == 'success' }}
+        timeout-minutes: 40
+        run: npm run quality
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.chromium.outcome == 'success'
+        with:
+          name: quality-pages
+          path: |
+            lighthouse-reports/
+            playwright-report/
+          if-no-files-found: error
+          retention-days: 7

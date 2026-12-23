@@ -149,7 +149,7 @@
   font-size: 10px;
 }
 
-.inline-form {
+.inline-form:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;

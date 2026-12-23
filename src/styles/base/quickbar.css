@@ -51,6 +51,7 @@
 
 .quickbar-list a {
   display: grid;
+  min-height: 44px;
   grid-template-columns: 26px minmax(0, 1fr);
   gap: 8px;
   align-items: baseline;
@@ -128,6 +129,11 @@
   outline-offset: -2px;
 }
 
+.quickbar-btn.is-primary:focus-visible {
+  outline-color: var(--paper);
+  outline-offset: -4px;
+}
+
 .quickbar-btn.is-primary {
   background: var(--accent);
   color: var(--paper);
@@ -155,6 +161,12 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@media (max-width: 1240px) {
+  .quickbar.over-playground:not(:has(:focus-visible, [aria-expanded="true"])) {
+    visibility: hidden;
   }
 }
 

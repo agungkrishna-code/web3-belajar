@@ -152,24 +152,17 @@ export function initPackingLab() {
   };
 
   list.addEventListener('click', (event) => {
-    const up = event.target.closest('[data-pack-up]');
-    const down = event.target.closest('[data-pack-down]');
-
-    if (up) {
-      const index = Number(up.dataset.packUp);
-      if (index > 0) {
-        [fields[index - 1], fields[index]] = [fields[index], fields[index - 1]];
-        render();
-      }
-    }
-
-    if (down) {
-      const index = Number(down.dataset.packDown);
-      if (index < fields.length - 1) {
-        [fields[index + 1], fields[index]] = [fields[index], fields[index + 1]];
-        render();
-      }
-    }
+    const button = event.target.closest('[data-pack-up], [data-pack-down]');
+    if (!button || button.disabled) return;
+    const up = button.hasAttribute('data-pack-up');
+    const index = Number(button.dataset.packUp ?? button.dataset.packDown);
+    const next = index + (up ? -1 : 1);
+    if (next < 0 || next >= fields.length) return;
+    [fields[index], fields[next]] = [fields[next], fields[index]];
+    render();
+    const row = list.children[next];
+    const action = row.querySelector(up ? '[data-pack-up]' : '[data-pack-down]');
+    (action.disabled ? row.querySelector('button:enabled') : action).focus();
   });
 
   if (reset) {

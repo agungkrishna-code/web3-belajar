@@ -140,8 +140,13 @@ Buka alamat yang muncul di terminal, biasanya `http://localhost:4321/`. Gunakan 
 | `npx playwright install chromium` | Pasang Chromium sebelum tes pertama. |
 | `npm test` | Bangun situs dan uji alur belajar di Chromium. |
 | `npm run test:browsers` | Uji di Chromium, Firefox, dan WebKit setelah memasang browser dan dependensi platform Playwright. |
+| `npm run quality` | Jalankan Lighthouse pada hasil build terakhir. Perintah ini membuka dan menutup server pratinjau terkompresi sendiri. |
 
-Untuk menguji ketiga browser, pasang dulu dengan `npx playwright install --with-deps chromium firefox webkit`. Tes simulasi jaringan offline dan perbandingan piksel katalog berjalan di Chromium. Tes tata letak, navigasi papan ketik, dan progres antartab berjalan di ketiga browser.
+Untuk menguji ketiga browser, pasang dulu dengan `npx playwright install --with-deps chromium firefox webkit`. Tes simulasi jaringan offline, pemindaian aksesibilitas dengan axe dan perbandingan piksel katalog berjalan di Chromium. Tes tata letak, navigasi papan ketik, dan progres antartab berjalan di ketiga browser.
+
+Pada pull request dan sebelum penerbitan, GitHub Actions memeriksa beranda dan tujuh seri. Untuk setiap halaman, Lighthouse mengukur profil ponsel dan desktop masing-masing tiga kali. Median performa tiap profil harus mencapai 95. Setiap pengukuran harus mendapat 100 untuk aksesibilitas, SEO dan praktik terbaik. Skor ini berasal dari simulasi. Tetap periksa alur penting dengan papan ketik dan pembaca layar.
+
+Laporan HTML dan JSON ada di `lighthouse-reports/run-*/`. Di GitHub Actions, unduh artefak `quality-pages` dalam tujuh hari. Untuk memeriksa satu halaman secara lokal, gunakan misalnya `QUALITY_PROFILE=mobile QUALITY_ROUTE=/solidity/ npm run quality` di Bash. Gunakan `/` untuk beranda. Jika port 4334 sedang dipakai, tentukan `PORT` lain.
 
 </details>
 
@@ -162,10 +167,13 @@ Untuk [GitHub Pages](.github/workflows/pages.yml), gunakan `BASE_PATH` yang sama
 ```sh
 BASE_PATH=/web3-belajar/ npm run build
 BASE_PATH=/web3-belajar/ npx playwright test --project=chromium
+BASE_PATH=/web3-belajar/ npm run quality
 BASE_PATH=/web3-belajar/ npm run preview:compressed
 ```
 
 Buka `http://127.0.0.1:4334/web3-belajar/`. Saat menerbitkan situs, sajikan isi `dist/` di jalur tersebut.
+
+Alamat publik untuk canonical, `sitemap.xml` dan pratinjau tautan adalah `https://agungkrishna-code.github.io/web3-belajar/`, termasuk saat menguji di localhost. Jika alamat publik berubah, atur `SITE_URL` ke URL lengkap beserta subfolder saat build dan pengujian. `BASE_PATH` menentukan jalur tempat server menyajikan halaman dan aset.
 
 </details>
 

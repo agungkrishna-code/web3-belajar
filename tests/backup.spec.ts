@@ -51,21 +51,43 @@ test('ekspor, pratinjau, gabungkan dan ganti progres tanpa jaringan', async ({ p
     localStorage.removeItem('pondasi.review.v1');
   });
   const pick = page.locator('#backup-import');
+  const mode = page.locator('#backup-mode');
+  const conflict = page.locator('#backup-conflict');
+  const warning = page.locator('#backup-warning');
+  const confirm = page.locator('#backup-confirm');
+  const apply = page.locator('#backup-apply');
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), pick.click()]);
   await chooser.setFiles(file);
   await expect(page.locator('#backup-date')).toBeFocused();
   await expect(page.locator('#backup-summary')).toContainText('1 bab selesai');
+  await expect(mode).toHaveValue('merge');
+  await expect(warning).toBeHidden();
+  await expect(conflict).toBeVisible();
   await expect(page.locator('#backup-differences')).toContainText('1 bab');
   await expect(page.locator('#backup img')).toHaveCount(0);
   await page.keyboard.press('Tab');
-  await expect(page.locator('#backup-mode')).toBeFocused();
+  await expect(mode).toBeFocused();
   await page.locator('#backup-keep').check();
   await page.locator('#backup-keep').uncheck();
+
+  await mode.selectOption('replace');
+  await expect(conflict).toBeHidden();
+  await expect(warning).toBeVisible();
+  await expect(apply).toBeDisabled();
+  await confirm.check();
+  await expect(apply).toBeEnabled();
+  await mode.selectOption('merge');
+  await expect(warning).toBeHidden();
+  await expect(conflict).toBeVisible();
+  await expect(apply).toBeEnabled();
+  await mode.selectOption('replace');
+  await expect(confirm).not.toBeChecked();
+  await expect(apply).toBeDisabled();
   await page.locator('#backup-cancel').click();
   await expect(pick).toBeFocused();
   expect(await page.evaluate(() => localStorage.getItem('pondasi.progress.v1'))).toBe('["nilai"]');
   await page.locator('#backup-file').setInputFiles(file);
-  await page.locator('#backup-apply').click();
+  await apply.click();
   await expect(page.locator('#backup-status')).toContainText('sudah digabung');
   await expect(page.locator('body')).toHaveAttribute('data-restored', '1');
   await expect(page.locator('#overall')).toHaveJSProperty('value', 2);
@@ -78,8 +100,13 @@ test('ekspor, pratinjau, gabungkan dan ganti progres tanpa jaringan', async ({ p
   expect(await page.evaluate(() => localStorage.getItem('pondasi.review.v1'))).toBe('["pecahan-biner"]');
   expect(await page.evaluate(() => localStorage.getItem('bukubesar.playground.v1'))).toBe('["counter"]');
   await page.locator('#backup-file').setInputFiles(file);
-  await page.locator('#backup-mode').selectOption('replace');
-  await expect(page.locator('#backup-apply')).toBeDisabled();
+  await expect(mode).toBeVisible();
+  await expect(mode).toHaveValue('merge');
+  await expect(conflict).toBeHidden();
+  await expect(warning).toBeHidden();
+  await mode.selectOption('replace');
+  await expect(warning).toBeVisible();
+  await expect(apply).toBeDisabled();
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });
@@ -99,8 +126,8 @@ test('ekspor, pratinjau, gabungkan dan ganti progres tanpa jaringan', async ({ p
       }
     }
   }
-  await page.locator('#backup-confirm').check();
-  await page.locator('#backup-apply').press('Enter');
+  await confirm.check();
+  await apply.press('Enter');
   await expect(page.locator('#backup-status')).toContainText('sudah diganti');
   await expect(page.locator('body')).toHaveAttribute('data-restored', '2');
   await expect(page.locator('#overall')).toHaveJSProperty('value', 1);

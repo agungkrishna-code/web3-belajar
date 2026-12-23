@@ -48,7 +48,7 @@
 }
 #backup select:hover { border-color: var(--accent); }
 #backup select:active { background: var(--accent-soft); }
-#backup .backup-choice {
+#backup .backup-choice:not([hidden]) {
   display: flex;
   align-items: center;
   min-height: 44px;

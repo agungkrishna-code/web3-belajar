@@ -3,10 +3,13 @@ import '../styles/tailwind.css';
 import baseStyles from '../styles/base.css?url';
 import utilities from '../styles/utilities.css?url';
 import theme from '../lib/theme.js?raw';
+import { pageUrl, sitemap, socialIcon } from '../lib/site';
 
 interface Props { title: string; description: string; namespace?: string; pass?: number; styles: string[] }
 const { title, description, namespace, pass } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const canonical = pageUrl(Astro.params.series);
+const iconAlt = 'Logo Buku Besar, buku biru terbuka';
 ---
 <!doctype html>
 <html lang="id" data-module={namespace} data-quiz-pass={pass}>
@@ -15,6 +18,23 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="sitemap" type="application/xml" href={sitemap} />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:site_name" content="Buku Besar" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={socialIcon} />
+    <meta property="og:image:alt" content={iconAlt} />
+    <meta property="og:image:width" content="512" />
+    <meta property="og:image:height" content="512" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={socialIcon} />
+    <meta name="twitter:image:alt" content={iconAlt} />
     <link rel="icon" href={base + "assets/book.svg"} />
     {import.meta.env.PROD && <link rel="manifest" href={base + "app.webmanifest"} />}
     <link rel="preload" as="font" href={base + "assets/fonts/dm-sans.woff2"} type="font/woff2" crossorigin />

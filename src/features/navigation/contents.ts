@@ -26,21 +26,28 @@ function chapterGroups(): HTMLAnchorElement[] {
   return links;
 }
 
-export function renderContents(nav: HTMLElement, section: HTMLElement) {
-  const headings = Array.from(section.querySelectorAll('h3')).filter((heading) => !heading.closest('.lab'));
-  const links = headings.map((heading, index) => {
-    if (!heading.id) heading.id = headingId(section, heading, index);
-    const link = document.createElement('a');
-    link.href = '#' + heading.id;
-    link.textContent = heading.textContent.replace(/\s+/g, ' ').trim();
-    link.dataset.target = heading.id;
-    return link;
-  });
-  nav.replaceChildren(...(links.length ? links : chapterGroups()));
+function headingLink(heading: HTMLElement) {
+  const link = document.createElement('a');
+  link.href = '#' + heading.id;
+  link.textContent = heading.textContent.replace(/\s+/g, ' ').trim();
+  link.dataset.target = heading.id;
+  return link;
+}
 
+export function prepareContents(nav: HTMLElement, section: HTMLElement) {
+  const headings = Array.from(section.querySelectorAll('h3')).filter((heading) => !heading.closest('.lab'));
+  headings.forEach((heading, index) => {
+    if (!heading.id) heading.id = headingId(section, heading, index);
+  });
+
+  let links: HTMLAnchorElement[] | undefined;
   let active = -1;
   return (limit: number) => {
     const current = headings.findLastIndex((heading) => heading.getBoundingClientRect().top <= limit);
+    if (!links) {
+      links = headings.map(headingLink);
+      nav.replaceChildren(...(links.length ? links : chapterGroups()));
+    }
     if (current === active) return;
     links[active]?.classList.remove('is-active');
     links[current]?.classList.add('is-active');

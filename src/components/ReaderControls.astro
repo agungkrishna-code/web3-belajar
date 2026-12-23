@@ -3,9 +3,10 @@ interface Props { hint: string; home?: boolean }
 const { hint, home = false } = Astro.props;
 ---
 <div class="search" role="search">
-  <label for="search-input" class="sr-only">{home ? 'Cari seri atau bab' : 'Cari materi di docs ini'}</label>
+  <label for="search-input" class="sr-only">{home ? 'Cari seri atau bab' : 'Cari materi dalam seri ini'}</label>
   <input id="search-input" type="search" placeholder={home ? 'Cari materi...' : 'Cari materi'} autocomplete="off" aria-controls="search-results" data-hint={hint}>
   {home && <kbd aria-hidden="true">/</kbd>}
+  <span class="sr-only" role="status" id="search-status"></span>
   <div class="search-results" id="search-results" hidden></div>
 </div>
 <button type="button" class="icon-btn" id="theme-toggle" aria-label="Ganti ke mode gelap">

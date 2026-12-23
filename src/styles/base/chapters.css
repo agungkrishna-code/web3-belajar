@@ -243,6 +243,13 @@
   tab-size: 2;
 }
 
+@media screen {
+  .code-block pre.astro-code {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto var(--snippet-height);
+  }
+}
+
 .code-block code {
   padding: 0;
   border: 0;

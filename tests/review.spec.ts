@@ -92,6 +92,7 @@ test('Belajarku langsung membuka soal yang salah dan mengabaikan ID kedaluwarsa'
   const link = page.locator('.review-link:visible');
   await expect(link).toHaveText('Ulangi 1 soal yang salah');
   await link.click();
+  await expect(page.locator('#quiz-submit')).toBeEnabled({ timeout: 15000 });
   await expect(page.locator('.quiz-review-note')).toContainText('Latihan ulang: 1 soal');
   await grade(page, [bank[3]], []);
   await expect(page.locator('#quiz-best')).toHaveText('19 dari 20');
