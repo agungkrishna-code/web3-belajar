@@ -25,6 +25,9 @@ const profiles = select('QUALITY_PROFILE', ['mobile', 'desktop']);
 const targets = select('QUALITY_ROUTE', routes);
 const chrome = process.env.CHROMIUM_PATH || chromium.executablePath();
 if (existsSync(chrome)) process.env.CHROME_PATH ||= chrome;
+if (process.env.CHROME_PATH && !existsSync(process.env.CHROME_PATH)) {
+  throw new Error(`Chrome tidak ditemukan: ${process.env.CHROME_PATH}`);
+}
 await mkdir('lighthouse-reports', { recursive: true });
 const folder = await mkdtemp('lighthouse-reports/run-');
 console.log(`Laporan Lighthouse: ${folder}`);
@@ -78,6 +81,7 @@ async function check(profile, route) {
         }
       }
     } catch (error) {
+      if (error.message.includes('waiting for dynamic debugging port')) throw error;
       console.error(`${label}: ${error.message}`);
       process.exitCode = 1;
     }
